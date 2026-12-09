@@ -8,7 +8,7 @@ question a reader has; it is not an index of every page.
 | understand why this design is what it is | [explanation/philosophy.md](explanation/philosophy.md) |
 | see what is still open | [roadmap.md](roadmap.md) |
 | understand why a past choice changed | [decisions/](decisions/) |
-| look up the current system | `reference/` (as pages are written) |
+| look up the current system | [reference/architecture.md](reference/architecture.md) |
 | do a recurring procedure | `how-to/` (as pages are written) |
 
 ## Type directories
