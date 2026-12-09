@@ -1,7 +1,8 @@
 # Architecture
 
-The workspace is a root command over a small set of tools and areas. This page maps the
-current shape; `workspace spec` is the machine-readable source for commands and adapters.
+The workspace is a root command over a small set of tools and areas. Only areas that have
+been designed appear here; there are no placeholder areas. `workspace spec` is the
+machine-readable source for commands and adapters.
 
 ## Root
 
@@ -11,10 +12,7 @@ agent-workspace/
 ├── docs/                    philosophy, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
 │   ├── state/               records of what is true now
-│   ├── memory/              optional semantic memory
-│   ├── skills/              methods
-│   ├── reference/           lookups
-│   └── config/              harness configuration
+│   └── memory/              optional semantic memory
 ├── tools/                   programs, source only
 │   ├── tools.py             kernel: discovery, validation, dispatch
 │   ├── lib.py               shared parsing, IDs, atomic writes
