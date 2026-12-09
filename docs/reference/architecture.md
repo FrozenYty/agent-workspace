@@ -8,7 +8,7 @@ machine-readable source for commands and adapters.
 
 ```text
 agent-workspace/
-├── config.toml              root command, host, feature switches, ID prefixes
+├── config.toml              host, root command, ids, tool enablement/settings
 ├── docs/                    philosophy, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
 │   ├── state/               records of what is true now
@@ -27,8 +27,8 @@ agent-workspace/
 
 `tools/tools.py` discovers every `tools/<name>/tool.toml`, validates the manifest, imports
 the entry module, builds the command tree and dispatches. `tools/lib.py` holds shared
-frontmatter, ID, session and atomic-write helpers. A tool declares `feature = "<name>"` when
-it is optional; the kernel skips it unless `config.toml [features].<name>` is true.
+frontmatter, ID, session and atomic-write helpers. A tool declares `optional = true` when it
+is optional; the kernel skips it unless `config.toml [tools.<name>].enabled` is true.
 
 Every tool check is aggregated by `tools/check/`; the same tool also checks the docs layout
 and rejects bytecode or caches outside `tmp/`.
@@ -62,7 +62,7 @@ and rejects bytecode or caches outside `tmp/`.
 └── uses.md                  append-only citations
 ```
 
-- Enabled only by `[features].memory`; disabled the tool is not discovered.
+- Enabled only by `[tools.memory].enabled`; disabled the tool is not discovered.
 - Kinds (`warning`, `concept`, `precedent`, `preference`) and sources
   (`user`, `agent`, `repo`, `doc`, `web`) are adapters under `tools/memory/`.
 - `INDEX.md` and `RETIRED.md` share the same grammar; the Legend is generated from the

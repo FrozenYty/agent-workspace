@@ -27,9 +27,9 @@ Memory has three states and six events:
 - Entries are never deleted. Retired is a status; the file stays in `entries/`.
 - `use` changes no state: it appends a citation and is the only use signal.
 - Due is derived: an active entry is due when `today >= (verified_on or H1 date) +
-  [memory].review_days`. Dates are local calendar days; the due day itself fails.
+  [tools.memory].review_days`. Dates are local calendar days; the due day itself fails.
 - Retired entries have no due.
-- `review_days` and `max_entry_bytes` live in `[memory]` config.
+- `review_days` and `max_entry_bytes` live in `[tools.memory]` config.
 
 ## Rationale
 

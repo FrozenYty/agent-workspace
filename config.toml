@@ -1,17 +1,14 @@
-[repo]
-command = "workspace"
-
-[features]
-memory = false
-
-[memory]
-review_days = 30
-max_entry_bytes = 8192
+# This file describes one workspace instance.
 
 [host]
 name = "generic"
 session_env = "WORKSPACE_SESSION_ID"
 
+# The command this repository installs.
+[repo]
+command = "workspace"
+
+# Identifier policy for records in this workspace.
 [ids]
 prefix_length = 3
 
@@ -19,3 +16,9 @@ prefix_length = 3
 TSK = "task"
 HND = "handoff"
 SCR = "scratch"
+
+# Settings for workspace tools. A missing or disabled table means the tool is off.
+[tools.memory]
+enabled = false
+review_days = 30
+max_entry_bytes = 8192

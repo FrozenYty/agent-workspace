@@ -15,7 +15,7 @@ depend on any of them, and it should not silently mirror a private store.
 
 Memory is an optional tool and an optional area.
 
-- `[features].memory = false` by default; the kernel does not discover the tool when false.
+- `[tools.memory].enabled = false` by default; the kernel does not discover the tool when false.
 - When enabled, `.agents/memory/` is required; `memory index` creates the generated views and
   the citation ledger.
 - Two tiers coexist: native host memory is automatic, private and machine-local; workspace
@@ -23,7 +23,7 @@ Memory is an optional tool and an optional area.
 - There is no automatic sync and no import command in this repository. A specialization may
   import a native memory, but it must map the claim back to its original source
   (user / agent / repo / doc / web); `native` is not a source.
-- Sizing and review live in `[memory]` config, not in code.
+- Sizing and review live in `[tools.memory]` config, not in code.
 
 ## Rationale
 

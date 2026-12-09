@@ -4,7 +4,7 @@ Memory is the agent's optional, portable semantic memory: dated conclusions with
 prevent a wrong decision. It is not state, not a decision log, not a method library and not a
 project fact store.
 
-The area exists only when `[features].memory = true`. When disabled, the tool is not
+The area exists only when `[tools.memory].enabled = true`. When disabled, the tool is not
 discovered and this area is not checked or read.
 
 ## Shape
@@ -70,7 +70,7 @@ Evidence: `<single line; source adapter decides its shape>`
 - The four bold labels are required, in order.
 - `Former claim` is required when revising.
 - `Evidence` is the last non-empty line, single line.
-- Entry size is capped by `[memory].max_entry_bytes`.
+- Entry size is capped by `[tools.memory].max_entry_bytes`.
 
 ## Lifecycle
 

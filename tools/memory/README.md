@@ -1,7 +1,7 @@
 # memory — tool, optional portable semantic memory
 
 Memory owns `.agents/memory/`: entries, the citation ledger, and the generated INDEX and RETIRED
-views. It is an optional tool, gated by `[features].memory`; when disabled the kernel does not
+views. It is an optional tool, gated by `[tools.memory].enabled`; when disabled the kernel does not
 discover it.
 
 ## Shape
@@ -78,10 +78,8 @@ evidence_checks = [
 ## Configuration
 
 ```toml
-[features]
-memory = false
-
-[memory]
+[tools.memory]
+enabled = false
 review_days = 30
 max_entry_bytes = 8192
 ```

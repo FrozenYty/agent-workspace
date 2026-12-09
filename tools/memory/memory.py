@@ -135,8 +135,9 @@ class Engine:
         self.kind_names = [kind.name for kind in self.kinds]
         self.kind_order = {kind.name: kind.order for kind in self.kinds}
         self.area = entry_mod.AREA
-        self.max_bytes = int(config.get("memory", {}).get("max_entry_bytes", 0))
-        self.review_days = int(config.get("memory", {}).get("review_days", 0))
+        settings = config.get("tools", {}).get("memory", {})
+        self.max_bytes = int(settings.get("max_entry_bytes", 0))
+        self.review_days = int(settings.get("review_days", 0))
 
     def entries(self) -> list[dict]:
         return entry_mod.load_all()
@@ -404,6 +405,7 @@ def spec(config: dict) -> dict:
 
 
 def check(ctx) -> list[str]:
-    if not ctx.config.get("features", {}).get("memory", False):
+    settings = ctx.config.get("tools", {}).get("memory", {})
+    if not settings.get("enabled", False):
         return []
     return Engine(ctx.config).problems()

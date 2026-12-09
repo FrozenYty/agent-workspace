@@ -271,7 +271,7 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
     if "<!-- fill:" in body:
         problems.append(f"{where}: SHAPE-3 body contains a fill placeholder")
     size = entry["path"].stat().st_size
-    maximum = int(engine.config.get("memory", {}).get("max_entry_bytes", 0))
+    maximum = int(engine.config.get("tools", {}).get("memory", {}).get("max_entry_bytes", 0))
     if maximum and size > maximum:
         problems.append(f"{where}: SHAPE-4 entry is {size} bytes; max is {maximum}")
 
@@ -282,7 +282,7 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
                 age = (today() - parse_date(anchor)).days
             except lib.UsageError:
                 age = 0
-            review_days = int(engine.config.get("memory", {}).get("review_days", 0))
+            review_days = int(engine.config.get("tools", {}).get("memory", {}).get("review_days", 0))
             if age >= review_days:
                 problems.append(f"{where}: BEHAVE-2 due for review ({age} >= {review_days} days)")
     return problems
