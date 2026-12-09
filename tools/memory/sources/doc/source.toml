@@ -1,0 +1,10 @@
+schema = 1
+source = "doc"
+order = 40
+when = "it is a stable document with a locator"
+summary = "A document with a stable identity; the source may change or disappear."
+evidence_checks = [
+  { name = "locator", pattern = '(https?://|doi:|isbn:|path:)', message = "doc evidence needs a stable locator" },
+  { name = "quote", pattern = '"[^"]+"', message = "doc evidence needs a verbatim quote" },
+  { name = "version", pattern = '(accessed|version)', message = "doc evidence needs an access date or version" },
+]

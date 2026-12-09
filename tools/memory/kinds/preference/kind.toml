@@ -1,0 +1,5 @@
+schema = 1
+kind = "preference"
+tag = "preference"
+order = 40
+summary = "How the owner wants the work done, when no contract owns it."

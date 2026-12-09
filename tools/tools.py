@@ -94,6 +94,9 @@ def discover(config: dict) -> dict[str, Tool]:
             raise lib.UsageError(f"{where}: name must match the folder")
         if name in tools:
             raise lib.UsageError(f"{where}: duplicate tool {name!r}")
+        feature = data.get("feature")
+        if feature and not config.get("features", {}).get(feature, False):
+            continue
         entry_name = data.get("entry")
         if not entry_name:
             raise lib.UsageError(f"{where}: entry is required")

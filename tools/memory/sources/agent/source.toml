@@ -1,0 +1,6 @@
+schema = 1
+source = "agent"
+order = 20
+when = "an agent observed or ran it in this workspace"
+summary = "A re-runnable observation by an agent."
+evidence_checks = []

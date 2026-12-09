@@ -1,0 +1,10 @@
+schema = 1
+source = "web"
+order = 50
+when = "it is a live page, not archived in a repo or document"
+summary = "A live web page; the URL may change or vanish."
+evidence_checks = [
+  { name = "url", pattern = 'https?://\S+', message = "web evidence needs a URL" },
+  { name = "quote", pattern = '"[^"]+"', message = "web evidence needs a verbatim quote" },
+  { name = "accessed", pattern = 'accessed \d{4}-\d{2}-\d{2}', message = "web evidence needs an access date" },
+]

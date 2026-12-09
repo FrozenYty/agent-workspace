@@ -1,0 +1,10 @@
+schema = 1
+source = "repo"
+order = 30
+when = "it is a committed artifact in a repository"
+summary = "A repository artifact anchored to a commit."
+evidence_checks = [
+  { name = "path", pattern = 'path:[^\s]+', message = "repo evidence needs path:..." },
+  { name = "commit", pattern = 'commit:[0-9a-f]{7,40}', message = "repo evidence needs commit:..." },
+  { name = "quote", pattern = '"[^"]+"', message = "repo evidence needs a verbatim quote" },
+]

@@ -1,0 +1,5 @@
+schema = 1
+kind = "warning"
+tag = "warning"
+order = 10
+summary = "A silent failure and how to recognize it."

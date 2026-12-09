@@ -1,0 +1,9 @@
+schema = 1
+source = "user"
+order = 10
+when = "the owner said it"
+summary = "The owner's words; a statement of intent or preference."
+evidence_checks = [
+  { name = "quote", pattern = '"[^"]+"', message = "user evidence needs the owner's words in quotes" },
+  { name = "session", pattern = 'session-[A-Za-z0-9._-]+', message = "user evidence needs a session id" },
+]

@@ -1,6 +1,13 @@
 [repo]
 command = "workspace"
 
+[features]
+memory = false
+
+[memory]
+review_days = 30
+max_entry_bytes = 8192
+
 [host]
 name = "generic"
 session_env = "WORKSPACE_SESSION_ID"
