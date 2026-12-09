@@ -1,0 +1,13 @@
+[repo]
+command = "workspace"
+
+[host]
+name = "generic"
+session_env = "WORKSPACE_SESSION_ID"
+
+[ids]
+prefix_length = 3
+
+[ids.prefixes]
+TSK = "task"
+HND = "handoff"

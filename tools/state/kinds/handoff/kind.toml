@@ -1,0 +1,94 @@
+schema = 1
+kind = "handoff"
+prefix = "HND"
+summary = "A message from one session to the next about one task."
+description = "Handoffs carry why a session stopped, what the successor should do first, and what will bite."
+
+depends = ["task"]
+
+[[fields]]
+name = "task"
+type = "id"
+required = true
+summary = "The task this handoff belongs to."
+
+[[fields]]
+name = "state"
+type = "enum"
+values = ["pending", "claimed", "dismissed"]
+required = true
+summary = "The handoff's lifecycle state."
+
+[[fields]]
+name = "written_by"
+type = "session"
+required = true
+summary = "The host session that wrote it."
+
+[[fields]]
+name = "claimed_by"
+type = "session"
+required = false
+summary = "The session that took it over; null when pending or dismissed."
+
+[[fields]]
+name = "dismissed_reason"
+type = "string"
+required = false
+summary = "Why a pending handoff was retired."
+
+[[sections]]
+view = "current"
+title = "Handoffs"
+order = 20
+counts = "pending handoffs"
+
+[[sections]]
+view = "history"
+title = "Handoffs"
+order = 20
+counts = "handoffs"
+
+[[commands]]
+name = "new"
+summary = "Write a handoff for a task held by the current session."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "task"
+kind = "value"
+required = true
+[[commands.params]]
+name = "title"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "claim"
+summary = "Mark a pending handoff as claimed by the current session."
+mutates = true
+requires_session = true
+
+[[commands]]
+name = "dismiss"
+summary = "Retire a pending handoff with a reason."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true
+
+[[publishes]]
+name = "handoff.claimed"
+payload = ["handoff", "task", "session"]
+
+[[publishes]]
+name = "handoff.dismissed"
+payload = ["handoff", "task", "reason"]
+
+[[subscribes]]
+name = "task.claimed"
+
+[[subscribes]]
+name = "task.void"

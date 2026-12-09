@@ -1,0 +1,104 @@
+"""The check tool: aggregate every tool's checks plus the documentation contract."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import lib
+
+DOCS = lib.ROOT / "docs"
+ROOT_FILES = {"README.md", "roadmap.md"}
+TYPE_DIRS = {"explanation", "reference", "how-to", "decisions"}
+ADR_NAME = re.compile(r"^(\d{4})-[a-z0-9-]+\.md$")
+ADR_H1 = re.compile(r"^# (\d{4}) — .+$")
+ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+STATUSES = {"Accepted", "Proposed", "Superseded", "Deprecated"}
+ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit when"]
+
+
+def _docs_problems() -> list[str]:
+    problems: list[str] = []
+    if not DOCS.exists():
+        return ["docs: the directory is missing"]
+    for path in DOCS.iterdir():
+        if path.is_dir():
+            if path.name not in TYPE_DIRS:
+                problems.append(f"docs/{path.name}: DECL-1 unknown type directory")
+        elif path.name not in ROOT_FILES:
+            problems.append(f"docs/{path.name}: DECL-1 stray root file")
+    for required in ROOT_FILES:
+        if not (DOCS / required).exists():
+            problems.append(f"docs/{required}: DECL-1 the orientation page is missing")
+    for page in sorted(DOCS.rglob("*.md")):
+        relative = page.relative_to(DOCS)
+        first = relative.parts[0]
+        if first in ROOT_FILES and len(relative.parts) != 1:
+            problems.append(f"docs/{relative.as_posix()}: DECL-1 a root page cannot live in a folder")
+        if first not in ROOT_FILES and first not in TYPE_DIRS:
+            problems.append(f"docs/{relative.as_posix()}: DECL-1 outside a type directory")
+        text = page.read_text(encoding="utf-8", errors="replace")
+        first_line = text.splitlines()[0] if text.splitlines() else ""
+        if not first_line.startswith("# "):
+            problems.append(f"docs/{relative.as_posix()}: SHAPE-3 the first line must be an H1")
+        if not lib.is_english(text):
+            problems.append(f"docs/{relative.as_posix()}: LANG-1 the page is not English")
+        if first == "decisions":
+            problems.extend(_adr_problems(page, relative))
+    return problems
+
+
+def _adr_problems(page: Path, relative: Path) -> list[str]:
+    problems: list[str] = []
+    where = f"docs/{relative.as_posix()}"
+    name_match = ADR_NAME.match(page.name)
+    if not name_match:
+        return [f"{where}: DECL-2 ADR files are NNNN-verb-object.md"]
+    number = name_match.group(1)
+    lines = page.read_text(encoding="utf-8", errors="replace").splitlines()
+    heading = next((line for line in lines if line.startswith("# ")), "")
+    h1_match = ADR_H1.match(heading)
+    if not h1_match:
+        problems.append(f"{where}: SHAPE-3 the H1 must read '# NNNN — Title'")
+    elif h1_match.group(1) != number:
+        problems.append(f"{where}: DECL-2 the H1 number does not match the filename")
+    status = None
+    date = None
+    supersedes: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("- **Status:**"):
+            status = stripped.split(":**", 1)[1].strip()
+        elif stripped.startswith("- **Date:**"):
+            date = stripped.split(":**", 1)[1].strip()
+        elif stripped.startswith("- **Supersedes:**") or stripped.startswith("- **Superseded by:**"):
+            supersedes.extend(re.findall(r"\b(\d{4})\b", stripped))
+    if status not in STATUSES:
+        problems.append(f"{where}: DECL-2 Status must be one of {sorted(STATUSES)}")
+    if not date or not ISO_DATE.match(date):
+        problems.append(f"{where}: DECL-2 Date must be YYYY-MM-DD")
+    sections = [line[3:].strip() for line in lines if line.startswith("## ")]
+    if sections != ADR_SECTIONS:
+        problems.append(f"{where}: SHAPE-4 sections must be {ADR_SECTIONS}")
+    for reference in supersedes:
+        if not any((DOCS / "decisions").glob(f"{reference}-*.md")):
+            problems.append(f"{where}: REF-2 supersession target {reference} does not exist")
+    return problems
+
+
+def run(ctx, argv: list[str]) -> int:
+    if argv:
+        raise lib.UsageError("check: takes no arguments")
+    problems = list(ctx.check_all())
+    problems.extend(_docs_problems())
+    for problem in problems:
+        print(problem)
+    print("unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming (git history is the evidence)")
+    if problems:
+        print(f"check: {len(problems)} problem(s)")
+        return 1
+    print("check: 0 problem(s)")
+    return 0
+
+
+HANDLERS = {(): run}

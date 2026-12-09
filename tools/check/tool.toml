@@ -1,0 +1,10 @@
+schema = 1
+name = "check"
+summary = "Validate the workspace: tools, state and docs."
+entry = "check.py"
+
+[[commands]]
+path = []
+summary = "Run every check."
+mutates = false
+requires_session = false

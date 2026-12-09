@@ -1,0 +1,178 @@
+"""Shared helpers for the workspace tools. No domain knowledge lives here."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import secrets
+import sys
+import tomllib
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+
+
+class WorkspaceError(Exception):
+    exit_code = 2
+
+
+class CheckFailed(WorkspaceError):
+    exit_code = 1
+
+
+class UsageError(WorkspaceError):
+    exit_code = 2
+
+
+class Refused(WorkspaceError):
+    exit_code = 3
+
+
+def load_config() -> dict:
+    with (ROOT / "config.toml").open("rb") as handle:
+        return tomllib.load(handle)
+
+
+def root_command(config: dict) -> str:
+    try:
+        return config["repo"]["command"]
+    except KeyError as exc:  # pragma: no cover - configuration is validated upstream
+        raise UsageError("config.toml: [repo].command is required") from exc
+
+
+def session_id(config: dict) -> str | None:
+    env = config.get("host", {}).get("session_env")
+    if not env:
+        return None
+    return os.environ.get(env) or None
+
+
+def now_local() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def write_text_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(text, encoding="utf-8", newline="\n")
+    os.replace(temporary, path)
+
+
+def parse_markdown(text: str) -> tuple[dict, str]:
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        raise UsageError("record: frontmatter must start with ---")
+    try:
+        end = lines.index("---", 1)
+    except ValueError as exc:
+        raise UsageError("record: frontmatter has no closing ---") from exc
+    fields: dict = {}
+    for line in lines[1:end]:
+        if not line.strip():
+            continue
+        key, sep, value = line.partition(":")
+        if not sep:
+            raise UsageError(f"record: frontmatter line is not a field: {line!r}")
+        key = key.strip()
+        value = value.strip()
+        if value in ("", "null", "~"):
+            fields[key] = None
+        elif len(value) >= 2 and value[0] == value[-1] == '"':
+            fields[key] = value[1:-1]
+        else:
+            fields[key] = value
+    body = "\n".join(lines[end + 1 :]).lstrip("\n")
+    return fields, body
+
+
+def render_markdown(fields: dict, body: str) -> str:
+    lines = ["---"]
+    for key, value in fields.items():
+        if value is None:
+            lines.append(f"{key}: null")
+        else:
+            lines.append(f"{key}: {value}")
+    lines.append("---")
+    lines.append("")
+    lines.append(body.rstrip() + "\n")
+    return "\n".join(lines)
+
+
+def first_h1(body: str) -> str | None:
+    for line in body.splitlines():
+        if line.startswith("# "):
+            return line[2:].strip()
+    return None
+
+
+def sections(body: str) -> dict[str, str]:
+    found: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in body.splitlines():
+        if line.startswith("## "):
+            current = line[3:].strip()
+            found[current] = []
+        elif current is not None:
+            found[current].append(line)
+    return {key: "\n".join(lines).strip() for key, lines in found.items()}
+
+
+def append_to_section(body: str, title: str, line: str) -> str:
+    marker = f"## {title}"
+    lines = body.splitlines()
+    try:
+        start = lines.index(marker)
+    except ValueError as exc:
+        raise UsageError(f"record: section {title!r} is missing") from exc
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if lines[index].startswith("## "):
+            end = index
+            break
+    insert_at = end
+    while insert_at > start + 1 and not lines[insert_at - 1].strip():
+        insert_at -= 1
+    lines.insert(insert_at, line)
+    return "\n".join(lines)
+
+
+def ids_in(entries: Path) -> set[str]:
+    return {path.stem for path in entries.glob("*.md")}
+
+
+def id_timestamp(value: str) -> str | None:
+    match = re.match(r"^[A-Z0-9]{3}(\d{8}T\d{6}Z)", value)
+    return match.group(1) if match else None
+
+
+def new_id(prefix: str, length: int, entries: Path) -> str:
+    if len(prefix) != length:
+        raise UsageError(f"id: prefix {prefix!r} is not {length} characters")
+    existing = ids_in(entries)
+    stamps = [stamp for value in existing if (stamp := id_timestamp(value))]
+    stamp = now_utc().strftime("%Y%m%dT%H%M%SZ")
+    if stamps and stamp < max(stamps):
+        stamp = max(stamps)
+    for _ in range(1000):
+        suffix = "".join(secrets.choice(ALPHABET) for _ in range(4))
+        candidate = f"{prefix}{stamp}{suffix}"
+        if candidate not in existing:
+            return candidate
+    raise WorkspaceError("id: could not allocate a unique identifier")
+
+
+def is_english(text: str) -> bool:
+    return CJK.search(text) is None
+
+
+def emit(value: object) -> None:
+    json.dump(value, sys.stdout, ensure_ascii=False, indent=2, sort_keys=False)
+    sys.stdout.write("\n")

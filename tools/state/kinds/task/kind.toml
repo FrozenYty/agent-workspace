@@ -1,0 +1,134 @@
+schema = 1
+kind = "task"
+prefix = "TSK"
+summary = "A unit of work with progress, claim and waiting properties."
+description = "Tasks are the durable units of work; they outlive the sessions that touch them."
+
+depends = []
+
+[[fields]]
+name = "progress"
+type = "enum"
+values = ["open", "done", "void"]
+required = true
+summary = "The progress property."
+
+[[fields]]
+name = "claimed_by"
+type = "session"
+required = false
+summary = "The host session holding the task; null when free."
+
+[[fields]]
+name = "waiting_for"
+type = "string"
+required = false
+summary = "What or whom the task waits for; null when not waiting."
+
+[[sections]]
+view = "current"
+title = "Tasks"
+order = 10
+counts = "tasks"
+
+[[sections]]
+view = "history"
+title = "Tasks"
+order = 10
+counts = "tasks"
+
+[[commands]]
+name = "new"
+summary = "Create a task and print its ID."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "title"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "claim"
+summary = "Claim a task for the current session."
+mutates = true
+requires_session = true
+
+[[commands]]
+name = "yield"
+summary = "Release the current session's claim."
+mutates = true
+requires_session = true
+
+[[commands]]
+name = "adopt"
+summary = "Take over an existing claim with a reason."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "wait"
+summary = "Record what the task is waiting for."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "text"
+kind = "value"
+required = true
+
+[[commands]]
+name = "wake"
+summary = "Clear the waiting property."
+mutates = true
+requires_session = true
+
+[[commands]]
+name = "finish"
+summary = "Finish a task, recording the check that was run."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "checked"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "cancel"
+summary = "Cancel a task with a reason."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "reopen"
+summary = "Reopen a terminal task with a reason."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "note"
+summary = "Append a note to the task's Events block."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "text"
+kind = "value"
+required = true
+
+[[publishes]]
+name = "task.claimed"
+payload = ["task", "session"]
+
+[[publishes]]
+name = "task.void"
+payload = ["task", "reason"]

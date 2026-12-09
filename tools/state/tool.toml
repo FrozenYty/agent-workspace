@@ -1,0 +1,34 @@
+schema = 1
+name = "state"
+summary = "Read and maintain workspace state records."
+description = "Owns the state area: views, ledger, and record kinds."
+entry = "state.py"
+
+[[commands]]
+path = ["read"]
+summary = "Print a generated view."
+mutates = false
+requires_session = false
+[[commands.params]]
+name = "view"
+kind = "value"
+required = false
+default = "current"
+
+[[commands]]
+path = ["fold"]
+summary = "Regenerate current.md and history.md."
+mutates = true
+requires_session = false
+
+[[commands]]
+path = ["check"]
+summary = "Validate the state area."
+mutates = false
+requires_session = false
+
+[[commands]]
+path = ["sessions"]
+summary = "Print the session ledger."
+mutates = false
+requires_session = false
