@@ -2,25 +2,47 @@
 
 A design is what it refuses to duplicate.
 
-The artifact beats every description of it, including this page. A claim that no check can
-falsify is a wish, not a fact. So descriptions stay few, short, and pointed at the thing they
-describe.
+## 1. The artifact is the authority.
 
-A name is a promise. One fact lives in one place; a second home for it is a future
-disagreement. Prose is written by people; exhaustiveness is generated from the thing itself;
-the two are linked, never interleaved.
+A description can be wrong; the artifact cannot. Every claim the design makes is either visible
+in a file, a commit or a check, or it is a wish. A small check that can fail is worth more than a
+confident sentence that cannot.
 
-A record is appended, not rewritten. History is evidence: the current state is derived, the
-past is kept, and nothing is erased to make a report look tidy.
+It refuses the description that no one can falsify.
 
-A fixed engine and discovered extensions. The core states how parts meet; it does not know
-their names. New capability arrives as a declaration and a module, never as an edit to the
-core.
+## 2. A name is a promise.
 
-Parts are minimal and orthogonal; complexity is composed, not baked in. Each part answers one
-question, and the whole is the product of those answers.
+One fact lives in one place; a second home for it is a future disagreement. A name must tell a
+reader whether to open the thing it names. Prose is written by people; exhaustiveness is
+generated from the thing itself; the two are linked, never interleaved.
 
-A check that cannot fail is not a check, and a report that hides what it did not verify is a
-claim dressed as evidence. Say what was proven, and say what was not.
+It refuses the second copy that will disagree.
 
-English is the language of the artifact; the conversation keeps its own.
+## 3. A record is appended.
+
+Current state is derived; history is kept. Nothing is erased to make a report look tidy. Git is
+the audit trail, and an ID, once issued, is immutable.
+
+It refuses the rewrite that flatters the present.
+
+## 4. A system grows at its edges.
+
+The centre states how the parts meet; it does not know their names. New capability arrives as a
+declaration and a module. Minimal orthogonal parts compose into complexity instead of baking it
+in.
+
+It refuses the edit at the centre.
+
+## 5. A check that cannot fail is not a check.
+
+A report says what was proven and what was not. A green result that hides an unverified rule is a
+claim dressed as evidence.
+
+It refuses the green result that claims more than it verified.
+
+## 6. English is the language of the artifact.
+
+The conversation keeps its own language. A reader who was not there must be able to follow the
+artifact without the conversation that produced it.
+
+It refuses the artifact that speaks only to its author.
