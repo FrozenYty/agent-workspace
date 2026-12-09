@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sys
+sys.dont_write_bytecode = True
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
@@ -145,7 +146,14 @@ def append_to_section(body: str, title: str, line: str) -> str:
 
 
 def ids_in(entries: Path) -> set[str]:
-    return {path.stem for path in entries.glob("*.md")}
+    if not entries.exists():
+        return set()
+    found: set[str] = set()
+    for path in entries.iterdir():
+        if path.name.startswith("."):
+            continue
+        found.add(path.name if path.is_dir() else path.stem)
+    return found
 
 
 def id_timestamp(value: str) -> str | None:

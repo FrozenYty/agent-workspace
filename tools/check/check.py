@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import re
+import sys
+sys.dont_write_bytecode = True
 from pathlib import Path
 
 import lib
@@ -10,6 +13,8 @@ import lib
 DOCS = lib.ROOT / "docs"
 ROOT_FILES = {"README.md", "roadmap.md"}
 TYPE_DIRS = {"explanation", "reference", "how-to", "decisions"}
+CACHE_NAMES = {"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache", "node_modules"}
+SKIP_TREES = {".git", "tmp"}
 ADR_NAME = re.compile(r"^(\d{4})-[a-z0-9-]+\.md$")
 ADR_H1 = re.compile(r"^# (\d{4}) — .+$")
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -86,11 +91,27 @@ def _adr_problems(page: Path, relative: Path) -> list[str]:
     return problems
 
 
+def _cache_problems() -> list[str]:
+    problems: list[str] = []
+    for current, directories, files in os.walk(lib.ROOT):
+        directories[:] = [name for name in directories if name not in SKIP_TREES]
+        here = Path(current)
+        if here.name in CACHE_NAMES:
+            problems.append(f"{here.relative_to(lib.ROOT).as_posix()}: CACHE-1 tool caches belong under tmp/cache")
+            directories[:] = []
+            continue
+        for name in files:
+            if name.endswith(".pyc"):
+                problems.append(f"{(here / name).relative_to(lib.ROOT).as_posix()}: CACHE-1 bytecode belongs nowhere")
+    return problems
+
+
 def run(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("check: takes no arguments")
     problems = list(ctx.check_all())
     problems.extend(_docs_problems())
+    problems.extend(_cache_problems())
     for problem in problems:
         print(problem)
     print("unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming (git history is the evidence)")

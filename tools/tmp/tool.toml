@@ -1,0 +1,22 @@
+schema = 1
+name = "tmp"
+summary = "Disposable scratch areas and tool caches."
+entry = "tmp.py"
+
+[[commands]]
+path = ["list"]
+summary = "List scratch entries and cache sizes."
+mutates = false
+requires_session = false
+
+[[commands]]
+path = ["index"]
+summary = "Regenerate tmp/INDEX.md."
+mutates = true
+requires_session = false
+
+[[commands]]
+path = ["check"]
+summary = "Validate the tmp area."
+mutates = false
+requires_session = false

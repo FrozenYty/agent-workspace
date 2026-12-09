@@ -1,0 +1,41 @@
+schema = 1
+kind = "scratch"
+command = "scratch"
+directory = "scratch"
+order = 10
+summary = "A disposable agent scratch area."
+identity = "id"
+id_prefix = "SCR"
+note = true
+index = true
+clean = "entry"
+
+[[commands]]
+name = "new"
+summary = "Create one scratch entry."
+mutates = true
+[[commands.params]]
+name = "title"
+kind = "flag"
+required = true
+[[commands.params]]
+name = "what"
+kind = "flag"
+required = true
+[[commands.params]]
+name = "why"
+kind = "flag"
+required = true
+[[commands.params]]
+name = "discard-when"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "discard"
+summary = "Delete one scratch entry."
+mutates = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true

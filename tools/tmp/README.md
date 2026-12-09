@@ -1,0 +1,70 @@
+# tmp — tool, disposable scratch and caches
+
+The tmp tool owns the workspace's regenerable scratch area. It is not a record system:
+entries exist to be used and discarded, not to be tracked. The area is gitignored and never
+backed up.
+
+## Shape
+
+```text
+tmp/
+├── INDEX.md              generated: ID | Kind | Created | Title
+├── scratch/              kind: scratch (disposable work areas)
+│   └── SCR…/NOTE.md
+└── cache/                kind: cache (tool-owned caches)
+    └── <tool>/
+```
+
+- The root holds `INDEX.md` and the directories declared by installed kinds.
+- A kind's entries are flat inside its directory; no date or subtype nesting.
+- `tmp/` missing is valid: the tool has nothing to do.
+
+## Kinds are adapters
+
+The engine is fixed; kinds are discovered from `kinds/<kind>/kind.toml` and loaded from
+`kinds/<kind>/<kind>.py`.
+
+A kind declares:
+
+- `kind`, `command`, `directory`, `order`, `summary`;
+- `identity` — `id` (time-sortable ID) or `key` (directory name);
+- `id_prefix` — required for `id`, registered in `config.toml [ids.prefixes]`;
+- `note` — whether each entry has `NOTE.md`;
+- `index` — whether entries appear in `tmp/INDEX.md` (requires `id` and `note`);
+- `clean` — `entry`, `key`, `key-or-all`, or `all`;
+- `commands` — verbs exposed as `workspace tmp <command> <verb>`.
+
+Adding a kind is a new directory plus manifest (and module); the engine does not change.
+`scratch` and `cache` are the first two kinds.
+
+## Commands
+
+```text
+workspace tmp list
+workspace tmp index
+workspace tmp check
+
+workspace tmp scratch new --title ... --what ... --why ... --discard-when ...
+workspace tmp scratch discard <ID>
+
+workspace tmp cache clean <tool>
+workspace tmp cache clean --all
+```
+
+- `list` is the single read surface; there is no per-kind list command.
+- `index` regenerates `tmp/INDEX.md`; mutating kind commands do it automatically.
+- `check` validates layout, kind entries and the generated index.
+- `scratch` entries are disposable; `discard` names exactly one ID.
+- `cache` is keyed by tool name; delete one tool or all with `--all`.
+- No `--dry-run`: the exact target is the confirmation; `tmp list` is the preview.
+
+## Caches and bytecode
+
+All tool caches live under `tmp/cache/<tool>/`. Python bytecode is not written at all:
+every tool sets `sys.dont_write_bytecode`, and the launchers set
+`PYTHONDONTWRITEBYTECODE=1`. A `__pycache__` under `tools/` is a check failure, not an
+ignore rule.
+
+Other tools should pass `--no-cache` by default and point an opt-in cache at
+`tmp/cache/<tool>/`. The tmp directory is the only regenerable root; there is no top-level
+`.cache`.

@@ -1,0 +1,23 @@
+schema = 1
+kind = "cache"
+command = "cache"
+directory = "cache"
+order = 20
+summary = "Tool caches; safe to delete."
+identity = "key"
+note = false
+index = false
+clean = "key-or-all"
+
+[[commands]]
+name = "clean"
+summary = "Delete one tool cache, or all with --all."
+mutates = true
+[[commands.params]]
+name = "tool"
+kind = "value"
+required = false
+[[commands.params]]
+name = "all"
+kind = "flag"
+required = false

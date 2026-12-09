@@ -11,3 +11,4 @@ prefix_length = 3
 [ids.prefixes]
 TSK = "task"
 HND = "handoff"
+SCR = "scratch"

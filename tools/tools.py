@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+sys.dont_write_bytecode = True
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
