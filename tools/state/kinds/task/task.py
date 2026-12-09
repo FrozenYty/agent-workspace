@@ -273,16 +273,10 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
     return lines
 
 
-def counts(engine, records: list[dict], name: str) -> list[tuple[str, int]]:
+def count(engine, records: list[dict], name: str) -> int:
     if name == "current":
-        open_tasks = [r for r in records if r["fm"].get("progress") == "open"]
-        claimed = [r for r in open_tasks if r["fm"].get("claimed_by") and not r["fm"].get("waiting_for")]
-        waiting = [r for r in open_tasks if r["fm"].get("waiting_for")]
-        free = [r for r in open_tasks if not r["fm"].get("claimed_by") and not r["fm"].get("waiting_for")]
-        return [("claimed", len(claimed)), ("waiting", len(waiting)), ("open", len(free))]
-    done = [r for r in records if r["fm"].get("progress") == "done"]
-    void = [r for r in records if r["fm"].get("progress") == "void"]
-    return [("done", len(done)), ("void", len(void))]
+        return sum(1 for record in records if record["fm"].get("progress") == "open")
+    return sum(1 for record in records if record["fm"].get("progress") in ("done", "void"))
 
 
 def problems(engine, record: dict) -> list[str]:

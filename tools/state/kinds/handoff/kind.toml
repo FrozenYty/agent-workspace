@@ -41,13 +41,13 @@ summary = "Why a pending handoff was retired."
 view = "current"
 title = "Handoffs"
 order = 20
-counts = "pending handoffs"
+counts = "Handoffs"
 
 [[sections]]
 view = "history"
 title = "Handoffs"
 order = 20
-counts = "handoffs"
+counts = "Handoffs"
 
 [[commands]]
 name = "new"

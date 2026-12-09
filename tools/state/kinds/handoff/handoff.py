@@ -200,13 +200,11 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
     return lines
 
 
-def counts(engine, records: list[dict], name: str) -> list[tuple[str, int]]:
+def count(engine, records: list[dict], name: str) -> int:
     if name == "current":
-        tasks = {r["fm"].get("task") for r in records if r["fm"].get("state") == "pending"}
-        return [("pending handoffs", len(tasks))]
-    claimed = sum(1 for r in records if r["fm"].get("state") == "claimed")
-    dismissed = sum(1 for r in records if r["fm"].get("state") == "dismissed")
-    return [("claimed handoffs", claimed), ("dismissed handoffs", dismissed)]
+        tasks = {record["fm"].get("task") for record in records if record["fm"].get("state") == "pending"}
+        return len(tasks)
+    return sum(1 for record in records if record["fm"].get("state") in ("claimed", "dismissed"))
 
 
 def problems(engine, record: dict) -> list[str]:

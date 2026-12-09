@@ -29,13 +29,13 @@ summary = "What or whom the task waits for; null when not waiting."
 view = "current"
 title = "Tasks"
 order = 10
-counts = "tasks"
+counts = "Tasks"
 
 [[sections]]
 view = "history"
 title = "Tasks"
 order = 10
-counts = "tasks"
+counts = "Tasks"
 
 [[commands]]
 name = "new"
