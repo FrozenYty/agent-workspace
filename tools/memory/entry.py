@@ -35,7 +35,7 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def today() -> date:
-    return date.today()
+    return lib.host().clock.today()
 
 
 def parse_date(value: str) -> date:
@@ -58,11 +58,14 @@ def parse_triggers(value: str | None) -> list[str]:
 
 
 def load_all() -> list[dict]:
-    if not ENTRIES.exists():
+    fs = lib.host().fs
+    if not fs.exists(ENTRIES):
         return []
     records: list[dict] = []
-    for path in sorted(ENTRIES.glob("*.md")):
-        fields, body = lib.parse_markdown(path.read_text(encoding="utf-8", errors="replace"))
+    for path in sorted(fs.list_dir(ENTRIES)):
+        if path.suffix != ".md":
+            continue
+        fields, body = lib.parse_markdown(fs.read_text(path))
         records.append(
             {
                 "path": path,
@@ -94,7 +97,7 @@ def h1_parts(entry: dict) -> tuple[str, str | None]:
 def save(entry: dict) -> None:
     entry["body"] = entry["body"].rstrip() + "\n"
     entry["title"] = h1_of(entry)
-    lib.write_text_atomic(entry["path"], lib.render_markdown(entry["fm"], entry["body"]))
+    lib.host().fs.write_text_atomic(entry["path"], lib.render_markdown(entry["fm"], entry["body"]))
 
 
 def find(name: str) -> dict:
@@ -270,7 +273,7 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
         problems.append(f"{where}: SHAPE-3 body must not use H2 sections or tables")
     if "<!-- fill:" in body:
         problems.append(f"{where}: SHAPE-3 body contains a fill placeholder")
-    size = entry["path"].stat().st_size
+    size = lib.host().fs.stat(entry["path"]).size
     maximum = int(engine.config.get("tools", {}).get("memory", {}).get("max_entry_bytes", 0))
     if maximum and size > maximum:
         problems.append(f"{where}: SHAPE-4 entry is {size} bytes; max is {maximum}")

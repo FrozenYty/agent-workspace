@@ -129,6 +129,7 @@ def load_sources() -> list[Source]:
 class Engine:
     def __init__(self, config: dict):
         self.config = config
+        self.fs = lib.host().fs
         self.kinds = load_kinds()
         self.sources = {source.name: source for source in load_sources()}
         self.kind_map = {kind.name: kind for kind in self.kinds}
@@ -154,25 +155,25 @@ class Engine:
 
     def problems(self) -> list[str]:
         problems: list[str] = []
-        if not self.area.exists():
+        if not self.fs.exists(self.area):
             return ["memory: DECL-1 memory is enabled but .agents/memory is missing"]
         if self.max_bytes <= 0 or self.review_days <= 0:
             problems.append("memory: DECL-1 [memory] max_entry_bytes and review_days must be positive")
-        if not entry_mod.ENTRIES.exists():
+        if not self.fs.exists(entry_mod.ENTRIES):
             problems.append("memory/entries: PLACE-1 the entries directory is missing")
-        if not entry_mod.USES.exists():
+        if not self.fs.exists(entry_mod.USES):
             problems.append("memory/uses.md: PLACE-1 the citation ledger is missing")
         for path in (entry_mod.INDEX, entry_mod.RETIRED_VIEW):
-            if not path.exists():
+            if not self.fs.exists(path):
                 problems.append(f"memory/{path.name}: GEN-1 the view is missing; run memory index")
         entries = self.entries()
         for item in entries:
             problems.extend(entry_mod.problems(item, self, True))
-        if entry_mod.INDEX.exists():
-            if entry_mod.INDEX.read_text(encoding="utf-8", errors="replace") != views.render_index(self, entries):
+        if self.fs.exists(entry_mod.INDEX):
+            if self.fs.read_text(entry_mod.INDEX) != views.render_index(self, entries):
                 problems.append("memory/INDEX.md: GEN-1 the view does not match a fresh run")
-        if entry_mod.RETIRED_VIEW.exists():
-            if entry_mod.RETIRED_VIEW.read_text(encoding="utf-8", errors="replace") != views.render_retired(self, entries):
+        if self.fs.exists(entry_mod.RETIRED_VIEW):
+            if self.fs.read_text(entry_mod.RETIRED_VIEW) != views.render_retired(self, entries):
                 problems.append("memory/RETIRED.md: GEN-1 the view does not match a fresh run")
         problems.extend(views.uses_problems(self, entries))
         return problems
@@ -194,9 +195,10 @@ def cmd_list(ctx, argv: list[str]) -> int:
     if rest:
         raise lib.UsageError("memory list: accepts only --retired")
     path = entry_mod.RETIRED_VIEW if retired else entry_mod.INDEX
-    if not path.exists():
+    fs = lib.host().fs
+    if not fs.exists(path):
         raise lib.UsageError(f"memory list: {path.name} is missing; run memory index")
-    sys.stdout.write(path.read_text(encoding="utf-8", errors="replace"))
+    sys.stdout.write(fs.read_text(path))
     return 0
 
 
@@ -204,10 +206,11 @@ def cmd_index(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("memory index: takes no arguments")
     engine = Engine(ctx.config)
-    entry_mod.AREA.mkdir(parents=True, exist_ok=True)
-    entry_mod.ENTRIES.mkdir(parents=True, exist_ok=True)
-    if not entry_mod.USES.exists():
-        lib.write_text_atomic(entry_mod.USES, views.uses_header())
+    fs = lib.host().fs
+    fs.mkdir(entry_mod.AREA)
+    fs.mkdir(entry_mod.ENTRIES)
+    if not fs.exists(entry_mod.USES):
+        fs.write_text_atomic(entry_mod.USES, views.uses_header())
     engine.write_index()
     print("memory: index written")
     return 0

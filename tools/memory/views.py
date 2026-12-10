@@ -15,10 +15,11 @@ def _date(value: str) -> str:
 
 
 def citation_rows() -> list[dict]:
-    if not entry_mod.USES.exists():
+    fs = lib.host().fs
+    if not fs.exists(entry_mod.USES):
         return []
     rows: list[dict] = []
-    for line in entry_mod.USES.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line in fs.read_text(entry_mod.USES).splitlines():
         line = line.strip()
         if not line.startswith("|"):
             continue
@@ -90,9 +91,10 @@ def render_retired(engine, entries: list[dict]) -> str:
 
 
 def write_views(engine, entries: list[dict]) -> None:
-    entry_mod.AREA.mkdir(parents=True, exist_ok=True)
-    lib.write_text_atomic(entry_mod.INDEX, render_index(engine, entries))
-    lib.write_text_atomic(entry_mod.RETIRED_VIEW, render_retired(engine, entries))
+    fs = lib.host().fs
+    fs.mkdir(entry_mod.AREA)
+    fs.write_text_atomic(entry_mod.INDEX, render_index(engine, entries))
+    fs.write_text_atomic(entry_mod.RETIRED_VIEW, render_retired(engine, entries))
 
 
 def search(engine, words: list[str]) -> list[str]:
@@ -129,17 +131,18 @@ def uses_header() -> str:
 
 
 def append_citation(date_value: str, name: str, session: str, decision: str, evidence: str) -> None:
-    if not entry_mod.USES.exists():
-        entry_mod.AREA.mkdir(parents=True, exist_ok=True)
-        lib.write_text_atomic(entry_mod.USES, uses_header())
-    text = entry_mod.USES.read_text(encoding="utf-8", errors="replace").rstrip() + "\n"
+    fs = lib.host().fs
+    if not fs.exists(entry_mod.USES):
+        fs.mkdir(entry_mod.AREA)
+        fs.write_text_atomic(entry_mod.USES, uses_header())
+    text = fs.read_text(entry_mod.USES).rstrip() + "\n"
     text += f"| {date_value} | {name} | {session} | {decision} | {evidence} |\n"
-    lib.write_text_atomic(entry_mod.USES, text)
+    fs.write_text_atomic(entry_mod.USES, text)
 
 
 def uses_problems(engine, entries: list[dict]) -> list[str]:
     problems: list[str] = []
-    if not entry_mod.USES.exists():
+    if not lib.host().fs.exists(entry_mod.USES):
         return problems
     names = {item["name"] for item in entries}
     for index, row in enumerate(citation_rows(), start=1):
