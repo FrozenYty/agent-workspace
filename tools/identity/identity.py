@@ -480,7 +480,7 @@ def _card_problems(card: dict, kind: Kind) -> list[str]:
     return problems
 
 
-def _lease_problems(entry: dict, cards: dict[str, dict]) -> list[str]:
+def _lease_problems(entry: dict, cards: dict[str, dict], sessions: dict[str, str]) -> list[str]:
     where = entry["path"].name
     fm = entry["fm"]
     problems: list[str] = []
@@ -517,6 +517,8 @@ def _lease_problems(entry: dict, cards: dict[str, dict]) -> list[str]:
         elif field.type == "session":
             if not SESSION_RE.match(str(value)):
                 problems.append(f"{where}: SHAPE-1 {field.name} is not a session")
+            elif value not in sessions:
+                problems.append(f"{where}: REF-1 session {value} is not in the workspace ledger")
         elif field.type == "succession":
             if not SUC_RE.match(str(value)):
                 problems.append(f"{where}: SHAPE-1 succession is not a SUC ID")
@@ -584,8 +586,9 @@ def problems(config: dict) -> list[str]:
         card_map[card["name"]] = card
         problems.extend(_card_problems(card, kind))
     entries = _lease_entries()
+    sessions = lib.read_session_ledger()
     for entry in entries:
-        problems.extend(_lease_problems(entry, card_map))
+        problems.extend(_lease_problems(entry, card_map, sessions))
     problems.extend(_lease_relations(entries))
     expected_current = _render_current(cards, entries)
     expected_history = _render_history(entries, _history_days(config))

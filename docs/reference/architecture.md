@@ -12,6 +12,7 @@ agent-workspace/
 ├── config.toml              host, root command, ids, tool enablement/settings
 ├── docs/                    philosophy, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
+│   ├── sessions.md          workspace session ledger
 │   └── state/               records of what is true now
 ├── tools/                   programs, source only
 │   ├── tools.py             kernel: discovery, validation, dispatch

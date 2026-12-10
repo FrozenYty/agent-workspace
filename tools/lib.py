@@ -61,6 +61,49 @@ def prefix_registry(config: dict) -> dict[str, str]:
     return registry
 
 
+SESSIONS = ROOT / ".agents" / "sessions.md"
+
+
+def read_session_ledger(host_obj=None) -> dict[str, str]:
+    host_obj = host_obj or host()
+    if not host_obj.fs.exists(SESSIONS):
+        return {}
+    rows: dict[str, str] = {}
+    for line in host_obj.fs.read_text(SESSIONS).splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("| `"):
+            continue
+        parts = [part.strip() for part in stripped.strip("|").split("|")]
+        if len(parts) < 2:
+            continue
+        rows[parts[0].strip("`")] = parts[1]
+    return rows
+
+
+def write_session_ledger(host_obj, rows: dict[str, str]) -> None:
+    host_obj.fs.mkdir(SESSIONS.parent)
+    lines = [
+        "# Sessions",
+        "Append-only: one row per session, written on its first session-required command.",
+        "",
+        "| session | first_seen |",
+        "|---|---|",
+    ]
+    for session in sorted(rows):
+        lines.append(f"| `{session}` | {rows[session]} |")
+    host_obj.fs.write_text_atomic(SESSIONS, "\n".join(lines) + "\n")
+
+
+def ensure_session(host_obj, session: str) -> None:
+    if not session:
+        return
+    rows = read_session_ledger(host_obj)
+    if session in rows:
+        return
+    rows[session] = host_obj.clock.now_local()
+    write_session_ledger(host_obj, rows)
+
+
 def session_id(config: dict) -> str | None:
     return host(config).session.id
 

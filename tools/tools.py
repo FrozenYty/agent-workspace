@@ -16,6 +16,8 @@ if str(TOOLS_DIR) not in sys.path:
 
 import lib  # noqa: E402  (path is prepared above)
 
+VERSION = "0.1.0"
+
 
 @dataclass
 class Command:
@@ -132,7 +134,7 @@ def discover(config: dict) -> dict[str, Tool]:
 
 
 def spec(config: dict, tools: dict[str, Tool], only: str | None = None) -> dict:
-    result: dict = {"root": lib.root_command(config), "tools": []}
+    result: dict = {"root": lib.root_command(config), "version": VERSION, "tools": []}
     for name, tool in tools.items():
         if only is not None and name != only:
             continue
@@ -210,12 +212,17 @@ def dispatch(ctx: Context, tool: Tool, rest: list[str], command: str) -> int:
     if any(item in ("-h", "--help") for item in remaining):
         print_command_help(command, tool, best_path, best)
         return 0
+    if best.requires_session and ctx.session:
+        lib.ensure_session(ctx.host, ctx.session)
     assert best.handler is not None
     return best.handler(ctx, remaining) or 0
 
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in ("--version", "version"):
+        print(f"workspace {VERSION}")
+        return 0
     command = "workspace"
     try:
         config = lib.load_config()

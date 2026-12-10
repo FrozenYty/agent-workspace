@@ -1,0 +1,145 @@
+"""Shared test fixture support for a temporary workspace copy."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _ignore(directory: str, names: list[str]) -> set[str]:
+    ignored = {name for name in names if name in {".git", "__pycache__", ".pytest_cache"}}
+    if Path(directory) == ROOT:
+        ignored.add("tmp")
+    return ignored
+
+
+IGNORE = _ignore
+
+
+@dataclass(frozen=True)
+class Result:
+    args: tuple[str, ...]
+    returncode: int
+    stdout: str
+    stderr: str
+
+    @property
+    def ok(self) -> bool:
+        return self.returncode == 0
+
+
+def copy_workspace(destination: Path) -> Path:
+    target = destination / "workspace"
+    shutil.copytree(ROOT, target, ignore=IGNORE)
+    return target
+
+
+def run_ws(
+    root: Path,
+    *args: str,
+    session: str | None = "session-test",
+    env: dict[str, str] | None = None,
+) -> Result:
+    child_env = dict(os.environ)
+    child_env.update(
+        {
+            "PYTHONUTF8": "1",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+    )
+    if session is None:
+        child_env.pop("WORKSPACE_SESSION_ID", None)
+    else:
+        child_env["WORKSPACE_SESSION_ID"] = session
+    if env:
+        child_env.update(env)
+    completed = subprocess.run(
+        [sys.executable, "-B", "tools/tools.py", *args],
+        cwd=root,
+        env=child_env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=60,
+    )
+    return Result(tuple(args), completed.returncode, completed.stdout, completed.stderr)
+
+
+def enable(root: Path, tool: str) -> None:
+    config = root / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    old = f"[tools.{tool}]\nenabled = false"
+    new = f"[tools.{tool}]\nenabled = true"
+    if old not in text:
+        raise AssertionError(f"config.toml has no disabled [{tool}] block")
+    config.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
+
+
+def fill(path: Path, replacements: dict[str, str]) -> None:
+    text = path.read_text(encoding="utf-8")
+    for old, new in replacements.items():
+        if old not in text:
+            raise AssertionError(f"placeholder not found in {path.name}: {old}")
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def fill_card(root: Path, identity: str) -> None:
+    fill(
+        root / ".agents" / "identity" / "entries" / f"{identity}.md",
+        {
+            "<!-- fill: What this identity is responsible for. -->": "The workspace steward.",
+            "<!-- fill: A decision this identity holds. -->": "the workspace records",
+            "<!-- fill: A decision — the recipient. -->": "project scope — the project lead",
+            "<!-- fill: How this identity speaks and works. -->": "Direct and technical.",
+            "<!-- fill: How this identity tends to overstep, and the correction. -->": "I over-tidy; stop at the boundary.",
+            "<!-- fill: A first-person self-statement. -->": "I am the workspace steward.",
+        },
+    )
+
+
+def fill_succession(root: Path, succession: str) -> None:
+    fill(
+        root / ".agents" / "state" / "entries" / f"{succession}.md",
+        {
+            "<!-- fill: why this holder stops -->": "The session context is full.",
+            "<!-- fill: the identity's overall state, not a task summary -->": "The workspace is stable.",
+            "<!-- fill: the first concrete act of the successor -->": "Read the current state.",
+            "<!-- fill: known risks, traps, unverified assumptions -->": "None.",
+            "<!-- fill: what the successor can inspect -->": "State current and this relay.",
+        },
+    )
+
+
+def fill_task(root: Path, task: str) -> None:
+    fill(
+        root / ".agents" / "state" / "entries" / f"{task}.md",
+        {
+            "<!-- fill: destination -->": "Prove the task lifecycle.",
+            "<!-- fill: why now, constraints, links -->": "A test exercises the protocol.",
+            "<!-- fill: checkable conditions -->": "The task reaches done and the views fold.",
+            "<!-- fill: ordered steps -->": "Create, claim, finish, fold.",
+            "<!-- fill: attempts, findings, open questions -->": "None.",
+        },
+    )
+
+
+def task_id(result: Result) -> str:
+    assert result.ok, result.stderr
+    value = result.stdout.strip().splitlines()[-1]
+    assert value.startswith("TSK")
+    return value
+
+
+def identity_id(result: Result) -> str:
+    assert result.ok, result.stderr
+    value = result.stdout.strip().splitlines()[-1]
+    assert value.startswith("PER")
+    return value

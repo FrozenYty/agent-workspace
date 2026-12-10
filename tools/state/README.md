@@ -19,8 +19,9 @@ The engine is fixed. Protocols are discovered; the engine never names one.
 
 ## Ledger
 
-`sessions.md` is the closed world for session references. It is append-only: one row per
-session on its first state command, columns `session` and `first_seen`. A session id is the
+`.agents/sessions.md` is the workspace-wide session ledger. The kernel appends
+one row per session on its first `requires_session` command; state reads it and
+does not write it. Columns are `session` and `first_seen`. A session id is the
 host's authoritative value, used verbatim. There is no assistant column.
 
 ## Protocols — the contract

@@ -12,7 +12,6 @@ from pathlib import Path
 
 STATE_DIR = Path(__file__).resolve().parents[2] / ".agents" / "state"
 ENTRIES = STATE_DIR / "entries"
-SESSIONS = STATE_DIR / "sessions.md"
 CURRENT = STATE_DIR / "current.md"
 HISTORY = STATE_DIR / "history.md"
 PROTOCOLS_DIR = Path(__file__).resolve().parent / "protocols"
@@ -21,6 +20,8 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import lib  # noqa: E402
+
+SESSIONS = lib.SESSIONS
 
 
 @dataclass
@@ -200,32 +201,7 @@ def _ordered(protocols: dict[str, Protocol]) -> list[Protocol]:
 
 
 def read_ledger(host) -> dict[str, str]:
-    rows: dict[str, str] = {}
-    if not host.fs.exists(SESSIONS):
-        return rows
-    text = host.fs.read_text(SESSIONS)
-    for line in text.splitlines():
-        line = line.strip()
-        if not line.startswith("| `"):
-            continue
-        parts = [part.strip() for part in line.strip("|").split("|")]
-        if len(parts) < 2:
-            continue
-        rows[parts[0].strip("`")] = parts[1]
-    return rows
-
-
-def write_ledger(host, rows: dict[str, str]) -> None:
-    lines = [
-        "# Sessions",
-        "Append-only: one row per session, written on its first state command.",
-        "",
-        "| session | first_seen |",
-        "|---|---|",
-    ]
-    for session in sorted(rows):
-        lines.append(f"| `{session}` | {rows[session]} |")
-    host.fs.write_text_atomic(SESSIONS, "\n".join(lines) + "\n")
+    return lib.read_session_ledger(host)
 
 
 class Engine:
@@ -244,10 +220,6 @@ class Engine:
         session = self.ctx.session
         if not session:
             raise lib.UsageError("session: [host].session_env is not set")
-        rows = read_ledger(self.host)
-        if session not in rows:
-            rows[session] = self.host.clock.now_local()
-            write_ledger(self.host, rows)
         return session
 
     def protocol(self, name: str) -> Protocol:
