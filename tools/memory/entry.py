@@ -57,24 +57,35 @@ def parse_triggers(value: str | None) -> list[str]:
     return [item.strip() for item in value.split("|") if item.strip()]
 
 
-def load_all() -> list[dict]:
+def scan_all() -> tuple[list[dict], list[str]]:
     fs = lib.host().fs
     if not fs.exists(ENTRIES):
-        return []
+        return [], []
     records: list[dict] = []
+    problems: list[str] = []
     for path in sorted(fs.list_dir(ENTRIES)):
         if path.suffix != ".md":
             continue
-        fields, body = lib.parse_markdown(fs.read_text(path))
-        records.append(
-            {
-                "path": path,
-                "name": path.stem,
-                "fm": fields,
-                "body": body,
-                "title": title_of(body),
-            }
-        )
+        try:
+            fields, body = lib.parse_markdown(fs.read_text(path))
+            records.append(
+                {
+                    "path": path,
+                    "name": path.stem,
+                    "fm": fields,
+                    "body": body,
+                    "title": title_of(body),
+                }
+            )
+        except lib.WorkspaceError as exc:
+            problems.append(f"{path.name}: PARSE-1 {exc}")
+    return records, problems
+
+
+def load_all() -> list[dict]:
+    records, problems = scan_all()
+    if problems:
+        raise lib.UsageError(problems[0])
     return records
 
 

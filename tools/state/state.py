@@ -230,19 +230,30 @@ class Engine:
     def ledger(self) -> dict[str, str]:
         return read_ledger(self.host)
 
-    def records(self) -> list[dict]:
+    def scan_records(self) -> tuple[list[dict], list[str]]:
         if not self.host.fs.exists(ENTRIES):
-            return []
+            return [], []
         records: list[dict] = []
+        problems: list[str] = []
         for path in sorted(self.host.fs.list_dir(ENTRIES)):
             if path.suffix != ".md":
                 continue
-            fields, body = lib.parse_markdown(self.host.fs.read_text(path))
-            protocol_name = fields.get("protocol")
-            if protocol_name not in self._protocol:
-                raise lib.UsageError(f"{path.name}: unknown protocol {protocol_name!r}")
-            record = self._protocol[protocol_name].module.load(path, fields, body)
-            records.append(record)
+            try:
+                fields, body = lib.parse_markdown(self.host.fs.read_text(path))
+                protocol_name = fields.get("protocol")
+                if protocol_name not in self._protocol:
+                    problems.append(f"{path.name}: PARSE-1 unknown protocol {protocol_name!r}")
+                    continue
+                record = self._protocol[protocol_name].module.load(path, fields, body)
+                records.append(record)
+            except lib.WorkspaceError as exc:
+                problems.append(f"{path.name}: PARSE-1 {exc}")
+        return records, problems
+
+    def records(self) -> list[dict]:
+        records, problems = self.scan_records()
+        if problems:
+            raise lib.UsageError(problems[0])
         return records
 
     def records_of(self, protocol_name: str) -> list[dict]:
@@ -355,7 +366,8 @@ class Engine:
 
     def problems(self) -> list[str]:
         problems: list[str] = []
-        records = self.records()
+        records, parse_problems = self.scan_records()
+        problems.extend(parse_problems)
         ledger = read_ledger(self.host)
         seen_ids: set[str] = set()
         for record in records:

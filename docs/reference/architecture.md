@@ -9,6 +9,7 @@ tool. `workspace spec` is the machine-readable source for commands and adapters.
 
 ```text
 agent-workspace/
+├── README.md                what the workbench is and how to run it
 ├── config.toml              host, root command, ids, tool enablement/settings
 ├── docs/                    philosophy, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
@@ -23,6 +24,8 @@ agent-workspace/
 │   ├── tmp/                 scratch and cache tool
 │   ├── identity/            optional identity tool
 │   └── memory/              optional memory tool
+├── tests/                   behavior suite (pytest, temporary copies)
+├── pytest.ini               test configuration; caches under tmp/cache
 └── tmp/                     runtime scratch, gitignored, never backed up
 ```
 

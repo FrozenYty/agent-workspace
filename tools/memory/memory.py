@@ -166,7 +166,8 @@ class Engine:
         for path in (entry_mod.INDEX, entry_mod.RETIRED_VIEW):
             if not self.fs.exists(path):
                 problems.append(f"memory/{path.name}: GEN-1 the view is missing; run memory index")
-        entries = self.entries()
+        entries, parse_problems = entry_mod.scan_all()
+        problems.extend(parse_problems)
         for item in entries:
             problems.extend(entry_mod.problems(item, self, True))
         if self.fs.exists(entry_mod.INDEX):
@@ -225,7 +226,8 @@ def cmd_check(ctx, argv: list[str]) -> int:
     problems = engine.problems()
     for problem in problems:
         print(problem)
-    print(f"memory: never cited {views.never_cited(engine.entries())} verified entries")
+    entries, _ = entry_mod.scan_all()
+    print(f"memory: never cited {views.never_cited(entries)} verified entries")
     print(f"memory check: {len(problems)} problem(s)")
     return 1 if problems else 0
 
