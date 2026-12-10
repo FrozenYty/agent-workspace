@@ -37,19 +37,21 @@ Rules across the three properties:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `kind` | string | always `task`; first frontmatter field |
+| `protocol` | string | always `task`; first frontmatter field |
 | `id` | id | `TSK…`; equals the filename |
 | `progress` | enum | `open`, `done`, `void` |
 | `claimed_by` | session or null | the host session holding the task |
 | `waiting_for` | string or null | what, or whom, the task waits for |
+| `resolved_at` | timestamp or null | local ISO time when the task became terminal |
 
 ## Record
 
-    kind: task
+    protocol: task
     id: TSK…
     progress: open
     claimed_by: null
     waiting_for: null
+    resolved_at: null
     ---
     # <subject>
 
@@ -74,12 +76,12 @@ Guards live in the handlers: holder, state, and the presence of a reason or a ch
 
 ## Events
 
-Publishes `task.claimed` and `task.void`. No subscriptions. The handoff kind subscribes to both.
+Publishes `task.claimed` and `task.void`. No subscriptions. The handoff protocol subscribes to both.
 
 ## View
 
 Contributes the `Tasks` section. `current.md` lists every unfinished task once, ordered
-`claimed`, then `waiting`, then `open`; `history.md` lists terminal tasks. A kind line shows the
+`claimed`, then `waiting`, then `open`; `history.md` lists terminal tasks. A protocol line shows the
 ID, the H1 subject, the session when claimed, and the derived age.
 
 ## Checks

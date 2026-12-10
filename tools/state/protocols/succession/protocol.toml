@@ -1,0 +1,115 @@
+schema = 1
+surface = "state"
+surface_api = 1
+protocol = "succession"
+prefix = "SUC"
+entry = "succession.py"
+summary = "A handoff from one identity holder to the next."
+description = "Succession records carry identity continuity across sessions."
+requires_tool = "identity"
+
+depends = []
+initial = "offered"
+terminal = ["accepted", "withdrawn"]
+status_field = "state"
+
+[[states]]
+name = "offered"
+summary = "The outgoing holder offered the succession."
+
+[[states]]
+name = "accepted"
+summary = "The incoming holder accepted and synthesized it."
+
+[[states]]
+name = "withdrawn"
+summary = "The outgoing holder withdrew the offer."
+
+[[fields]]
+name = "identity"
+type = "string"
+required = true
+summary = "The identity address this succession belongs to."
+
+[[fields]]
+name = "state"
+type = "enum"
+values = ["offered", "accepted", "withdrawn"]
+required = true
+summary = "The succession lifecycle state."
+
+[[fields]]
+name = "written_by"
+type = "session"
+required = true
+summary = "The session that offered the succession."
+
+[[fields]]
+name = "accepted_by"
+type = "session"
+required = false
+summary = "The session that accepted it; null otherwise."
+
+[[fields]]
+name = "synthesis"
+type = "string"
+required = false
+summary = "The receiver's one-line restatement."
+
+[[fields]]
+name = "withdrawn_reason"
+type = "string"
+required = false
+summary = "Why the offer was withdrawn."
+
+[[fields]]
+name = "resolved_at"
+type = "string"
+required = false
+summary = "Local ISO timestamp when the offer reached a terminal state; null otherwise."
+
+[[sections]]
+view = "current"
+title = "Successions"
+order = 30
+counts = "Successions"
+
+[[sections]]
+view = "history"
+title = "Successions"
+order = 30
+counts = "Successions"
+
+[[commands]]
+name = "new"
+summary = "Offer a succession for an identity."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "identity"
+kind = "value"
+required = true
+[[commands.params]]
+name = "title"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "accept"
+summary = "Accept an offered succession with a synthesis."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "synthesis"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "withdraw"
+summary = "Withdraw an offered succession with a reason."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true

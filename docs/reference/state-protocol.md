@@ -1,0 +1,162 @@
+# State protocol standard
+
+State is the workspace's authoritative record surface. It owns the command
+namespace, the session table, the generated views and the protocols that define
+record types. A tool that uses a state protocol is a client, not a provider.
+
+## Protocol directory
+
+```text
+tools/state/protocols/<protocol>/
+├── protocol.toml
+├── stm.md
+└── <protocol>.py
+```
+
+`protocol` is one lowercase noun. It matches the directory name. No hyphen,
+underscore or dot is used in the protocol name.
+
+## Manifest
+
+`protocol.toml` declares:
+
+- `schema = 1`
+- `surface = "state"`
+- `protocol = "<protocol>"`
+- `prefix = "<THREE UPPERCASE>"`, registered in `config.toml`
+- `entry = "<protocol>.py"`
+- `initial = "<state>"`
+- `terminal = ["<state>", ...]`
+- `[[states]]` for every state, with `name` and `summary`
+- `[[fields]]`, `[[sections]]`, `[[commands]]`, `[[publishes]]`, `[[subscribes]]`
+- `requires_tool` when the protocol is relevant only while another tool is enabled
+- `surface_api = 1`
+
+The manifest and the directory must agree. The state engine rejects a protocol
+whose `protocol` value does not match its directory, or whose `surface` is not
+`state`.
+
+## STM
+
+Every protocol has `stm.md` next to the manifest. The file is the complete
+state-transition matrix:
+
+```text
+# matrix: <protocol>
+driver: event
+initial: <state>
+parent: none
+parallel: none
+invokes: none
+
+| state \ event | <event> | <event> |
+|---|---|---|
+| <state> (initial) | <cell> | <cell> |
+| <terminal> (terminal) | ✗ | ✗ |
+```
+
+Rules:
+
+- The table has one row per state and one column per event.
+- No cell is blank. Every cell is a transition, an internal action, `/` or `✗`.
+- `(initial)` and `(terminal)` are explicit.
+- The state set in `stm.md` equals the `[[states]]` set in `protocol.toml`.
+- The manifest `initial` and `terminal` lists match the labels in `stm.md`.
+- A protocol check reads the manifest and rejects a missing or mismatched STM.
+
+## Module interface
+
+The state engine loads the module named by `entry`. It requires:
+
+```text
+load(path, fields, body) -> record
+view(engine, records, view, now) -> list[item]
+problems(engine, record) -> list[str]
+handle(engine, verb, argv) -> list[event]
+```
+
+Optional:
+
+```text
+apply(engine, event) -> None
+count(engine, records, view) -> int
+```
+
+A view item is structured:
+
+```text
+section: str
+order: tuple
+status: str
+id: str
+title: str
+detail: str
+```
+
+The engine formats every item as one line:
+
+```text
+- [status] id — title · detail
+```
+
+`detail` may be empty. `title` may fall back to the id. `status` is a display
+label chosen by the protocol; the lifecycle state is separate. A history item
+should use its terminal state as the label; a current item may use a derived
+label such as `claimed` or `waiting`.
+
+## Views
+
+`current.md` and `history.md` are generated projections, not records. The
+engine writes them; protocols contribute sections and items.
+
+- `current` contains active records.
+- `history` contains terminal records resolved within `[tools.state].history_days`.
+- `state read history --all` prints all terminal records.
+
+The history header names the window and the number of terminal records in the
+window and in total.
+
+## Counts
+
+Counts are one line per protocol:
+
+```text
+## Counts
+Tasks 12
+Handoffs 3
+```
+
+The values describe the view:
+
+- `current`: number of active records for that protocol.
+- `history`: number of terminal records total, not just the window.
+
+The history header separately reports how many terminal records are shown in
+the window. A protocol's `count()` receives the view name and must implement
+the two values.
+
+## Terminal time
+
+Every protocol with terminal states has a `resolved_at` field. It is a local
+ISO 8601 timestamp with an offset. A terminal record must have it; a
+non-terminal record must not. `history` filters on its local calendar date:
+`0 <= (today - resolved_date).days < history_days`.
+
+## Session table
+
+`.agents/state/sessions.md` is a core state table, not a protocol:
+
+```text
+| session | first_seen |
+```
+
+It is append-only and is referenced by protocol fields of type `session`.
+
+## Adding a protocol
+
+1. Create `tools/state/protocols/<protocol>/`.
+2. Write `protocol.toml`, `stm.md` and the module.
+3. Register the prefix in `config.toml`.
+4. Run `workspace state check` and `workspace state spec`.
+5. Add a client in the tool that uses the protocol; the client does not
+   register or implement a protocol.

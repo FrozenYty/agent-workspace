@@ -16,9 +16,16 @@ prefix_length = 3
 TSK = "task"
 HND = "handoff"
 SCR = "scratch"
+SUC = "succession"
 
-# Settings for workspace tools. A missing or disabled table means the tool is off.
+# Tool settings. Core tools always run; optional tools also need enabled.
+[tools.state]
+history_days = 30
+
 [tools.memory]
 enabled = false
 review_days = 30
 max_entry_bytes = 8192
+
+[tools.identity]
+enabled = false

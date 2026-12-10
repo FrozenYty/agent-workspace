@@ -9,6 +9,7 @@ question a reader has; it is not an index of every page.
 | see what is still open | [roadmap.md](roadmap.md) |
 | understand why a past choice changed | [decisions/](decisions/) |
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
+| add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
 | do a recurring procedure | `how-to/` (as pages are written) |
 
 ## Type directories

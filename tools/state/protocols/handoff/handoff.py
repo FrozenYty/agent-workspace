@@ -1,14 +1,16 @@
-"""Handoff kind: a message from one session to the next about one task."""
+"""Handoff protocol: a message from one session to the next about one task."""
 
 from __future__ import annotations
 
+import re
 import sys
 sys.dont_write_bytecode = True
+from datetime import datetime, timezone
 from pathlib import Path
 
 import lib
 
-KIND = "handoff"
+PROTOCOL = "handoff"
 PREFIX = "HND"
 SECTIONS = ["Why now", "Where it stands", "Next", "Will bite", "Evidence"]
 PLACEHOLDER = {
@@ -70,12 +72,14 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
             raise lib.Refused("handoff new: the current session does not hold the task")
         value = lib.new_id(PREFIX, int(engine.config["ids"]["prefix_length"]), _entries())
         fields = {
-            "kind": KIND,
+            "protocol": PROTOCOL,
             "id": value,
             "task": task_value,
             "state": "pending",
             "written_by": session,
             "claimed_by": None,
+            "resolved_at": None,
+            "dismissed_reason": None,
         }
         record = {"path": _entries() / f"{value}.md", "fm": fields, "body": _scaffold(title)}
         engine.save(record)
@@ -83,7 +87,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         return []
 
     value = _first(argv)
-    record = engine.find(KIND, value)
+    record = engine.find(PROTOCOL, value)
     state = record["fm"].get("state")
 
     if verb == "claim":
@@ -91,6 +95,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
             raise lib.Refused("handoff claim: the handoff is not pending")
         record["fm"]["state"] = "claimed"
         record["fm"]["claimed_by"] = session
+        record["fm"]["resolved_at"] = lib.now_local()
         engine.save(record)
         return [
             {
@@ -106,6 +111,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         record["fm"]["state"] = "dismissed"
         record["fm"]["claimed_by"] = None
         record["fm"]["dismissed_reason"] = reason
+        record["fm"]["resolved_at"] = lib.now_local()
         engine.save(record)
         return [
             {
@@ -122,7 +128,7 @@ def apply(engine, event: dict) -> None:
     payload = event.get("payload", {})
     if name not in ("task.claimed", "task.void"):
         return
-    for record in engine.records_of(KIND):
+    for record in engine.records_of(PROTOCOL):
         if record["fm"].get("task") != payload.get("task"):
             continue
         if record["fm"].get("state") != "pending":
@@ -134,6 +140,7 @@ def apply(engine, event: dict) -> None:
             record["fm"]["state"] = "dismissed"
             record["fm"]["claimed_by"] = None
             record["fm"]["dismissed_reason"] = f"task void: {payload.get('reason', '')}".strip()
+        record["fm"]["resolved_at"] = lib.now_local()
         engine.save(record)
 
 
@@ -142,13 +149,27 @@ def _entries() -> Path:
 
 
 def _age_from_id(value: str) -> str:
-    import re
-    from datetime import datetime, timezone
-
     match = re.search(r"(\d{8})T(\d{6})Z", value)
     if not match:
         return "?"
     when = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+    seconds = (lib.host().clock.now_utc() - when).total_seconds()
+    if seconds < 60:
+        return "just now"
+    if seconds < 3600:
+        return f"{int(seconds // 60)}m"
+    if seconds < 86400:
+        return f"{int(seconds // 3600)}h"
+    return f"{int(seconds // 86400)}d"
+
+
+def _age_from_resolved(value: str | None) -> str:
+    if not value:
+        return "?"
+    try:
+        when = datetime.fromisoformat(value)
+    except ValueError:
+        return "?"
     seconds = (lib.host().clock.now_utc() - when).total_seconds()
     if seconds < 60:
         return "just now"
@@ -180,7 +201,10 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
                 {
                     "section": "Handoffs",
                     "order": (0, task_value),
-                    "text": f"- [pending] {record['fm']['id']} — {subject} · written_by {record['fm']['written_by']} · {_age_from_id(record['fm']['id'])}",
+                    "status": "pending",
+                    "id": record["fm"]["id"],
+                    "title": subject,
+                    "detail": f"written_by {record['fm']['written_by']} · {_age_from_id(record['fm']['id'])}",
                 }
             )
         return lines
@@ -196,7 +220,10 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
             {
                 "section": "Handoffs",
                 "order": (0, record["fm"]["id"]),
-                "text": f"- [{record['fm']['state']}] {record['fm']['id']} — {subject} · {_age_from_id(record['fm']['id'])}",
+                "status": record["fm"]["state"],
+                "id": record["fm"]["id"],
+                "title": subject,
+                "detail": _age_from_resolved(record["fm"].get("resolved_at")),
             }
         )
     return lines
@@ -229,6 +256,10 @@ def problems(engine, record: dict) -> list[str]:
         problems.append(f"{where}: SHAPE-2 claimed handoff has no claimed_by")
     if state != "claimed" and fields.get("claimed_by"):
         problems.append(f"{where}: SHAPE-2 non-claimed handoff has claimed_by")
+    if state in ("claimed", "dismissed") and not fields.get("resolved_at"):
+        problems.append(f"{where}: SHAPE-2 terminal handoff needs resolved_at")
+    if state == "pending" and fields.get("resolved_at"):
+        problems.append(f"{where}: SHAPE-2 pending handoff cannot have resolved_at")
     ledger = engine.ledger()
     for key in ("written_by", "claimed_by"):
         value = fields.get(key)

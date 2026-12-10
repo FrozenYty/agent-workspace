@@ -9,12 +9,13 @@ and are never deleted; git is the audit trail; every tracked file is English.
     tools/state/
       tool.toml           the tool's static commands
       state.py            HANDLERS, extra_commands(), check()
-      kinds/<kind>/       one directory per record kind
-        kind.toml         manifest: fields, sections, commands, events
-        <kind>.py         load / view / problems / handlers
-        README.md         the kind's own policy
+      protocols/<protocol>/       one directory per record protocol
+        protocol.toml         manifest: fields, sections, commands, events
+        stm.md                the complete state-transition matrix
+        <protocol>.py         load / view / problems / handlers
+        README.md         the protocol's own policy
 
-The engine is fixed. Kinds are discovered; the engine never names one.
+The engine is fixed. Protocols are discovered; the engine never names one.
 
 ## Ledger
 
@@ -22,43 +23,47 @@ The engine is fixed. Kinds are discovered; the engine never names one.
 session on its first state command, columns `session` and `first_seen`. A session id is the
 host's authoritative value, used verbatim. There is no assistant column.
 
-## Kinds — the contract
+## Protocols — the contract
 
-A kind is a directory under `kinds/` with a manifest and a module. The engine enforces one
-contract for every kind; the rules are grouped by family:
+A protocol is a directory under `protocols/` with a manifest and a module. The engine enforces one
+contract for every protocol; the rules are grouped by family:
 
 | Family | What it covers |
 |---|---|
-| DECL | the manifest itself: schema, kind, prefix, dependencies, declared commands and events |
-| ID | the record identity: filename is the ID; IDs are unique across kinds; the record agrees with its kind |
+| DECL | the manifest itself: schema, protocol, prefix, dependencies, declared commands and events |
+| ID | the record identity: filename is the ID; IDs are unique across protocols; the record agrees with its protocol |
 | PLACE | records live in `entries/`, one file per record |
-| SHAPE | frontmatter starts with `kind`; fields match the manifest; the first content line is an H1; the body matches the declared sections |
+| SHAPE | frontmatter starts with `protocol`; fields match the manifest; the first content line is an H1; the body matches the declared sections |
 | REF | session fields resolve to the ledger; record fields resolve to existing records; dependencies resolve |
 | GEN | generated blocks carry their marker and are written only by this tool; views match a fresh fold |
 | BEHAVE | every declared command has a handler; subscribed events have publishers and matching payloads |
 | LANG | every tracked file is English |
 
-`workspace spec state` prints the rules, their IDs and the current kinds. A failed
-`workspace check` names the rule it enforced by ID. Kind-specific policy lives beside each
-kind, in `kinds/<kind>/README.md`.
+`workspace spec state` prints the rules, their IDs and the current protocols. A failed
+`workspace check` names the rule it enforced by ID. Protocol-specific policy lives beside each
+protocol, in `protocols/<protocol>/README.md`.
 
 ## Views
 
-`current.md` and `history.md` are generated projections. Each kind contributes sections through
+`current.md` and `history.md` are generated projections. Each protocol contributes sections through
 its manifest and selects its own lines: the engine merges sections, it does not decide what is
-latest or what matters. Views carry a generation marker and are never hand-edited. There is no
-size cap.
+latest or what matters. Views carry a generation marker and are never hand-edited.
+
+`current.md` lists active records. `history.md` lists terminal records resolved in the last
+`[tools.state].history_days` days; `state read history --all` prints every terminal record. Each
+item is `- [status] ID — title · detail`; Counts is one `label value` line per protocol. The
+history Counts value is the total terminal count, not the number shown in the window.
 
 ## Commands
 
-Engine commands are fixed: `read [current|history]`, `fold`, `check`, `sessions`. Kind commands
-are `state <kind> <verb>`, discovered from the manifest and the module's `extra_commands()`.
-`workspace spec state` prints every command with its params, mutates flag and session
-requirement; help is derived from the same definitions.
+Engine commands are fixed: `read [current|history] [--all]`, `fold`, `check`, `sessions`. Protocol
+commands are `state <protocol> <verb>`, discovered from the manifest and the module's
+`extra_commands()`. `workspace spec state` prints every command with its params, mutates flag and
+session requirement; help is derived from the same definitions.
 
 ## Checks
 
-`workspace check` runs the engine contract above, then each kind's own `check()`. Exit codes:
+`workspace check` runs the engine contract above, then each protocol's own `check()`. Exit codes:
 0 worked, 1 a check failed, 2 usage or I/O, 3 policy refused.
 
 Some rules need history rather than a file to prove: append-only, no deletion and no renaming.
@@ -67,11 +72,11 @@ that run, so a green result never claims more than it proved.
 
 ## Extending
 
-Add a kind:
+Add a protocol:
 
-1. create `kinds/<kind>/` with a manifest, a module and its README;
+1. create `protocols/<protocol>/` with `protocol.toml`, `stm.md`, a module and its README;
 2. register the prefix in `config.toml [ids.prefixes]`;
 3. run `workspace check` and `workspace spec state`.
 
-The engine rejects a duplicate kind, prefix, command path or event; a missing handler; a record
-outside `entries/`; and a file whose `kind` is not registered.
+The engine rejects a duplicate protocol, prefix, command path or event; a missing handler; a record
+outside `entries/`; and a file whose `protocol` is not registered.

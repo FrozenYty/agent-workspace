@@ -1,10 +1,35 @@
 schema = 1
-kind = "task"
+surface = "state"
+surface_api = 1
+protocol = "task"
 prefix = "TSK"
+entry = "task.py"
 summary = "A unit of work with progress, claim and waiting properties."
 description = "Tasks are the durable units of work; they outlive the sessions that touch them."
 
 depends = []
+
+initial = "open"
+terminal = ["done", "void"]
+status_field = "progress"
+
+[[states]]
+name = "open"
+summary = "The task is ready to work on."
+
+[[states]]
+name = "done"
+summary = "The task finished with recorded evidence."
+
+[[states]]
+name = "void"
+summary = "The task was cancelled."
+
+[[fields]]
+name = "resolved_at"
+type = "string"
+required = false
+summary = "Local ISO timestamp when the task reached a terminal state; null otherwise."
 
 [[fields]]
 name = "progress"

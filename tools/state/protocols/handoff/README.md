@@ -11,32 +11,35 @@ what the successor should do first, and what will bite. Handoffs are never delet
 | **claimed** | / | ✗ |
 | **dismissed** | ✗ | / |
 
-`claim` is usually applied by the task kind when a task is claimed; `dismiss` retires a pending
+`claim` is usually applied by the task protocol when a task is claimed; `dismiss` retires a pending
 handoff that will not be picked up, for example when the task becomes void.
 
 ## Fields
 
 | Field | Type | Meaning |
 |---|---|---|
-| `kind` | string | always `handoff`; first frontmatter field |
+| `protocol` | string | always `handoff`; first frontmatter field |
 | `id` | id | `HND…`; equals the filename |
 | `task` | id | the task this handoff belongs to |
 | `state` | enum | `pending`, `claimed`, `dismissed` |
 | `written_by` | session | the host session that wrote it |
 | `claimed_by` | session or null | the session that took it over |
 | `dismissed_reason` | string or null | why a pending handoff was retired |
+| `resolved_at` | timestamp or null | local ISO time when the handoff became terminal |
 
 `state` and `claimed_by` must agree: pending means null, claimed means a session, dismissed
 means null.
 
 ## Record
 
-    kind: handoff
+    protocol: handoff
     id: HND…
     task: TSK…
     state: pending
     written_by: session-…
     claimed_by: null
+    dismissed_reason: null
+    resolved_at: null
     ---
     # Handoff — <title>
 
@@ -48,11 +51,11 @@ means null.
 
 The five sections are required and non-empty. The H1 is a one-line title, not the task subject.
 A handoff carries no Events block: its history is the claim and dismissal events recorded by
-the kinds that apply them.
+the protocols that apply them.
 
 ## Commands
 
-`new`, `claim`, `dismiss`. `dismiss` takes a reason. `claim` is normally called by the task kind,
+`new`, `claim`, `dismiss`. `dismiss` takes a reason. `claim` is normally called by the task protocol,
 not by a session directly.
 
 ## Events

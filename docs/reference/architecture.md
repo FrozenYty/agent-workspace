@@ -43,18 +43,23 @@ and rejects bytecode or caches outside `tmp/`.
 ```text
 .agents/state/
 ├── README.md                area policy
-├── entries/                 flat records; frontmatter names the kind
+├── entries/                 flat records; frontmatter names the protocol
 │   ├── TSK…md               task
-│   └── HND…md               handoff
+│   ├── HND…md               handoff
+│   └── SUC…md               succession
 ├── sessions.md              append-only session ledger
 ├── current.md               generated view: unfinished records
-└── history.md               generated view: terminal records
+└── history.md               generated view: terminal records in the recent window
 ```
 
-- Kinds are adapters under `tools/state/kinds/<kind>/`; adding a kind does not change the
-  engine.
-- `current.md` / `history.md` are generated and compared by `workspace state check`.
-- IDs are `TSK…` and `HND…`; the directory is an ID, the frontmatter names the kind.
+- Protocols are adapters under `tools/state/protocols/<protocol>/`; adding a protocol does not
+  change the engine.
+- Every protocol has a manifest, a module and a `stm.md` state-transition matrix.
+- `current.md` / `history.md` are generated and compared by `workspace state check`; `history`
+  shows terminal records resolved in `[tools.state].history_days`, while `state read history
+  --all` prints every terminal record.
+- IDs are `TSK…`, `HND…` and `SUC…`; the file is an ID, the frontmatter names the protocol.
+- `succession` is registered only when `[tools.identity].enabled` is true.
 
 ## memory — optional semantic memory
 

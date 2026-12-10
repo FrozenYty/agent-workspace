@@ -1,4 +1,4 @@
-"""The state engine: fixed commands, discovered kinds, generated views, checks."""
+"""The state engine: fixed commands, discovered protocols, generated views, checks."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import sys
 sys.dont_write_bytecode = True
 import tomllib
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 
 STATE_DIR = Path(__file__).resolve().parents[2] / ".agents" / "state"
@@ -14,7 +15,7 @@ ENTRIES = STATE_DIR / "entries"
 SESSIONS = STATE_DIR / "sessions.md"
 CURRENT = STATE_DIR / "current.md"
 HISTORY = STATE_DIR / "history.md"
-KINDS_DIR = Path(__file__).resolve().parent / "kinds"
+PROTOCOLS_DIR = Path(__file__).resolve().parent / "protocols"
 
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -23,12 +24,20 @@ import lib  # noqa: E402
 
 
 @dataclass
-class Kind:
+class Protocol:
     name: str
     prefix: str
     summary: str
     description: str
+    surface: str
+    surface_api: int
+    entry: str
     depends: list[str]
+    initial: str
+    terminal: list[str]
+    status_field: str
+    states: list[dict]
+    requires_tool: str | None
     fields: list[dict]
     sections: list[dict]
     commands: list[dict]
@@ -40,62 +49,136 @@ class Kind:
 def _load_module(module_name: str, path: Path) -> object:
     spec = importlib.util.spec_from_file_location(module_name, path)
     if spec is None or spec.loader is None:
-        raise lib.UsageError(f"kind: cannot load {path}")
+        raise lib.UsageError(f"protocol: cannot load {path}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
     return module
 
 
-def load_kinds(config: dict) -> list[Kind]:
+def load_protocols(config: dict) -> list[Protocol]:
     registered = config.get("ids", {}).get("prefixes", {})
     length = int(config.get("ids", {}).get("prefix_length", 3))
-    kinds: dict[str, Kind] = {}
-    for manifest in sorted(KINDS_DIR.glob("*/kind.toml")):
+    protocols: dict[str, Protocol] = {}
+    for manifest in sorted(PROTOCOLS_DIR.glob("*/protocol.toml")):
         with manifest.open("rb") as handle:
             data = tomllib.load(handle)
-        where = f"kinds/{manifest.parent.name}/kind.toml"
+        where = f"protocols/{manifest.parent.name}/protocol.toml"
         if data.get("schema") != 1:
             raise lib.UsageError(f"{where}: manifest schema must be 1")
-        name = data.get("kind")
+        name = data.get("protocol")
         if not name or name != manifest.parent.name:
             raise lib.UsageError(f"{where}: name must match the folder")
-        if name in kinds:
-            raise lib.UsageError(f"{where}: duplicate kind {name!r}")
+        if name in protocols:
+            raise lib.UsageError(f"{where}: duplicate protocol {name!r}")
+        surface = data.get("surface", "")
+        if surface != "state":
+            raise lib.UsageError(f"{where}: surface must be state")
+        if data.get("surface_api") != 1:
+            raise lib.UsageError(f"{where}: surface_api must be 1")
         prefix = data.get("prefix", "")
         if len(prefix) != length or not prefix.isalnum() or prefix.upper() != prefix:
             raise lib.UsageError(f"{where}: prefix must be {length} uppercase letters or digits")
         if registered.get(prefix) is None:
             raise lib.UsageError(f"{where}: prefix {prefix} is not registered in config.toml")
-        module_path = manifest.parent / f"{name}.py"
+        fields = list(data.get("fields", []))
+        status_field = data.get("status_field")
+        if status_field is None or not any(field.get("name") == status_field for field in fields):
+            raise lib.UsageError(f"{where}: status_field must name a declared field")
+        terminal = list(data.get("terminal", []))
+        states = list(data.get("states", []))
+        state_names = [state.get("name") for state in states]
+        initial = data.get("initial")
+        if initial not in state_names:
+            raise lib.UsageError(f"{where}: initial must be one of the declared states")
+        if not terminal or any(value not in state_names for value in terminal):
+            raise lib.UsageError(f"{where}: terminal must name declared states")
+        if initial in terminal:
+            raise lib.UsageError(f"{where}: the initial state cannot be terminal")
+        requires_tool = data.get("requires_tool")
+        if requires_tool:
+            tool = config.get("tools", {}).get(requires_tool, {})
+            if not tool.get("enabled", False):
+                continue
+        entry_name = data.get("entry")
+        if not entry_name:
+            raise lib.UsageError(f"{where}: entry is required")
+        module_path = manifest.parent / entry_name
         if not module_path.exists():
-            raise lib.UsageError(f"{where}: module {name}.py is missing")
-        module = _load_module(f"ws_kind_{name}", module_path)
+            raise lib.UsageError(f"{where}: module {entry_name} is missing")
+        stm_path = manifest.parent / "stm.md"
+        if not stm_path.exists():
+            raise lib.UsageError(f"{where}: stm.md is missing")
+        stm_text = stm_path.read_text(encoding="utf-8")
+        if f"# matrix: {name}" not in stm_text:
+            raise lib.UsageError(f"{where}: stm.md must start its matrix as '# matrix: {name}'")
+        _validate_stm(where, name, stm_text, states, initial, terminal)
+        module = _load_module(f"ws_protocol_{name}", module_path)
         for required in ("load", "view", "problems", "handle"):
             if not hasattr(module, required):
                 raise lib.UsageError(f"{where}: module needs {required}()")
-        kinds[name] = Kind(
+        protocols[name] = Protocol(
             name=name,
             prefix=prefix,
             summary=data.get("summary", ""),
             description=data.get("description", ""),
+            surface=surface,
+            surface_api=1,
+            entry=entry_name,
             depends=list(data.get("depends", [])),
-            fields=list(data.get("fields", [])),
+            initial=initial,
+            terminal=terminal,
+            status_field=status_field,
+            states=states,
+            requires_tool=requires_tool,
+            fields=fields,
             sections=list(data.get("sections", [])),
             commands=list(data.get("commands", [])),
             publishes=list(data.get("publishes", [])),
             subscribes=list(data.get("subscribes", [])),
             module=module,
         )
-    for kind in kinds.values():
-        for dependency in kind.depends:
-            if dependency not in kinds:
-                raise lib.UsageError(f"kind {kind.name}: unknown dependency {dependency!r}")
-    return _ordered(kinds)
+    for protocol in protocols.values():
+        for dependency in protocol.depends:
+            if dependency not in protocols:
+                raise lib.UsageError(f"protocol {protocol.name}: unknown dependency {dependency!r}")
+    return _ordered(protocols)
 
 
-def _ordered(kinds: dict[str, Kind]) -> list[Kind]:
-    ordered: list[Kind] = []
+def _validate_stm(where: str, name: str, text: str, states: list[dict], initial: str, terminal: list[str]) -> None:
+    rows: list[str] = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("| state \\ event"):
+            continue
+        if stripped.startswith("|---"):
+            continue
+        if stripped.startswith("| ") and stripped.endswith(" |"):
+            rows.append(stripped)
+    declared = {state.get("name") for state in states}
+    found: set[str] = set()
+    initial_label = False
+    terminal_labels: set[str] = set()
+    for row in rows:
+        first = row.strip("|").split("|", 1)[0].strip()
+        label = first
+        if "(initial)" in label:
+            initial_label = True
+            label = label.replace("(initial)", "").strip()
+        if "(terminal)" in label:
+            terminal_labels.add(label.replace("(terminal)", "").strip())
+            label = label.replace("(terminal)", "").strip()
+        found.add(label)
+    if found != declared:
+        raise lib.UsageError(f"{where}: stm.md states {sorted(found)} do not match manifest states {sorted(declared)}")
+    if not initial_label or initial not in found:
+        raise lib.UsageError(f"{where}: stm.md must label the initial state {initial!r}")
+    if set(terminal) != terminal_labels:
+        raise lib.UsageError(f"{where}: stm.md terminal states {sorted(terminal_labels)} do not match {sorted(terminal)}")
+
+
+def _ordered(protocols: dict[str, Protocol]) -> list[Protocol]:
+    ordered: list[Protocol] = []
     done: set[str] = set()
     visiting: set[str] = set()
 
@@ -103,15 +186,15 @@ def _ordered(kinds: dict[str, Kind]) -> list[Kind]:
         if name in done:
             return
         if name in visiting:
-            raise lib.UsageError(f"kind: dependency cycle at {name!r}")
+            raise lib.UsageError(f"protocol: dependency cycle at {name!r}")
         visiting.add(name)
-        for dependency in kinds[name].depends:
+        for dependency in protocols[name].depends:
             visit(dependency)
         visiting.remove(name)
         done.add(name)
-        ordered.append(kinds[name])
+        ordered.append(protocols[name])
 
-    for name in sorted(kinds):
+    for name in sorted(protocols):
         visit(name)
     return ordered
 
@@ -150,8 +233,8 @@ class Engine:
         self.ctx = ctx
         self.host = ctx.host
         self.config = ctx.config
-        self.kinds = load_kinds(self.config)
-        self._kind = {kind.name: kind for kind in self.kinds}
+        self.protocols = load_protocols(self.config)
+        self._protocol = {protocol.name: protocol for protocol in self.protocols}
 
     @property
     def session(self) -> str | None:
@@ -167,10 +250,10 @@ class Engine:
             write_ledger(self.host, rows)
         return session
 
-    def kind(self, name: str) -> Kind:
-        if name not in self._kind:
-            raise lib.UsageError(f"state: unknown kind {name!r}")
-        return self._kind[name]
+    def protocol(self, name: str) -> Protocol:
+        if name not in self._protocol:
+            raise lib.UsageError(f"state: unknown protocol {name!r}")
+        return self._protocol[name]
 
     def ledger(self) -> dict[str, str]:
         return read_ledger(self.host)
@@ -183,21 +266,21 @@ class Engine:
             if path.suffix != ".md":
                 continue
             fields, body = lib.parse_markdown(self.host.fs.read_text(path))
-            kind_name = fields.get("kind")
-            if kind_name not in self._kind:
-                raise lib.UsageError(f"{path.name}: unknown kind {kind_name!r}")
-            record = self._kind[kind_name].module.load(path, fields, body)
+            protocol_name = fields.get("protocol")
+            if protocol_name not in self._protocol:
+                raise lib.UsageError(f"{path.name}: unknown protocol {protocol_name!r}")
+            record = self._protocol[protocol_name].module.load(path, fields, body)
             records.append(record)
         return records
 
-    def records_of(self, kind_name: str) -> list[dict]:
-        return [record for record in self.records() if record["fm"]["kind"] == kind_name]
+    def records_of(self, protocol_name: str) -> list[dict]:
+        return [record for record in self.records() if record["fm"]["protocol"] == protocol_name]
 
-    def find(self, kind_name: str, value: str) -> dict:
-        for record in self.records_of(kind_name):
+    def find(self, protocol_name: str, value: str) -> dict:
+        for record in self.records_of(protocol_name):
             if record["fm"].get("id") == value:
                 return record
-        raise lib.UsageError(f"state {kind_name}: no record {value!r}")
+        raise lib.UsageError(f"state {protocol_name}: no record {value!r}")
 
     def save(self, record: dict) -> None:
         record["body"] = record["body"].rstrip() + "\n"
@@ -206,46 +289,91 @@ class Engine:
         self.host.fs.write_text_atomic(record["path"], lib.render_markdown(record["fm"], record["body"]))
 
     def publish(self, event: dict) -> None:
-        for kind in self.kinds:
-            apply = getattr(kind.module, "apply", None)
+        for protocol in self.protocols:
+            apply = getattr(protocol.module, "apply", None)
             if apply is not None:
                 apply(self, event)
 
-    def render_view(self, view: str, records: list[dict]) -> str:
+    def _history_days(self) -> int:
+        value = self.config.get("tools", {}).get("state", {}).get("history_days", 30)
+        try:
+            days = int(value)
+        except (TypeError, ValueError):
+            return 30
+        return days if days > 0 else 30
+
+    def _in_history(self, record: dict, protocol: Protocol) -> bool:
+        status = record["fm"].get(protocol.status_field)
+        if status not in protocol.terminal:
+            return False
+        raw = record["fm"].get("resolved_at")
+        if not raw:
+            return False
+        try:
+            resolved = datetime.fromisoformat(str(raw)).date()
+        except ValueError:
+            return False
+        age = (self.host.clock.today() - resolved).days
+        return 0 <= age < self._history_days()
+
+    def _format_item(self, item: dict) -> str:
+        text = f"- [{item['status']}] {item['id']} — {item['title']}"
+        if item.get("detail"):
+            text += f" · {item['detail']}"
+        return text
+
+    def render_view(self, view: str, records: list[dict], window: bool = True) -> str:
         sections: dict[str, int] = {}
-        for kind in self.kinds:
-            for section in kind.sections:
+        for protocol in self.protocols:
+            for section in protocol.sections:
                 if section.get("view") == view:
                     sections[section["title"]] = int(section.get("order", 0))
         ordered_sections = sorted(sections, key=lambda title: (sections[title], title))
         lines_by_section: dict[str, list[dict]] = {title: [] for title in ordered_sections}
         counts: list[tuple[str, int]] = []
-        for kind in self.kinds:
-            relevant = [record for record in records if record["fm"]["kind"] == kind.name]
-            for line in kind.module.view(self, relevant, view, self.host.clock.now_local()) or []:
+        shown = 0
+        for protocol in self.protocols:
+            relevant = [record for record in records if record["fm"]["protocol"] == protocol.name]
+            visible = relevant
+            if view == "history" and window:
+                visible = [record for record in relevant if self._in_history(record, protocol)]
+            for line in protocol.module.view(self, visible, view, self.host.clock.now_local()) or []:
                 if line["section"] in lines_by_section:
                     lines_by_section[line["section"]].append(line)
-            counter = getattr(kind.module, "count", None)
+                    shown += 1
+            counter = getattr(protocol.module, "count", None)
             if counter is not None:
-                kind_sections = [section for section in kind.sections if section.get("view") == view]
-                if kind_sections:
-                    label = kind_sections[0].get("counts") or kind_sections[0]["title"]
+                protocol_sections = [section for section in protocol.sections if section.get("view") == view]
+                if protocol_sections:
+                    label = protocol_sections[0].get("counts") or protocol_sections[0]["title"]
                     counts.append((label, counter(self, relevant, view)))
         out = [
             f"# {view.capitalize()}",
             f"Generated by `{lib.root_command(self.config)} state fold` at {self.host.clock.now_local()}; do not edit.",
-            "",
         ]
+        if view == "history":
+            total = sum(count for _label, count in counts)
+            if window:
+                out.extend(
+                    [
+                        f"Window: resolved in the last {self._history_days()} days.",
+                        f"{shown} shown; {total} terminal records total.",
+                    ]
+                )
+            else:
+                out.append("All terminal records.")
+        out.append("")
         for title in ordered_sections:
             lines = sorted(lines_by_section[title], key=lambda item: item.get("order", ()))
             if not lines:
                 continue
             out.append(f"## {title}")
-            out.extend(line["text"] for line in lines)
+            out.extend(self._format_item(line) for line in lines)
             out.append("")
         if counts:
             out.append("## Counts")
-            out.append(" · ".join(f"{label} {count}" for label, count in counts))
+            for label, count in counts:
+                out.append(f"{label} {count}")
         return "\n".join(out).rstrip() + "\n"
 
     def fold(self) -> None:
@@ -270,17 +398,17 @@ class Engine:
             if value in seen_ids:
                 problems.append(f"{path.name}: ID-2 duplicate ID {value}")
             seen_ids.add(value)
-            kind = self._kind.get(fields.get("kind"))
-            if kind is None:
-                problems.append(f"{path.name}: DECL-2 kind is not registered")
+            protocol = self._protocol.get(fields.get("protocol"))
+            if protocol is None:
+                problems.append(f"{path.name}: DECL-2 protocol is not registered")
                 continue
-            if not value.startswith(kind.prefix):
-                problems.append(f"{path.name}: ID-1 ID does not start with {kind.prefix}")
+            if not value.startswith(protocol.prefix):
+                problems.append(f"{path.name}: ID-1 ID does not start with {protocol.prefix}")
             if lib.first_h1(record["body"]) is None:
                 problems.append(f"{path.name}: SHAPE-3 the first content line must be an H1")
             if not lib.is_english(record["body"]):
                 problems.append(f"{path.name}: LANG-1 the record is not English")
-            for field_spec in kind.fields:
+            for field_spec in protocol.fields:
                 field_name = field_spec["name"]
                 if field_spec.get("required") and fields.get(field_name) is None:
                     problems.append(f"{path.name}: SHAPE-2 missing field {field_name}")
@@ -288,11 +416,11 @@ class Engine:
                     values = field_spec.get("values", [])
                     if fields[field_name] not in values:
                         problems.append(f"{path.name}: SHAPE-2 {field_name} is not in {values}")
-            for field_spec in kind.fields:
+            for field_spec in protocol.fields:
                 if field_spec.get("type") == "session" and fields.get(field_spec["name"]):
                     if fields[field_spec["name"]] not in ledger:
                         problems.append(f"{path.name}: REF-1 unknown session {fields[field_spec['name']]}")
-            problems.extend(kind.module.problems(self, record))
+            problems.extend(protocol.module.problems(self, record))
         if not self.host.fs.exists(SESSIONS):
             problems.append("sessions.md: the ledger is missing")
         else:
@@ -311,20 +439,20 @@ class Engine:
         return problems
 
 
-def _command_for(kind: Kind, verb: str) -> dict:
-    for command in kind.commands:
+def _command_for(protocol: Protocol, verb: str) -> dict:
+    for command in protocol.commands:
         if command.get("name") == verb:
             return command
-    raise lib.UsageError(f"state {kind.name}: no command {verb!r}")
+    raise lib.UsageError(f"state {protocol.name}: no command {verb!r}")
 
 
-def run_kind(ctx, kind_name: str, verb: str, argv: list[str]) -> int:
+def run_protocol(ctx, protocol_name: str, verb: str, argv: list[str]) -> int:
     engine = Engine(ctx)
-    kind = engine.kind(kind_name)
-    command = _command_for(kind, verb)
+    protocol = engine.protocol(protocol_name)
+    command = _command_for(protocol, verb)
     if command.get("requires_session"):
         engine.require_session()
-    events = kind.module.handle(engine, verb, argv) or []
+    events = protocol.module.handle(engine, verb, argv) or []
     for event in events:
         engine.publish(event)
     if command.get("mutates"):
@@ -333,9 +461,19 @@ def run_kind(ctx, kind_name: str, verb: str, argv: list[str]) -> int:
 
 
 def cmd_read(ctx, argv: list[str]) -> int:
-    view = argv[0] if argv else "current"
+    all_records = "--all" in argv
+    values = [value for value in argv if value != "--all"]
+    if len(values) > 1:
+        raise lib.UsageError("state read: view must be current or history")
+    view = values[0] if values else "current"
     if view not in ("current", "history"):
         raise lib.UsageError("state read: view must be current or history")
+    if all_records and view != "history":
+        raise lib.UsageError("state read: --all applies to history")
+    engine = Engine(ctx)
+    if all_records:
+        sys.stdout.write(engine.render_view("history", engine.records(), window=False))
+        return 0
     path = CURRENT if view == "current" else HISTORY
     if not ctx.host.fs.exists(path):
         raise lib.UsageError(f"state read: {path.name} does not exist; run state fold")
@@ -379,40 +517,46 @@ HANDLERS = {
 
 def extra_commands() -> list[dict]:
     config = lib.load_config()
-    kinds = load_kinds(config)
+    protocols = load_protocols(config)
     commands: list[dict] = []
-    for kind in kinds:
-        for command in kind.commands:
+    for protocol in protocols:
+        for command in protocol.commands:
             verb = command["name"]
             commands.append(
                 {
-                    "path": (kind.name, verb),
+                    "path": (protocol.name, verb),
                     "summary": command.get("summary", ""),
                     "params": command.get("params", []),
                     "mutates": bool(command.get("mutates", False)),
                     "requires_session": bool(command.get("requires_session", False)),
-                    "handler": (lambda ctx, argv, k=kind.name, v=verb: run_kind(ctx, k, v, argv)),
+                    "handler": (lambda ctx, argv, k=protocol.name, v=verb: run_protocol(ctx, k, v, argv)),
                 }
             )
     return commands
 
 
 def spec(config: dict) -> dict:
-    kinds = load_kinds(config)
+    protocols = load_protocols(config)
     return {
-        "kinds": [
+        "protocols": [
             {
-                "kind": kind.name,
-                "prefix": kind.prefix,
-                "summary": kind.summary,
-                "depends": kind.depends,
-                "fields": kind.fields,
-                "sections": kind.sections,
-                "commands": kind.commands,
-                "publishes": kind.publishes,
-                "subscribes": kind.subscribes,
+                "protocol": protocol.name,
+                "prefix": protocol.prefix,
+                "surface": protocol.surface,
+                "surface_api": protocol.surface_api,
+                "initial": protocol.initial,
+                "terminal": protocol.terminal,
+                "status_field": protocol.status_field,
+                "states": protocol.states,
+                "summary": protocol.summary,
+                "depends": protocol.depends,
+                "fields": protocol.fields,
+                "sections": protocol.sections,
+                "commands": protocol.commands,
+                "publishes": protocol.publishes,
+                "subscribes": protocol.subscribes,
             }
-            for kind in kinds
+            for protocol in protocols
         ]
     }
 
