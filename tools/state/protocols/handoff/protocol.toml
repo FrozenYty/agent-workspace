@@ -6,6 +6,7 @@ prefix = "HND"
 entry = "handoff.py"
 summary = "A message from one session to the next about one task."
 description = "Handoffs carry why a session stopped, what the successor should do first, and what will bite."
+stm = "stm.md"
 
 depends = ["task"]
 initial = "pending"

@@ -14,7 +14,7 @@ PROTOCOL = "succession"
 PREFIX = "SUC"
 SECTIONS = ["Why now", "Where the identity stands", "Next", "Will bite", "Evidence"]
 FILL = "<!-- fill:"
-IDENTITY_RE = re.compile(r"^IDN[0-9A-Z]+$")
+IDENTITY_RE = re.compile(r"^[A-Z]{3}\d{8}T\d{6}Z[0-9A-Z]{4}$")
 PLACEHOLDER = {
     "Why now": "why this holder stops",
     "Where the identity stands": "the identity's overall state, not a task summary",
@@ -102,7 +102,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         identity = _first(argv)
         title = _flag(argv, "title").strip()
         if not IDENTITY_RE.match(identity):
-            raise lib.UsageError("succession new: identity must be an IDN... address")
+            raise lib.UsageError("succession new: identity must be a three-letter identity address")
         if not title:
             raise lib.UsageError("succession new: --title must not be empty")
         for record in engine.records_of(PROTOCOL):
@@ -225,7 +225,7 @@ def problems(engine, record: dict) -> list[str]:
         problems.append(f"{where}: SHAPE-2 state is not a known value")
     identity = fields.get("identity")
     if not identity or not IDENTITY_RE.match(str(identity)):
-        problems.append(f"{where}: SHAPE-2 identity must be an IDN... address")
+        problems.append(f"{where}: SHAPE-2 identity must be a three-letter identity address")
     ledger = engine.ledger()
     for key in ("written_by", "accepted_by"):
         value = fields.get(key)

@@ -2,6 +2,7 @@ schema = 1
 name = "check"
 summary = "Validate the workspace: tools, state and docs."
 entry = "check.py"
+stm = "none"
 
 [[commands]]
 path = []

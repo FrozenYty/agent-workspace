@@ -1,0 +1,120 @@
+schema = 1
+name = "identity"
+summary = "Persistent session identities and leases."
+description = "Owns identity cards, lease entries and their generated views."
+entry = "identity.py"
+optional = true
+stm = "stm.md"
+
+[[commands]]
+path = ["new"]
+summary = "Create a persona card and print its ID."
+mutates = true
+requires_session = false
+[[commands.params]]
+name = "display"
+kind = "flag"
+required = true
+
+[[commands]]
+path = ["list"]
+summary = "List identities and their current lease."
+mutates = false
+requires_session = false
+
+[[commands]]
+path = ["show"]
+summary = "Print one identity card and its lease."
+mutates = false
+requires_session = false
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+
+[[commands]]
+path = ["assume"]
+summary = "Take a dormant identity for the current session."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "succession"
+kind = "flag"
+required = false
+
+[[commands]]
+path = ["release"]
+summary = "Release the current session's identity with a succession."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "succession"
+kind = "flag"
+required = true
+
+[[commands]]
+path = ["takeover"]
+summary = "Replace another session's active identity with a reason."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true
+[[commands.params]]
+name = "succession"
+kind = "flag"
+required = false
+
+[[commands]]
+path = ["history"]
+summary = "Print every lease entry for one identity."
+mutates = false
+requires_session = false
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+
+[[commands]]
+path = ["fold"]
+summary = "Regenerate current.md and history.md from lease entries."
+mutates = true
+requires_session = false
+
+[[commands]]
+path = ["read"]
+summary = "Print a generated lease view."
+mutates = false
+requires_session = false
+[[commands.params]]
+name = "view"
+kind = "value"
+required = false
+default = "current"
+[[commands.params]]
+name = "all"
+kind = "flag"
+required = false
+[[commands.params]]
+name = "days"
+kind = "flag"
+required = false
+
+[[commands]]
+path = ["check"]
+summary = "Validate cards, lease entries and generated views."
+mutates = false
+requires_session = false

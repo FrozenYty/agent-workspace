@@ -1,0 +1,5 @@
+schema = 1
+kind = "persona"
+prefix = "PER"
+summary = "A named session identity with role, voice and anchors."
+sections = ["Role", "Owns", "Leaves", "Voice", "Overreach", "Anchors"]

@@ -32,7 +32,7 @@ Rules:
   currently have none; the absence is deliberate, not an omission.
 - `agent-knowledge` and `agent-papers` are sibling systems with their own config; they never
   appear here.
-- `[ids].prefix_length` and `[ids.prefixes]` stay global because identifiers cross tools.
+- `[ids].prefix_length` and grouped `[ids.prefixes.<tool>]` stay global because identifiers cross tools.
 
 ## Rationale
 

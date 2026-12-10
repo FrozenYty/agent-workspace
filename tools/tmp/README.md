@@ -28,7 +28,7 @@ A kind declares:
 
 - `kind`, `command`, `directory`, `order`, `summary`;
 - `identity` — `id` (time-sortable ID) or `key` (directory name);
-- `id_prefix` — required for `id`, registered in `config.toml [ids.prefixes]`;
+- `id_prefix` — required for `id`, registered under `config.toml [ids.prefixes.tmp]`;
 - `note` — whether each entry has `NOTE.md`;
 - `index` — whether entries appear in `tmp/INDEX.md` (requires `id` and `note`);
 - `clean` — `entry`, `key`, `key-or-all`, or `all`;

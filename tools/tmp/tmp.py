@@ -45,7 +45,7 @@ def _load_module(name: str, path: Path) -> object:
 
 
 def load_kinds(config: dict) -> list[Kind]:
-    registered = config.get("ids", {}).get("prefixes", {})
+    registered = lib.prefix_registry(config)
     length = int(config.get("ids", {}).get("prefix_length", 3))
     kinds: dict[str, Kind] = {}
     commands: set[str] = set()

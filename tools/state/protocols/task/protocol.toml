@@ -6,6 +6,7 @@ prefix = "TSK"
 entry = "task.py"
 summary = "A unit of work with progress, claim and waiting properties."
 description = "Tasks are the durable units of work; they outlive the sessions that touch them."
+stm = "stm.md"
 
 depends = []
 

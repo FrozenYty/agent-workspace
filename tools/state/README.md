@@ -25,8 +25,12 @@ host's authoritative value, used verbatim. There is no assistant column.
 
 ## Protocols — the contract
 
-A protocol is a directory under `protocols/` with a manifest and a module. The engine enforces one
-contract for every protocol; the rules are grouped by family:
+A protocol is a directory under `protocols/` with a manifest, a module and an
+`stm.md` matrix. The matrix format is defined in
+[docs/reference/stm.md](../../docs/reference/stm.md): only the matrix name and
+initial state are header fields; states, events, guards and invariants are
+explained around the table. The engine enforces one contract for every protocol;
+the rules are grouped by family:
 
 | Family | What it covers |
 |---|---|
@@ -75,7 +79,7 @@ that run, so a green result never claims more than it proved.
 Add a protocol:
 
 1. create `protocols/<protocol>/` with `protocol.toml`, `stm.md`, a module and its README;
-2. register the prefix in `config.toml [ids.prefixes]`;
+2. register the prefix under `config.toml [ids.prefixes.state]`;
 3. run `workspace check` and `workspace spec state`.
 
 The engine rejects a duplicate protocol, prefix, command path or event; a missing handler; a record

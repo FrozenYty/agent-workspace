@@ -92,8 +92,8 @@ class FileSystem:
 
 
 class Clock:
-    def now_local(self) -> str:
-        return datetime.now().astimezone().isoformat(timespec="seconds")
+    def now_local(self, precise: bool = False) -> str:
+        return datetime.now().astimezone().isoformat(timespec="microseconds" if precise else "seconds")
 
     def now_utc(self) -> datetime:
         return datetime.now(timezone.utc)

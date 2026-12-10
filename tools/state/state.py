@@ -57,7 +57,7 @@ def _load_module(module_name: str, path: Path) -> object:
 
 
 def load_protocols(config: dict) -> list[Protocol]:
-    registered = config.get("ids", {}).get("prefixes", {})
+    registered = lib.prefix_registry(config)
     length = int(config.get("ids", {}).get("prefix_length", 3))
     protocols: dict[str, Protocol] = {}
     for manifest in sorted(PROTOCOLS_DIR.glob("*/protocol.toml")):

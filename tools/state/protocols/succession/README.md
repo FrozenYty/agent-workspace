@@ -21,7 +21,7 @@ writer and a reason. Accepted and withdrawn are terminal.
 |---|---|---|
 | `protocol` | string | always `succession` |
 | `id` | id | `SUC…`; equals the filename |
-| `identity` | string | the `IDN…` address this succession belongs to |
+| `identity` | string | the three-letter identity address this succession belongs to |
 | `state` | enum | `offered`, `accepted`, `withdrawn` |
 | `written_by` | session | the outgoing holder |
 | `accepted_by` | session or null | the incoming holder |

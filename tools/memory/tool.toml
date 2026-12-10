@@ -3,6 +3,7 @@ name = "memory"
 summary = "Optional portable semantic memory with evidence."
 entry = "memory.py"
 optional = true
+stm = "stm.md"
 
 [[commands]]
 path = ["list"]

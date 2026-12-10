@@ -50,6 +50,17 @@ def root_command(config: dict) -> str:
         raise UsageError("config.toml: [repo].command is required") from exc
 
 
+def prefix_registry(config: dict) -> dict[str, str]:
+    raw = config.get("ids", {}).get("prefixes", {})
+    registry: dict[str, str] = {}
+    for key, value in raw.items():
+        if isinstance(value, dict):
+            registry.update(value)
+        else:
+            registry[key] = value
+    return registry
+
+
 def session_id(config: dict) -> str | None:
     return host(config).session.id
 

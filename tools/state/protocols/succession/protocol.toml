@@ -6,6 +6,7 @@ prefix = "SUC"
 entry = "succession.py"
 summary = "A handoff from one identity holder to the next."
 description = "Succession records carry identity continuity across sessions."
+stm = "stm.md"
 requires_tool = "identity"
 
 depends = []

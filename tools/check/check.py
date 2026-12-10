@@ -6,6 +6,7 @@ import os
 import re
 import sys
 sys.dont_write_bytecode = True
+import tomllib
 from pathlib import Path
 
 import lib
@@ -106,12 +107,62 @@ def _cache_problems() -> list[str]:
     return problems
 
 
+def _stm_problems() -> list[str]:
+    problems: list[str] = []
+    tools_root = lib.ROOT / "tools"
+    for manifest in sorted(tools_root.glob("*/tool.toml")):
+        with manifest.open("rb") as handle:
+            data = tomllib.load(handle)
+        tool = manifest.parent
+        where = f"tools/{tool.name}/tool.toml"
+        stm = data.get("stm")
+        if stm is None:
+            problems.append(f"{where}: STM-1 every tool declares stm")
+            continue
+        if stm == "none":
+            if (tool / "stm.md").exists():
+                problems.append(f"{where}: STM-1 stm = none but stm.md exists")
+            continue
+        if stm == "stm.md":
+            path = tool / "stm.md"
+            if not path.exists():
+                problems.append(f"{where}: STM-2 stm.md is missing")
+            elif not path.read_text(encoding="utf-8").startswith("# matrix: "):
+                problems.append(f"{where}: STM-2 stm.md must start with '# matrix: '")
+            continue
+        if stm == "protocols":
+            protocol_root = tool / "protocols"
+            if not protocol_root.exists():
+                problems.append(f"{where}: STM-2 protocols directory is missing")
+                continue
+            for protocol in sorted(protocol_root.iterdir()):
+                if not protocol.is_dir():
+                    continue
+                manifest = protocol / "protocol.toml"
+                path = protocol / "stm.md"
+                if not manifest.exists():
+                    problems.append(f"tools/{tool.name}/protocols/{protocol.name}: STM-2 protocol.toml is missing")
+                    continue
+                with manifest.open("rb") as handle:
+                    protocol_data = tomllib.load(handle)
+                if protocol_data.get("stm") != "stm.md":
+                    problems.append(f"tools/{tool.name}/protocols/{protocol.name}: STM-2 protocol.toml must declare stm = stm.md")
+                if not path.exists():
+                    problems.append(f"tools/{tool.name}/protocols/{protocol.name}: STM-2 stm.md is missing")
+                elif not path.read_text(encoding="utf-8").startswith("# matrix: "):
+                    problems.append(f"tools/{tool.name}/protocols/{protocol.name}: STM-2 stm.md must start with '# matrix: '")
+            continue
+        problems.append(f"{where}: STM-1 unknown stm value {stm!r}")
+    return problems
+
+
 def run(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("check: takes no arguments")
     problems = list(ctx.check_all())
     problems.extend(_docs_problems())
     problems.extend(_cache_problems())
+    problems.extend(_stm_problems())
     for problem in problems:
         print(problem)
     print("unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming (git history is the evidence)")

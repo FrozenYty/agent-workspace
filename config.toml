@@ -12,11 +12,19 @@ command = "workspace"
 [ids]
 prefix_length = 3
 
-[ids.prefixes]
+# Prefixes are grouped by the tool that owns them; groups follow the system
+# layers, and each group follows its protocol/kind declaration order.
+[ids.prefixes.state]
 TSK = "task"
 HND = "handoff"
-SCR = "scratch"
 SUC = "succession"
+
+[ids.prefixes.tmp]
+SCR = "scratch"
+
+[ids.prefixes.identity]
+PER = "persona"
+LSE = "lease"
 
 # Tool settings. Core tools always run; optional tools run only when enabled.
 [tools.state]
@@ -29,3 +37,4 @@ max_entry_bytes = 8192
 
 [tools.identity]
 enabled = false
+history_days = 30

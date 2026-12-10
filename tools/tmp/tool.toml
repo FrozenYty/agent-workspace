@@ -2,6 +2,7 @@ schema = 1
 name = "tmp"
 summary = "Disposable scratch areas and tool caches."
 entry = "tmp.py"
+stm = "none"
 
 [[commands]]
 path = ["list"]

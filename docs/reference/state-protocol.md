@@ -30,6 +30,7 @@ underscore or dot is used in the protocol name.
 - `[[states]]` for every state, with `name` and `summary`
 - `[[fields]]`, `[[sections]]`, `[[commands]]`, `[[publishes]]`, `[[subscribes]]`
 - `requires_tool` when the protocol is relevant only while another tool is enabled
+- `stm = "stm.md"` for the protocol matrix
 - `surface_api = 1`
 
 The manifest and the directory must agree. The state engine rejects a protocol
@@ -38,28 +39,28 @@ whose `protocol` value does not match its directory, or whose `surface` is not
 
 ## STM
 
-Every protocol has `stm.md` next to the manifest. The file is the complete
-state-transition matrix:
+Every protocol has `stm.md` next to the manifest. The matrix standard is
+[stm.md](stm.md): the header carries only the matrix name and initial state; the
+states, events, guards and invariants are explained around the table.
 
 ```text
 # matrix: <protocol>
-driver: event
 initial: <state>
-parent: none
-parallel: none
-invokes: none
 
-| state \ event | <event> | <event> |
-|---|---|---|
-| <state> (initial) | <cell> | <cell> |
-| <terminal> (terminal) | ✗ | ✗ |
+## States
+## Events
+## Matrix
+| state \ event | <event> |
+...
+## Guards
+## Invariants
 ```
 
 Rules:
 
 - The table has one row per state and one column per event.
 - No cell is blank. Every cell is a transition, an internal action, `/` or `✗`.
-- `(initial)` and `(terminal)` are explicit.
+- `(initial)` and `(terminal)` are explicit in the row labels.
 - The state set in `stm.md` equals the `[[states]]` set in `protocol.toml`.
 - The manifest `initial` and `terminal` lists match the labels in `stm.md`.
 - A protocol check reads the manifest and rejects a missing or mismatched STM.

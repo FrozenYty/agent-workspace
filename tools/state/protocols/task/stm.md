@@ -1,6 +1,25 @@
 # matrix: task
-driver: event
 initial: open
+
+## States
+
+- `open` — the task is ready to work on.
+- `done` — the task finished with recorded evidence.
+- `void` — the task was cancelled with a reason.
+
+## Events
+
+- `claim` — the current session takes an unclaimed task.
+- `yield` — the holder releases its claim.
+- `adopt` — a session takes over another session's claim with a reason.
+- `wait` — the holder records what the task waits for.
+- `wake` — the holder clears the waiting text.
+- `finish` — the holder records the check that passed and finishes.
+- `cancel` — the holder cancels with a reason.
+- `reopen` — a terminal task returns to open with a reason.
+- `note` — the holder appends a note without changing progress.
+
+## Matrix
 
 | state \ event | claim | yield | adopt | wait | wake | finish | cancel | reopen | note |
 |---|---|---|---|---|---|---|---|---|---|
@@ -8,8 +27,18 @@ initial: open
 | done (terminal) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | [reason] reopen() → open | note() — |
 | void (terminal) | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ | [reason] reopen() → open | note() — |
 
-notes:
-- claim requires the task to be open and unclaimed.
-- yield, wait, wake, finish and cancel require the current session to hold the task.
-- adopt requires the task to be claimed by another session.
-- note is internal in every state and does not change progress.
+## Guards
+
+- `open/claim` — the task is unclaimed.
+- `open/yield`, `open/wait`, `open/wake`, `open/finish`, `open/cancel` — the caller holds the task.
+- `open/adopt` — the task is claimed by another session.
+- `open/wake` — the task is waiting.
+- `open/finish` — the check records `what ran -> what came back`.
+- `done/reopen`, `void/reopen` — a non-empty reason.
+
+## Invariants
+
+- a terminal task has no claim and no waiting text.
+- `claimed_by` and `waiting_for` agree with the latest Events line.
+- `note` never changes progress.
+- a new task is created in `open`; creation is not a matrix event.

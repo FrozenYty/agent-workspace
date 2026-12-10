@@ -82,7 +82,6 @@ def _command_from(raw: dict, handler: Callable, where: str) -> Command:
 
 
 def discover(config: dict) -> dict[str, Tool]:
-    registered = set(config.get("ids", {}).get("prefixes", {}))
     tools: dict[str, Tool] = {}
     for manifest_path in sorted(TOOLS_DIR.glob("*/tool.toml")):
         with manifest_path.open("rb") as handle:

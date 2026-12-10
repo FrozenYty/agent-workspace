@@ -3,6 +3,7 @@ name = "state"
 summary = "Read and maintain workspace state records."
 description = "Owns the state area: views, ledger, and record protocols."
 entry = "state.py"
+stm = "protocols"
 
 [[commands]]
 path = ["read"]
