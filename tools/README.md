@@ -16,6 +16,9 @@ tools/<tool>/
 The kernel (`tools/tools.py`) discovers tools, validates manifests, builds the command tree and
 dispatches. Tool modules share `tools/lib.py`; they do not import one another's internals.
 
+`tools/launcher/` is not a tool: it holds command templates and has no `tool.toml`. See its
+[README.md](launcher/README.md).
+
 `tools/host/` is the one base tool: it imports the standard library only, owns the filesystem,
 clock, environment and session ports, and knows no record, identity or other tool. `lib` depends
 on the host; other tools use the host through their context. A tool never reads the session
