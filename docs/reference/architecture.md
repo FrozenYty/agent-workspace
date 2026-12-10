@@ -1,8 +1,9 @@
-# Architecture
+# System map
 
-The workspace is a root command over a small set of tools and areas. Only areas that have
-been designed appear here; there are no placeholder areas. `workspace spec` is the
-machine-readable source for commands and adapters.
+This page is the stable map of the workspace: what the layers are, which tools
+exist, and where each tool's own documentation lives. It does not repeat command
+tables, card schemas or file trees; those belong to the owner document beside the
+tool. `workspace spec` is the machine-readable source for commands and adapters.
 
 ## Root
 
@@ -15,8 +16,8 @@ agent-workspace/
 ├── tools/                   programs, source only
 │   ├── tools.py             kernel: discovery, validation, dispatch
 │   ├── lib.py               shared record, ID and view helpers
-│   ├── host/                base tool: fs, clock, env, session (+ lock extension)
-│   ├── check/               aggregate check + docs/cache/STM contract
+│   ├── host/                base tool
+│   ├── check/               aggregate check
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
 │   ├── identity/            optional identity tool
@@ -24,102 +25,49 @@ agent-workspace/
 └── tmp/                     runtime scratch, gitignored, never backed up
 ```
 
-Optional areas (`.agents/identity/` and `.agents/memory/`) are created only when
+Optional areas (`.agents/identity/`, `.agents/memory/`) are created only when
 their tool is enabled; the public template does not seed them.
 
-## The kernel
-
-`tools/tools.py` discovers every `tools/<name>/tool.toml`, validates the manifest, imports
-the entry module, builds the command tree and dispatches. `tools/lib.py` holds shared frontmatter, ID and view helpers; the host supplies session,
-time and atomic-write primitives. A tool declares `optional = true` when it
-is optional; the kernel skips it unless `config.toml [tools.<name>].enabled` is true.
-
-`tools/host/` is the base every other tool is built on. It owns the filesystem, clock,
-environment and session ports and imports the standard library only. `lib` depends on the
-host; no host code knows a record, an identity or another tool.
-
-Every tool check is aggregated by `tools/check/`; the same tool also checks the docs layout
-and rejects bytecode or caches outside `tmp/`.
-
-## state — records of what is true now
+## Layers
 
 ```text
-.agents/state/
-├── README.md                area policy
-├── entries/                 flat records; frontmatter names the protocol
-│   ├── TSK…md               task
-│   ├── HND…md               handoff
-│   └── SUC…md               succession
-├── sessions.md              append-only session ledger
-├── current.md               generated view: unfinished records
-└── history.md               generated view: terminal records in the recent window
+host            filesystem, clock, environment, session (+ advisory lock)
+lib / kernel    shared record helpers, discovery, manifest validation, dispatch
+tools           host, check, state, tmp, identity, memory
+areas           .agents/state, .agents/identity, .agents/memory, tmp
 ```
 
-- Protocols are adapters under `tools/state/protocols/<protocol>/`; adding a protocol does not
-  change the engine.
-- Every protocol has a manifest, a module and a `stm.md` state-transition matrix; the
-  matrix standard is [stm.md](stm.md).
-- `current.md` / `history.md` are generated and compared by `workspace state check`; `history`
-  shows terminal records resolved in `[tools.state].history_days`, while `state read history
-  --all` prints every terminal record.
-- IDs are `TSK…`, `HND…` and `SUC…`; the file is an ID, the frontmatter names the protocol.
-- `succession` is registered only when `[tools.identity].enabled` is true.
+`host` imports the standard library only and knows no workspace record, identity
+or tool. `lib` depends on `host`; tools depend on both. No host code knows a tool;
+no tool imports another tool's internals.
 
-## identity — optional persistent session identity
+Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
+optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
+aggregates every tool's checks and also checks the docs layout, caches and STM
+declarations.
 
-```text
-.agents/identity/
-├── entries/                 PER…md persona cards
-├── leases/                  LSE…md lease entries
-├── current.md               generated view: active leases
-└── history.md               generated view: recent lease transfers
-```
+## Tools
 
-- Enabled only by `[tools.identity].enabled`; disabled the tool and the state
-  succession protocol are absent. Its area is created when the tool is enabled.
-- `persona` is the only card kind; its section format is declared in
-  `kinds/persona/kind.toml`, and lease fields in `lease.toml`. There are no role
-  templates.
-- A lease entry is one append-only transfer with `at`, `identity`, `from`, `to`,
-  `succession` and `reason`; the generated views are compared by `identity check`.
-- The identity tool records succession IDs but does not import state; the fixed order is
-  state succession accept, then identity assume.
-- Every tool declares its STM in `tool.toml`: `stm.md`, `protocols`, or `none`.
+| Tool | Responsibility | Owner document |
+|---|---|---|
+| host | Base ports: filesystem, clock, environment, session, advisory lock | [tools/host/README.md](../../tools/host/README.md) |
+| check | Aggregate check; docs, cache and STM contracts | [tools/check/README.md](../../tools/check/README.md) |
+| state | State records, session ledger, protocol adapters and views | [tools/state/README.md](../../tools/state/README.md) |
+| tmp | Disposable scratch and regenerable caches | [tools/tmp/README.md](../../tools/tmp/README.md) |
+| identity | Optional persistent session identity and lease | [tools/identity/README.md](../../tools/identity/README.md) |
+| memory | Optional portable semantic memory | [tools/memory/README.md](../../tools/memory/README.md) |
 
-## memory — optional semantic memory
+The kernel and shared helpers have no tool manifest; their source is
+[tools/tools.py](../../tools/tools.py) and [tools/lib.py](../../tools/lib.py).
 
-```text
-.agents/memory/
-├── entries/                 flat memory entries; moment-name files
-├── index.md                 generated view: active entries
-├── retired.md               generated view: retired entries
-└── uses.md                  append-only citations
-```
+## Optionality
 
-- Enabled only by `[tools.memory].enabled`; disabled the tool is not discovered.
-- Kinds (`warning`, `concept`, `precedent`, `preference`) and sources
-  (`user`, `agent`, `repo`, `doc`, `web`) are adapters under `tools/memory/`.
-- `index.md` and `retired.md` share the same grammar; the Legend is generated from the
-  installed kinds.
-- `uses.md` is a citation ledger, not a read/consult log.
-
-## tmp — disposable scratch and caches
-
-```text
-tmp/
-├── index.md                 generated view: scratch entries, newest first
-├── scratch/                 kind: scratch
-│   └── SCR…/
-│       └── NOTE.md          What / Why / Discard when
-└── cache/                   kind: cache
-    └── <tool>/              one tool's regenerable cache
-```
-
-- `tmp/` is gitignored and disposable; it is not a record system and has no status.
-- Scratch items have `SCR` IDs, a NOTE and an INDEX row; cache entries have only a tool name.
-- Kinds are adapters under `tools/tmp/kinds/`; the engine, read/list/index/check and the
-  common commands are fixed.
-- Tool caches belong under `tmp/cache/<tool>/`; Python bytecode is never written.
+- `optional = true` in a tool manifest means the kernel skips it unless
+  `[tools.<name>].enabled` is true.
+- A disabled optional tool contributes no commands and no area.
+- Enabling identity also registers its state `succession` protocol; run
+  `state fold` and `identity fold` after the change.
+- Enabling memory: run `memory index` to create its area and views.
 
 ## File classes
 
@@ -131,5 +79,11 @@ tmp/
 | runtime scratch | `tmp/entries`, `tmp/cache`, `tmp/index.md` | no | disposable |
 | cache | `tmp/cache/<tool>/` | no | delete freely |
 
-`workspace check` is the green gate; `workspace spec` is the interface listing. A page links
-to those instead of copying their exhaustive output.
+## Cross-cutting contracts
+
+- [state-protocol.md](state-protocol.md) — how a state protocol is declared,
+  checked and extended.
+- [stm.md](stm.md) — the state-transition matrix format shared by every matrix.
+- [docs/README.md](../README.md) — the question-based router for this directory.
+
+`workspace check` is the green gate; `workspace spec` is the interface listing.

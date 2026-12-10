@@ -11,7 +11,6 @@ question a reader has; it is not an index of every page.
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
 | add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
 | write or review a state transition matrix | [reference/stm.md](reference/stm.md) |
-| use or enable persistent session identities | [reference/identity.md](reference/identity.md) |
 | do a recurring procedure | `how-to/` (as pages are written) |
 
 ## Type directories

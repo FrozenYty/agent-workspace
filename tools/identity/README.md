@@ -1,39 +1,162 @@
-# identity — policy
+# identity — optional session identity
 
-Identity is an optional tool for one persistent session identity and its lease.
-It is not state, memory or tmp.
+Identity gives a session one persistent, named identity and records which
+session currently holds it. It is not state, memory or tmp.
 
 ## Model
 
 ```text
-identity   durable actor: PER ID + card
+identity   durable actor: PER ID and a persona card
 session    one host conversation
-lease      which session holds the identity; stored as LSE entries
+lease      which session holds an identity; recorded as LSE entries
 succession state-owned protocol for continuity; identity is its client
 ```
 
-The tool does not import state. It records succession IDs and never validates
-their contents; `workspace state check` does that.
+Identity does not import state. It records succession IDs and leaves their
+contents to `workspace state check`; `identity check` validates cards, lease
+entries and generated views only.
 
 ## Area
 
+The area is created when the tool is enabled; the public template does not seed
+it.
+
 ```text
 .agents/identity/
-├── entries/        identity cards: PER...md
-├── leases/         lease entries: LSE...md
-├── current.md      generated active leases
-└── history.md      generated recent lease transfers
+├── entries/                 PER…md identity cards
+├── leases/                  LSE…md lease entries
+├── current.md               generated: active leases
+└── history.md               generated: recent lease transfers
 ```
 
-Cards are authored; lease entries are append-only; views are generated.
+## IDs
 
-## Optionality
+```text
+PER + UTC YYYYMMDDTHHMMSSZ + four Crockford chars
+LSE + UTC YYYYMMDDTHHMMSSZ + four Crockford chars
+```
 
-`[tools.identity] enabled = false` is the public default. When disabled the tool
-is not discovered and the state succession protocol is not registered. When
-enabled, the specialization must review the lease lifecycle before use.
+The file name is the ID. A card has no ID inside it. A lease entry repeats `id`
+in frontmatter so its shape is self-checking.
+
+## Persona card
+
+```markdown
+---
+kind: persona
+---
+
+# V.E.S.T.A.
+
+*Optional one-line gloss.*
+
+## Role
+## Owns
+## Leaves
+## Voice
+## Overreach
+## Anchors
+```
+
+The section names, types and required state are declared in
+[kinds/persona/kind.toml](kinds/persona/kind.toml); the engine does not hardcode
+them. `gloss = true` allows one optional italic line between the H1 and the
+first section.
+
+- `persona` uses paragraphs for Role/Voice/Overreach and bullets for
+  Owns/Leaves/Anchors.
+- Leaves items use `<decision> — <recipient>`.
+- No tables, placeholders, frontmatter beyond `kind`, or extra sections.
+- `persona` is the only built-in kind. Role presets are user content, not a
+  kind; no templates ship.
+
+## Lease entry
+
+The fields are declared in [lease.toml](lease.toml); the engine does not
+hardcode the field set.
+
+```markdown
+---
+id: LSE…
+at: 2026-12-10T17:25:34.123456+08:00
+identity: PER…
+from: null
+to: session-…
+succession: null
+reason: null
+---
+
+# Lease — PER…
+```
+
+- One entry per transfer; append-only.
+- `at` is the authoritative local time with microseconds, so same-second
+  transfers keep their order.
+- `from`/`to` decide the transfer type:
+
+| Type | from | to | succession | reason |
+|---|---|---|---|---|
+| assume | null | session | optional | null |
+| release | session | null | required SUC | null |
+| takeover | session | session | optional | required |
+
+- A session holds at most one identity; an identity has at most one active
+  session.
+- The lifecycle matrix is [stm.md](stm.md); its format follows
+  [docs/reference/stm.md](../../docs/reference/stm.md).
+
+## Views
+
+`workspace identity fold` writes:
+
+- `current.md`: active leases and counts;
+- `history.md`: transfers whose `at` date is inside
+  `[tools.identity].history_days`, plus total counts.
+
+`workspace identity read history --all` shows every transfer; `--days N`
+overrides the window. Generated views are never hand-edited.
 
 ## Commands
 
-`new`, `list`, `show`, `assume`, `release`, `takeover`, `history`, `fold`,
-`read`, `check`.
+| Command | Purpose |
+|---|---|
+| `identity new --display "…"` | create a PER card skeleton; no lease |
+| `identity list` | list every card and its current lease |
+| `identity show <ID>` | print one card and its lease |
+| `identity assume <ID> [--succession SUC]` | take a dormant identity |
+| `identity release <ID> --succession SUC` | release the current identity |
+| `identity takeover <ID> --reason … [--succession SUC]` | replace another session |
+| `identity history <ID>` | print one identity's raw lease entries |
+| `identity fold` | regenerate the views |
+| `identity read current\|history [--all] [--days N]` | print a view |
+| `identity check` | validate cards, entries and views |
+
+## Succession sequence
+
+The state protocol owns succession. Use this order:
+
+```text
+old session:
+  state succession new --identity PER… --title "…"
+  fill the succession
+  identity release PER… --succession SUC…
+
+new session:
+  state succession accept SUC… --synthesis "…"
+  identity assume PER… --succession SUC…
+```
+
+`identity release` records the succession ID but does not validate it.
+`identity assume` after a release requires the same succession.
+
+## Enablement
+
+```toml
+[tools.identity]
+enabled = true
+history_days = 30
+```
+
+The public default is disabled. Enabling identity also registers the state
+succession protocol. After enabling, run `state fold` (the protocol set changed),
+then `identity fold`; run both checks before use.
