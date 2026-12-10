@@ -1,5 +1,22 @@
+# Runtime scratch and caches. Never tracked; see tools/tmp.
 /tmp/
+
+# Tool caches are deliberately not ignored: workspace check fails if one
+# escapes tmp/cache. Likewise, Python bytecode is never written.
+
+# OS metadata
 Thumbs.db
 desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+
+# Editor swap files and IDE state
 *.swp
+*.swo
 *~
+.vscode/
+.idea/
+
+# Local Python environments
+.venv/
+venv/

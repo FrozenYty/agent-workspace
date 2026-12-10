@@ -18,7 +18,7 @@ HND = "handoff"
 SCR = "scratch"
 SUC = "succession"
 
-# Tool settings. Core tools always run; optional tools also need enabled.
+# Tool settings. Core tools always run; optional tools run only when enabled.
 [tools.state]
 history_days = 30
 
