@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import shutil
 import sys
 sys.dont_write_bytecode = True
 from pathlib import Path
@@ -22,7 +21,7 @@ def _size(path: Path) -> int:
     total = 0
     for child in path.rglob("*"):
         if child.is_file():
-            total += child.stat().st_size
+            total += lib.host().fs.stat(child).size
     return total
 
 
@@ -36,10 +35,10 @@ def _human(size: int) -> str:
 
 def scan(engine) -> list[dict]:
     root = _root(engine)
-    if not root.exists():
+    if not engine.fs.exists(root):
         return []
     items: list[dict] = []
-    for path in sorted(root.iterdir()):
+    for path in sorted(engine.fs.list_dir(root)):
         if path.is_dir():
             items.append({"key": path.name, "path": path, "size": _size(path)})
     return items
@@ -62,8 +61,8 @@ def handle(engine, verb: str, argv: list[str]) -> int:
         raise lib.UsageError("tmp cache clean: choose a tool or --all, not both")
     root = _root(engine)
     if all_flag:
-        if root.exists():
-            shutil.rmtree(root)
+        if engine.fs.exists(root):
+            engine.fs.remove(root, recursive=True)
         print("tmp: cache cleared")
         return 0
     if len(tools) != 1:
@@ -72,19 +71,19 @@ def handle(engine, verb: str, argv: list[str]) -> int:
     if not TOOL_RE.match(tool):
         raise lib.UsageError("tmp cache clean: invalid tool name")
     path = root / tool
-    if not path.exists():
+    if not engine.fs.exists(path):
         raise lib.UsageError(f"tmp cache clean: no cache for {tool!r}")
-    shutil.rmtree(path)
+    engine.fs.remove(path, recursive=True)
     print(f"tmp: cleaned {tool}")
     return 0
 
 
 def problems(engine) -> list[str]:
     root = _root(engine)
-    if not root.exists():
+    if not engine.fs.exists(root):
         return []
     problems: list[str] = []
-    for path in sorted(root.iterdir()):
+    for path in sorted(engine.fs.list_dir(root)):
         if path.is_file():
             problems.append(f"tmp/{KIND}/{path.name}: PLACE-1 tool caches must be directories")
             continue

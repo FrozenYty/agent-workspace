@@ -153,8 +153,10 @@ def load_kinds(config: dict) -> list[Kind]:
 class Engine:
     def __init__(self, config: dict):
         self.config = config
+        self.host = lib.host()
+        self.fs = self.host.fs
         self.kinds = load_kinds(config)
-        self.root = TMP_ROOT
+        self.root = self.fs.root / "tmp"
         self._kind = {kind.name: kind for kind in self.kinds}
 
     def kind(self, name: str) -> Kind:
@@ -195,23 +197,23 @@ class Engine:
         return "\n".join(lines) + "\n"
 
     def write_index(self) -> None:
-        self.root.mkdir(parents=True, exist_ok=True)
-        lib.write_text_atomic(self.root / "INDEX.md", self.index_text())
+        self.fs.mkdir(self.root)
+        self.fs.write_text_atomic(self.root / "INDEX.md", self.index_text())
 
     def problems(self) -> list[str]:
-        if not self.root.exists():
+        if not self.fs.exists(self.root):
             return []
         problems: list[str] = []
         allowed = {"INDEX.md"} | {kind.directory for kind in self.kinds}
-        for child in sorted(self.root.iterdir()):
+        for child in sorted(self.fs.list_dir(self.root)):
             if child.name not in allowed:
                 problems.append(f"tmp/{child.name}: PLACE-1 unknown entry")
         rows = self.index_rows()
         index = self.root / "INDEX.md"
-        if rows and not index.exists():
+        if rows and not self.fs.exists(index):
             problems.append("tmp/INDEX.md: GEN-1 the index is missing; run tmp index")
-        if index.exists():
-            actual = index.read_text(encoding="utf-8", errors="replace")
+        if self.fs.exists(index):
+            actual = self.fs.read_text(index)
             if actual != self.index_text():
                 problems.append("tmp/INDEX.md: GEN-1 the index does not match a fresh run")
         for kind in self.kinds:

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import shutil
 import sys
 sys.dont_write_bytecode = True
 from datetime import datetime, timezone
@@ -37,8 +36,8 @@ def _created(value: str) -> str:
     return when.astimezone().isoformat(timespec="minutes")
 
 
-def _parse_note(path: Path) -> dict:
-    text = path.read_text(encoding="utf-8", errors="replace")
+def _parse_note(path: Path, fs) -> dict:
+    text = fs.read_text(path)
     lines = text.splitlines()
     if lines and lines[0].strip() == "---":
         raise lib.UsageError(f"{path.name}: NOTE must not have frontmatter")
@@ -66,14 +65,14 @@ def _parse_note(path: Path) -> dict:
 
 def scan(engine) -> list[dict]:
     root = _root(engine)
-    if not root.exists():
+    if not engine.fs.exists(root):
         return []
     items: list[dict] = []
-    for path in sorted(root.iterdir()):
+    for path in sorted(engine.fs.list_dir(root)):
         if path.is_dir() and ID_RE.match(path.name):
             note = path / "NOTE.md"
             try:
-                parsed = _parse_note(note) if note.exists() else {"title": path.name, "labels": {}, "text": ""}
+                parsed = _parse_note(note, engine.fs) if engine.fs.exists(note) else {"title": path.name, "labels": {}, "text": ""}
             except lib.UsageError:
                 parsed = {"title": path.name, "labels": {}, "text": ""}
             items.append({"id": path.name, "path": path, "note": parsed})
@@ -118,16 +117,16 @@ def handle(engine, verb: str, argv: list[str]) -> int:
         if not all((title, what, why, discard_when)):
             raise lib.UsageError("tmp scratch new: every value must be non-empty")
         root = _root(engine)
-        root.mkdir(parents=True, exist_ok=True)
+        engine.fs.mkdir(root)
         for _ in range(100):
             value = lib.new_id("SCR", int(engine.config["ids"]["prefix_length"]), root)
-            if not (root / value).exists():
+            if not engine.fs.exists(root / value):
                 break
         else:
             raise lib.UsageError("tmp scratch new: could not allocate an ID")
         path = root / value
-        path.mkdir(parents=True)
-        lib.write_text_atomic(path / "NOTE.md", _note_text(title, what, why, discard_when))
+        engine.fs.mkdir(path)
+        engine.fs.write_text_atomic(path / "NOTE.md", _note_text(title, what, why, discard_when))
         print(value)
         return 0
 
@@ -138,9 +137,9 @@ def handle(engine, verb: str, argv: list[str]) -> int:
         if not ID_RE.match(value):
             raise lib.UsageError("tmp scratch discard: invalid scratch ID")
         path = _root(engine) / value
-        if not path.exists():
+        if not engine.fs.exists(path):
             raise lib.UsageError(f"tmp scratch discard: no entry {value!r}")
-        shutil.rmtree(path)
+        engine.fs.remove(path, recursive=True)
         print(f"tmp: discarded {value}")
         return 0
 
@@ -149,10 +148,10 @@ def handle(engine, verb: str, argv: list[str]) -> int:
 
 def problems(engine) -> list[str]:
     root = _root(engine)
-    if not root.exists():
+    if not engine.fs.exists(root):
         return []
     problems: list[str] = []
-    for path in sorted(root.iterdir()):
+    for path in sorted(engine.fs.list_dir(root)):
         if path.is_file():
             problems.append(f"tmp/{KIND}/{path.name}: PLACE-1 only entry directories are allowed")
             continue
@@ -160,11 +159,11 @@ def problems(engine) -> list[str]:
             problems.append(f"tmp/{KIND}/{path.name}: SHAPE-1 invalid scratch ID")
             continue
         note_path = path / "NOTE.md"
-        if not note_path.exists():
+        if not engine.fs.exists(note_path):
             problems.append(f"tmp/{KIND}/{path.name}: SHAPE-1 NOTE.md is missing")
             continue
         try:
-            parsed = _parse_note(note_path)
+            parsed = _parse_note(note_path, engine.fs)
         except lib.UsageError as exc:
             problems.append(f"tmp/{KIND}/{path.name}: {exc}")
             continue
