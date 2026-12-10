@@ -122,7 +122,7 @@ def _age_from_id(value: str) -> str:
     if not match:
         return "?"
     when = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
-    return _age((datetime.now(timezone.utc) - when).total_seconds())
+    return _age((lib.host().clock.now_utc() - when).total_seconds())
 
 
 def _age_from_event(event: dict | None) -> str:
@@ -132,7 +132,7 @@ def _age_from_event(event: dict | None) -> str:
         when = datetime.fromisoformat(event["at"])
     except ValueError:
         return "?"
-    return _age((datetime.now(timezone.utc) - when).total_seconds())
+    return _age((lib.host().clock.now_utc() - when).total_seconds())
 
 
 def handle(engine, verb: str, argv: list[str]) -> list[dict]:

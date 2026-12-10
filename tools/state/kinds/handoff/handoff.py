@@ -149,7 +149,7 @@ def _age_from_id(value: str) -> str:
     if not match:
         return "?"
     when = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
-    seconds = (datetime.now(timezone.utc) - when).total_seconds()
+    seconds = (lib.host().clock.now_utc() - when).total_seconds()
     if seconds < 60:
         return "just now"
     if seconds < 3600:
