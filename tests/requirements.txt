@@ -4,3 +4,4 @@
 #   python -m pip install -r tests/requirements.txt
 
 pytest>=8.0,<10
+coverage>=7.0,<9

@@ -12,6 +12,20 @@ pytest            temporary workspace copies; behavior and error paths
 
 `check` verifies structure and contracts. `pytest` verifies what the CLI does.
 
+## Coverage
+
+Coverage is collected from the CLI subprocesses, not from the pytest process.
+
+```text
+WS_COVERAGE=1 python -B -m pytest
+python -m coverage combine
+python -m coverage report --show-missing
+```
+
+The data file and the tool configuration live under `tests/coverage.ini` and
+`tmp/cache/coverage/`; no coverage artifacts belong at the repository root. The
+report has a 75% floor. The CI workflow runs the same three commands.
+
 ## Rules
 
 - Every test runs against a temporary copy of the repository.

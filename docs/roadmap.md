@@ -6,14 +6,13 @@ is in `decisions/`.
 
 ## Now
 
-- Finish the pytest and CI foundation: session ledger, test suite, version and
-  checker robustness.
-- Keep `workspace check` and `pytest` separate: structure versus behavior.
+- Keep the behavior suite and the 75% coverage floor green; add a test when a
+  new branch becomes risky.
+- Write the root `AGENTS.md`, the host facts reference and the specialization
+  how-to.
 
 ## Next
 
-- Write the root `AGENTS.md`, the host facts reference and the specialization
-  how-to.
 - Establish the family template shared with the knowledge and papers systems.
 - Install the launcher for a first specialized instance and prove the process.
 

@@ -53,6 +53,14 @@ def run_ws(
             "PYTHONDONTWRITEBYTECODE": "1",
         }
     )
+    command = [sys.executable, "-B"]
+    if os.environ.get("WS_COVERAGE") == "1":
+        coverage_root = ROOT / "tmp" / "cache" / "coverage"
+        coverage_root.mkdir(parents=True, exist_ok=True)
+        child_env["COVERAGE_FILE"] = str(coverage_root / ".coverage")
+        child_env["COVERAGE_RCFILE"] = str(ROOT / "tests" / "coverage.ini")
+        command.extend(["-m", "coverage", "run", "--parallel-mode"])
+    command.extend(["tools/tools.py", *args])
     if session is None:
         child_env.pop("WORKSPACE_SESSION_ID", None)
     else:
@@ -60,7 +68,7 @@ def run_ws(
     if env:
         child_env.update(env)
     completed = subprocess.run(
-        [sys.executable, "-B", "tools/tools.py", *args],
+        command,
         cwd=root,
         env=child_env,
         capture_output=True,
@@ -118,6 +126,50 @@ def fill_succession(root: Path, succession: str) -> None:
     )
 
 
+def fill_handoff(root: Path, handoff: str) -> None:
+    fill(
+        root / ".agents" / "state" / "entries" / f"{handoff}.md",
+        {
+            "<!-- fill: why this session stops -->": "The task claim is moving.",
+            "<!-- fill: one paragraph; point at the task instead of repeating it -->": "The task is still open.",
+            "<!-- fill: the first concrete step for the successor -->": "Read the task Current view.",
+            "<!-- fill: known risks, traps, unverified assumptions -->": "None.",
+            "<!-- fill: what the successor can inspect -->": "The task record and this handoff.",
+        },
+    )
+
+
+def write_memory_entry(root: Path, name: str, title: str, status: str = "candidate") -> None:
+    entries = root / ".agents" / "memory" / "entries"
+    entries.mkdir(parents=True, exist_ok=True)
+    today = __import__("datetime").date.today().isoformat()
+    text = "\n".join(
+        [
+            "---",
+            "kinds: warning",
+            f"status: {status}",
+            "source: agent",
+            "triggers: test | lifecycle",
+            "verified_on: null",
+            "verified_by: null",
+            "retired_on: null",
+            "retired_reason: null",
+            "---",
+            "",
+            f"# {title} — {today}",
+            "",
+            "**Prevents:** a silent test regression.",
+            "**When:** a behavior test changes.",
+            "**Why:** the contract is easy to miss.",
+            "**Do:** run the suite after every change.",
+            "Former claim: the old behavior was acceptable.",
+            "",
+            "Evidence: pytest -> passed",
+        ]
+    )
+    (entries / f"{name}.md").write_text(text + "\n", encoding="utf-8")
+
+
 def fill_task(root: Path, task: str) -> None:
     fill(
         root / ".agents" / "state" / "entries" / f"{task}.md",
@@ -143,3 +195,13 @@ def identity_id(result: Result) -> str:
     value = result.stdout.strip().splitlines()[-1]
     assert value.startswith("PER")
     return value
+
+
+def create_identity(root: Path, display: str = "V.E.S.T.A.") -> str:
+    enable(root, "identity")
+    assert run_ws(root, "state", "fold", session=None).ok
+    result = run_ws(root, "identity", "new", "--display", display, session=None)
+    identity = identity_id(result)
+    fill_card(root, identity)
+    assert run_ws(root, "identity", "check", session=None).ok
+    return identity
