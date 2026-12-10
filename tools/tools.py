@@ -36,10 +36,11 @@ class Tool:
 
 
 class Context:
-    def __init__(self, config: dict, tools: dict[str, Tool], tool_name: str):
-        self.root = lib.ROOT
+    def __init__(self, config: dict, tools: dict[str, Tool], tool_name: str, host=None):
+        self.host = host or lib.host(config)
+        self.root = self.host.fs.root
         self.config = config
-        self.session = lib.session_id(config)
+        self.session = self.host.session.id
         self.tools = tools
         self.tool = tool_name
 
@@ -236,7 +237,7 @@ def main(argv: list[str] | None = None) -> int:
         if rest and rest[0] in ("-h", "--help"):
             print_tool_help(command, tool)
             return 0
-        ctx = Context(config, tools, tool_name)
+        ctx = Context(config, tools, tool_name, lib.host(config))
         return dispatch(ctx, tool, rest, command)
     except lib.WorkspaceError as exc:
         print(f"{command}: {exc}", file=sys.stderr)

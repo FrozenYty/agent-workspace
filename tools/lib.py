@@ -3,16 +3,21 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import secrets
 import sys
 sys.dont_write_bytecode = True
 import tomllib
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+HOST_DIR = Path(__file__).resolve().parent / "host"
+if str(HOST_DIR) not in sys.path:
+    sys.path.insert(0, str(HOST_DIR))
+
+import host as host_module  # noqa: E402  (the host port has no workspace imports)
+
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
@@ -46,25 +51,25 @@ def root_command(config: dict) -> str:
 
 
 def session_id(config: dict) -> str | None:
-    env = config.get("host", {}).get("session_env")
-    if not env:
-        return None
-    return os.environ.get(env) or None
+    return host(config).session.id
+
+
+def host(config: dict | None = None) -> host_module.Host:
+    if config is None:
+        config = load_config()
+    return host_module.current_or_build(ROOT, config.get("host", {}))
 
 
 def now_local() -> str:
-    return datetime.now().astimezone().isoformat(timespec="seconds")
+    return host().clock.now_local()
 
 
 def now_utc() -> datetime:
-    return datetime.now(timezone.utc)
+    return host().clock.now_utc()
 
 
 def write_text_atomic(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(text, encoding="utf-8", newline="\n")
-    os.replace(temporary, path)
+    host().fs.write_text_atomic(path, text)
 
 
 def parse_markdown(text: str) -> tuple[dict, str]:

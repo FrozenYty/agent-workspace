@@ -15,7 +15,8 @@ agent-workspace/
 │   └── memory/              optional semantic memory
 ├── tools/                   programs, source only
 │   ├── tools.py             kernel: discovery, validation, dispatch
-│   ├── lib.py               shared parsing, IDs, atomic writes
+│   ├── lib.py               shared record, ID and view helpers
+│   ├── host/                base tool: fs, clock, env, session (+ lock extension)
 │   ├── check/               aggregate check + docs/cache contract
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
@@ -26,9 +27,13 @@ agent-workspace/
 ## The kernel
 
 `tools/tools.py` discovers every `tools/<name>/tool.toml`, validates the manifest, imports
-the entry module, builds the command tree and dispatches. `tools/lib.py` holds shared
-frontmatter, ID, session and atomic-write helpers. A tool declares `optional = true` when it
+the entry module, builds the command tree and dispatches. `tools/lib.py` holds shared frontmatter, ID and view helpers; the host supplies session,
+time and atomic-write primitives. A tool declares `optional = true` when it
 is optional; the kernel skips it unless `config.toml [tools.<name>].enabled` is true.
+
+`tools/host/` is the base every other tool is built on. It owns the filesystem, clock,
+environment and session ports and imports the standard library only. `lib` depends on the
+host; no host code knows a record, an identity or another tool.
 
 Every tool check is aggregated by `tools/check/`; the same tool also checks the docs layout
 and rejects bytecode or caches outside `tmp/`.
