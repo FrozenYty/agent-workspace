@@ -1,4 +1,4 @@
-"""Memory views: INDEX, RETIRED, search, citations."""
+"""Memory views: index, retired, search, citations."""
 
 from __future__ import annotations
 

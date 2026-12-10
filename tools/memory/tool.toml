@@ -17,7 +17,7 @@ required = false
 
 [[commands]]
 path = ["index"]
-summary = "Regenerate INDEX.md and RETIRED.md."
+summary = "Regenerate index.md and retired.md."
 mutates = true
 requires_session = false
 

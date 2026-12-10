@@ -20,7 +20,7 @@ policy.
 
 - `state/current.md`: claimed, then waiting, then open.
 - `state/history.md`: chronological.
-- `tmp/INDEX.md`: kind order, then newest first within an indexed kind.
+- `tmp/index.md`: kind order, then newest first within an indexed kind.
 - `tmp list` cache section: tool name ascending.
 - Memory index: citation count, then verification date, then name.
 - No global sort configuration. A generated artifact has exactly one deterministic order;

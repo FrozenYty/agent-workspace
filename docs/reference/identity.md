@@ -20,8 +20,7 @@ lease entries and generated views only.
 ## Area
 
 ```text
-.agents/identity/
-├── README.md
+.agents/identity/            created when the tool is enabled
 ├── entries/                 PER…md identity cards
 ├── leases/                  LSE…md lease entries
 ├── current.md               generated: active leases
@@ -57,12 +56,33 @@ kind: persona
 ## Anchors
 ```
 
-- One H1, one optional italic gloss, six ordered H2 sections.
-- `Owns`, `Leaves` and `Anchors` are bullets; the rest are paragraphs.
-- `Leaves` uses `<decision> — <recipient>`.
+- One H1, one optional italic gloss, ordered H2 sections.
+- Section names, types and required state come from
+  `tools/identity/kinds/persona/kind.toml`; the engine does not hardcode them.
+- `persona` uses paragraphs for Role/Voice/Overreach and bullets for
+  Owns/Leaves/Anchors; Leaves items use `<decision> — <recipient>`.
 - No tables, placeholders, frontmatter beyond `kind`, or extra sections.
 - `persona` is the only built-in kind. Role presets are user content, not
   kinds; none are shipped.
+
+### Kind manifest
+
+```toml
+schema = 1
+kind = "persona"
+prefix = "PER"
+summary = "A named session identity with role, voice and anchors."
+gloss = true
+
+[[sections]]
+name = "Role"
+type = "paragraph"
+required = true
+summary = "What this identity is responsible for."
+```
+
+`type` is `paragraph`, `bullets` or `recipient-bullets`. The engine renders the
+skeleton, validates sections and leaves kind-specific code out of the engine.
 
 ## Lease entry
 
@@ -83,6 +103,8 @@ reason: null
 - One entry per transfer; append-only.
 - `at` is the authoritative local time with microseconds; two transfers in the
   same second therefore keep their order.
+- The entry fields are declared in `tools/identity/lease.toml`; the engine
+  validates the manifest shape rather than a hardcoded field list.
 - `from`/`to` decide the transfer type:
 
 | Type | from | to | succession | reason |

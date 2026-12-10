@@ -19,7 +19,6 @@ their contents; `workspace state check` does that.
 
 ```text
 .agents/identity/
-├── README.md
 ├── entries/        identity cards: PER...md
 ├── leases/         lease entries: LSE...md
 ├── current.md      generated active leases

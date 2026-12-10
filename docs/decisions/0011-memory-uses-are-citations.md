@@ -21,7 +21,7 @@ A use is a citation, stored append-only in `.agents/memory/uses.md`:
 
 - `memory use <entry> --decision ... --evidence ...` is the only way to record a use.
 - Only a verified, active entry may be cited.
-- Citation count is derived; `INDEX.md` ranks active entries by citation count, then
+- Citation count is derived; `index.md` ranks active entries by citation count, then
   `verified_on`, then name.
 - `memory check` reports verified entries that were never cited as a note, not a failure.
 - There is no consult/read log and no automatic inference of use. A use that was not cited is

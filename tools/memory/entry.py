@@ -13,8 +13,8 @@ import lib
 AREA = lib.ROOT / ".agents" / "memory"
 ENTRIES = AREA / "entries"
 USES = AREA / "uses.md"
-INDEX = AREA / "INDEX.md"
-RETIRED_VIEW = AREA / "RETIRED.md"
+INDEX = AREA / "index.md"
+RETIRED_VIEW = AREA / "retired.md"
 
 FIELDS = (
     "kinds",

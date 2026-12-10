@@ -42,7 +42,7 @@ Memory has three states and six events:
 ## Consequences
 
 - `memory check` fails on a due entry; `memory reverify` resets the clock.
-- `INDEX.md` and `RETIRED.md` are generated from statuses.
+- `index.md` and `retired.md` are generated from statuses.
 - A future timed system follows the same calendar-day, inclusive-boundary rule.
 
 ## Revisit when

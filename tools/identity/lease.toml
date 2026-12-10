@@ -1,0 +1,43 @@
+schema = 1
+
+[[fields]]
+name = "id"
+type = "lease-id"
+required = true
+summary = "The lease ID; it equals the file name."
+
+[[fields]]
+name = "at"
+type = "timestamp"
+required = true
+summary = "Local ISO time with an offset; it orders same-second transfers."
+
+[[fields]]
+name = "identity"
+type = "identity"
+required = true
+summary = "The PER identity this transfer belongs to."
+
+[[fields]]
+name = "from"
+type = "session"
+required = false
+summary = "The old holder, or null."
+
+[[fields]]
+name = "to"
+type = "session"
+required = false
+summary = "The new holder, or null."
+
+[[fields]]
+name = "succession"
+type = "succession"
+required = false
+summary = "The SUC ID this transfer points to, or null."
+
+[[fields]]
+name = "reason"
+type = "text"
+required = false
+summary = "The takeover reason, or null."

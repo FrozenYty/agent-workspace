@@ -2,4 +2,40 @@ schema = 1
 kind = "persona"
 prefix = "PER"
 summary = "A named session identity with role, voice and anchors."
-sections = ["Role", "Owns", "Leaves", "Voice", "Overreach", "Anchors"]
+gloss = true
+
+[[sections]]
+name = "Role"
+type = "paragraph"
+required = true
+summary = "What this identity is responsible for."
+
+[[sections]]
+name = "Owns"
+type = "bullets"
+required = true
+summary = "A decision this identity holds."
+
+[[sections]]
+name = "Leaves"
+type = "recipient-bullets"
+required = true
+summary = "A decision — the recipient."
+
+[[sections]]
+name = "Voice"
+type = "paragraph"
+required = true
+summary = "How this identity speaks and works."
+
+[[sections]]
+name = "Overreach"
+type = "paragraph"
+required = true
+summary = "How this identity tends to overstep, and the correction."
+
+[[sections]]
+name = "Anchors"
+type = "bullets"
+required = true
+summary = "A first-person self-statement."

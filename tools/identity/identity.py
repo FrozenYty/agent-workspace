@@ -18,20 +18,23 @@ LEASES = IDENTITY_DIR / "leases"
 CURRENT = IDENTITY_DIR / "current.md"
 HISTORY = IDENTITY_DIR / "history.md"
 KINDS_DIR = Path(__file__).resolve().parent / "kinds"
+LEASE_SCHEMA = Path(__file__).resolve().parent / "lease.toml"
 
 ID_RE = re.compile(r"^(?P<prefix>[A-Z]{3})(?P<stamp>\d{8}T\d{6}Z)(?P<suffix>[0-9A-Z]{4})$")
 LEASE_RE = re.compile(r"^LSE\d{8}T\d{6}Z[0-9A-Z]{4}$")
 SESSION_RE = re.compile(r"^session-[A-Za-z0-9][A-Za-z0-9._-]*$")
 SUC_RE = re.compile(r"^SUC\d{8}T\d{6}Z[0-9A-Z]{4}$")
 FILL = "<!-- fill:"
-PLACEHOLDER = {
-    "Role": "what this identity is responsible for",
-    "Owns": "a decision this identity holds",
-    "Leaves": "a decision — the recipient",
-    "Voice": "how this identity speaks and works",
-    "Overreach": "how this identity tends to overstep, and the correction",
-    "Anchors": "a first-person self-statement",
-}
+SECTION_TYPES = ("paragraph", "bullets", "recipient-bullets")
+LEASE_TYPES = ("lease-id", "timestamp", "identity", "session", "succession", "text")
+
+
+@dataclass(frozen=True)
+class Section:
+    name: str
+    type: str
+    required: bool
+    summary: str
 
 
 @dataclass(frozen=True)
@@ -39,7 +42,16 @@ class Kind:
     name: str
     prefix: str
     summary: str
-    sections: list[str]
+    gloss: bool
+    sections: list[Section]
+
+
+@dataclass(frozen=True)
+class LeaseField:
+    name: str
+    type: str
+    required: bool
+    summary: str
 
 
 def load_kinds(config: dict) -> list[Kind]:
@@ -59,13 +71,74 @@ def load_kinds(config: dict) -> list[Kind]:
             raise lib.UsageError(f"{where}: prefix must match prefix_length")
         if registered.get(prefix) != name:
             raise lib.UsageError(f"{where}: prefix {prefix} is not registered for {name}")
-        sections = data.get("sections")
-        if not sections or not isinstance(sections, list):
+        raw_sections = data.get("sections")
+        if not isinstance(raw_sections, list) or not raw_sections:
             raise lib.UsageError(f"{where}: sections must be a non-empty list")
-        kinds.append(Kind(name=name, prefix=prefix, summary=data.get("summary", ""), sections=list(sections)))
+        sections: list[Section] = []
+        names: set[str] = set()
+        for entry in raw_sections:
+            section_name = entry.get("name")
+            section_type = entry.get("type")
+            if not section_name or section_name in names:
+                raise lib.UsageError(f"{where}: section names must be non-empty and unique")
+            if section_type not in SECTION_TYPES:
+                raise lib.UsageError(f"{where}: section {section_name} has an unknown type")
+            if not entry.get("summary"):
+                raise lib.UsageError(f"{where}: section {section_name} needs a summary")
+            names.add(section_name)
+            sections.append(
+                Section(
+                    name=section_name,
+                    type=section_type,
+                    required=bool(entry.get("required", True)),
+                    summary=entry["summary"],
+                )
+            )
+        if not data.get("summary"):
+            raise lib.UsageError(f"{where}: summary is required")
+        kinds.append(
+            Kind(
+                name=name,
+                prefix=prefix,
+                summary=data["summary"],
+                gloss=bool(data.get("gloss", False)),
+                sections=sections,
+            )
+        )
     if not kinds:
         raise lib.UsageError("identity: no kinds found")
     return kinds
+
+
+def load_lease_schema() -> list[LeaseField]:
+    with LEASE_SCHEMA.open("rb") as handle:
+        data = tomllib.load(handle)
+    if data.get("schema") != 1:
+        raise lib.UsageError("identity/lease.toml: schema must be 1")
+    raw_fields = data.get("fields")
+    if not isinstance(raw_fields, list) or not raw_fields:
+        raise lib.UsageError("identity/lease.toml: fields must be a non-empty list")
+    fields: list[LeaseField] = []
+    names: set[str] = set()
+    for entry in raw_fields:
+        name = entry.get("name")
+        field_type = entry.get("type")
+        if not name or name in names:
+            raise lib.UsageError("identity/lease.toml: field names must be non-empty and unique")
+        if field_type not in LEASE_TYPES:
+            raise lib.UsageError(f"identity/lease.toml: field {name} has an unknown type")
+        if not entry.get("summary"):
+            raise lib.UsageError(f"identity/lease.toml: field {name} needs a summary")
+        names.add(name)
+        fields.append(
+            LeaseField(
+                name=name,
+                type=field_type,
+                required=bool(entry.get("required", True)),
+                summary=entry["summary"],
+            )
+        )
+    return fields
 
 
 def _kind(config: dict, name: str = "persona") -> Kind:
@@ -112,9 +185,9 @@ def _display_of(body: str) -> str:
 def _card_text(display: str, kind: Kind) -> str:
     lines = ["---", f"kind: {kind.name}", "---", "", f"# {display}", ""]
     for section in kind.sections:
-        lines.append(f"## {section}")
-        marker = f"<!-- fill: {PLACEHOLDER.get(section, 'fill')} -->"
-        if section in ("Owns", "Leaves", "Anchors"):
+        lines.append(f"## {section.name}")
+        marker = f"<!-- fill: {section.summary} -->"
+        if section.type in ("bullets", "recipient-bullets"):
             lines.append(f"- {marker}")
         else:
             lines.append(marker)
@@ -212,7 +285,7 @@ def _latest_lease(identity: str) -> dict | None:
 def _lease_text(identity: str, from_session: str | None, to_session: str | None, succession: str | None, reason: str | None) -> str:
     value = lib.new_id("LSE", int(lib.load_config()["ids"]["prefix_length"]), LEASES)
     lib.host().fs.mkdir(LEASES)
-    fields = {
+    values = {
         "id": value,
         "at": lib.host().clock.now_local(precise=True),
         "identity": identity,
@@ -221,6 +294,11 @@ def _lease_text(identity: str, from_session: str | None, to_session: str | None,
         "succession": succession,
         "reason": reason,
     }
+    fields: dict[str, object] = {}
+    for field in load_lease_schema():
+        if field.name not in values:
+            raise lib.UsageError(f"identity/lease.toml: field {field.name!r} has no writer")
+        fields[field.name] = values[field.name]
     body = f"# Lease — {identity}\n"
     lib.host().fs.write_text_atomic(LEASES / f"{value}.md", lib.render_markdown(fields, body))
     return value
@@ -355,15 +433,18 @@ def _card_problems(card: dict, kind: Kind) -> list[str]:
     if len(h1s) != 1 or not card["h1"]:
         problems.append(f"{where}: SHAPE-2 exactly one non-empty H1 is required")
     h2s = [line[3:].strip() for line in body.splitlines() if line.startswith("## ")]
-    if h2s != kind.sections:
-        problems.append(f"{where}: SHAPE-3 sections must be {kind.sections}")
+    expected_sections = [section.name for section in kind.sections]
+    if h2s != expected_sections:
+        problems.append(f"{where}: SHAPE-3 sections must be {expected_sections}")
     lines = body.splitlines()
     h1_index = next((index for index, line in enumerate(lines) if line.startswith("# ")), None)
     if h1_index is not None:
         first_h2 = next((index for index, line in enumerate(lines) if line.startswith("## ")), len(lines))
         gloss = [line.strip() for line in lines[h1_index + 1 : first_h2] if line.strip()]
-        if gloss and not (len(gloss) == 1 and gloss[0].startswith("*") and gloss[0].endswith("*") and len(gloss[0]) > 2):
-            problems.append(f"{where}: SHAPE-3 between H1 and Role only one optional italic gloss is allowed")
+        if gloss and not kind.gloss:
+            problems.append(f"{where}: SHAPE-3 kind {kind.name} does not allow a gloss")
+        elif gloss and not (len(gloss) == 1 and gloss[0].startswith("*") and gloss[0].endswith("*") and len(gloss[0]) > 2):
+            problems.append(f"{where}: SHAPE-3 between H1 and the first section only one optional italic gloss is allowed")
     if not lib.is_english(body):
         problems.append(f"{where}: LANG-1 the card is not English")
     if FILL in body:
@@ -372,25 +453,22 @@ def _card_problems(card: dict, kind: Kind) -> list[str]:
         problems.append(f"{where}: SHAPE-3 the card must not contain a table")
     section_map = card["sections"]
     for section in kind.sections:
-        text = section_map.get(section, "").strip()
+        text = section_map.get(section.name, "").strip()
         if not text:
-            problems.append(f"{where}: SHAPE-3 section {section!r} is empty")
+            if section.required:
+                problems.append(f"{where}: SHAPE-3 section {section.name!r} is empty")
             continue
-        lines = [line for line in text.splitlines() if line.strip()]
-        if section in ("Role", "Voice", "Overreach"):
-            if any(line.lstrip().startswith("- ") for line in lines):
-                problems.append(f"{where}: SHAPE-3 {section} must be a paragraph")
-        elif section == "Leaves":
-            if not all(line.lstrip().startswith("- ") for line in lines):
-                problems.append(f"{where}: SHAPE-3 Leaves must be bullets")
-            for line in lines:
-                if " — " not in line:
-                    problems.append(f"{where}: SHAPE-3 every Leaves item needs ' — <recipient>'")
-        else:
-            if not all(line.lstrip().startswith("- ") for line in lines):
-                problems.append(f"{where}: SHAPE-3 {section} must be bullets")
-    if not section_map.get("Anchors", "").strip():
-        problems.append(f"{where}: SHAPE-3 Anchors must have at least one item")
+        content = [line for line in text.splitlines() if line.strip()]
+        if section.type == "paragraph":
+            if any(line.lstrip().startswith("- ") for line in content):
+                problems.append(f"{where}: SHAPE-3 {section.name} must be a paragraph")
+        elif section.type in ("bullets", "recipient-bullets"):
+            if not all(line.lstrip().startswith("- ") for line in content):
+                problems.append(f"{where}: SHAPE-3 {section.name} must be bullets")
+            if section.type == "recipient-bullets":
+                for line in content:
+                    if " — " not in line:
+                        problems.append(f"{where}: SHAPE-3 every {section.name} item needs ' — <recipient>'")
     stamp = ID_RE.match(card["name"])
     if stamp:
         try:
@@ -406,37 +484,49 @@ def _lease_problems(entry: dict, cards: dict[str, dict]) -> list[str]:
     where = entry["path"].name
     fm = entry["fm"]
     problems: list[str] = []
-    if not LEASE_RE.match(entry["name"]):
-        problems.append(f"{where}: ID-1 filename is not an LSE ID")
-    if set(fm) != {"id", "at", "identity", "from", "to", "succession", "reason"}:
+    fields = load_lease_schema()
+    expected = [field.name for field in fields]
+    if set(fm) != set(expected):
         problems.append(f"{where}: SHAPE-1 lease fields are not exact")
         return problems
-    if fm.get("id") != entry["name"]:
-        problems.append(f"{where}: ID-1 id must equal filename")
-    try:
-        at = datetime.fromisoformat(str(fm.get("at")))
-        if at.tzinfo is None:
-            problems.append(f"{where}: SHAPE-1 at must carry an offset")
-        elif at > lib.host().clock.now_utc():
-            problems.append(f"{where}: SHAPE-1 at is in the future")
-    except ValueError:
-        problems.append(f"{where}: SHAPE-1 at must be a local ISO timestamp")
-    if fm.get("identity") not in cards:
-        problems.append(f"{where}: REF-1 identity does not exist")
-    for key in ("from", "to"):
-        value = fm.get(key)
-        if value is not None and not SESSION_RE.match(str(value)):
-            problems.append(f"{where}: SHAPE-1 {key} is not a session")
-    succession = fm.get("succession")
-    if succession is not None and not SUC_RE.match(str(succession)):
-        problems.append(f"{where}: SHAPE-1 succession is not a SUC ID")
-    reason = fm.get("reason")
-    if reason is not None and not str(reason).strip():
-        problems.append(f"{where}: SHAPE-1 reason is empty")
+    for field in fields:
+        value = fm.get(field.name)
+        if value is None:
+            if field.required:
+                problems.append(f"{where}: SHAPE-1 {field.name} is required")
+            continue
+        if field.type == "lease-id":
+            if not LEASE_RE.match(str(value)):
+                problems.append(f"{where}: ID-1 id is not an LSE ID")
+            if value != entry["name"]:
+                problems.append(f"{where}: ID-1 id must equal filename")
+        elif field.type == "timestamp":
+            try:
+                at = datetime.fromisoformat(str(value))
+                if at.tzinfo is None:
+                    problems.append(f"{where}: SHAPE-1 at must carry an offset")
+                elif at > lib.host().clock.now_utc():
+                    problems.append(f"{where}: SHAPE-1 at is in the future")
+            except ValueError:
+                problems.append(f"{where}: SHAPE-1 at must be a local ISO timestamp")
+        elif field.type == "identity":
+            if not ID_RE.match(str(value)):
+                problems.append(f"{where}: SHAPE-1 identity is not an identity ID")
+            elif value not in cards:
+                problems.append(f"{where}: REF-1 identity does not exist")
+        elif field.type == "session":
+            if not SESSION_RE.match(str(value)):
+                problems.append(f"{where}: SHAPE-1 {field.name} is not a session")
+        elif field.type == "succession":
+            if not SUC_RE.match(str(value)):
+                problems.append(f"{where}: SHAPE-1 succession is not a SUC ID")
+        elif field.type == "text":
+            if not str(value).strip():
+                problems.append(f"{where}: SHAPE-1 {field.name} is empty")
+    if not LEASE_RE.match(entry["name"]):
+        problems.append(f"{where}: ID-1 filename is not an LSE ID")
     kind = _lease_type(fm)
     if kind == "assume":
-        if fm.get("succession") is not None:
-            pass
         if fm.get("reason") is not None:
             problems.append(f"{where}: SHAPE-2 assume has a reason")
     elif kind == "release":
@@ -451,23 +541,15 @@ def _lease_problems(entry: dict, cards: dict[str, dict]) -> list[str]:
             problems.append(f"{where}: SHAPE-2 takeover needs two sessions")
     else:
         problems.append(f"{where}: SHAPE-2 lease must have exactly one endpoint or two distinct endpoints")
-    expected = f"Lease — {fm.get('identity', '')}"
-    if entry["h1"] != expected:
-        problems.append(f"{where}: SHAPE-2 H1 must read {expected!r}")
+    expected_h1 = f"Lease — {fm.get('identity', '')}"
+    if entry["h1"] != expected_h1:
+        problems.append(f"{where}: SHAPE-2 H1 must read {expected_h1!r}")
     if "## " in entry["body"] or "\n|" in entry["body"]:
         problems.append(f"{where}: SHAPE-2 lease body must be the H1 only")
     if FILL in entry["body"]:
         problems.append(f"{where}: SHAPE-2 lease body has a fill placeholder")
     if not lib.is_english(entry["body"]):
         problems.append(f"{where}: LANG-1 lease is not English")
-    stamp = LEASE_RE.match(entry["name"])
-    if stamp:
-        try:
-            when = datetime.strptime(entry["name"][3:19], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-            if when > lib.host().clock.now_utc():
-                problems.append(f"{where}: ID-1 lease time is in the future")
-        except ValueError:
-            problems.append(f"{where}: ID-1 lease time is invalid")
     return problems
 
 

@@ -22,7 +22,7 @@ mistake at a smaller scale.
 - `scratch` is the first human/agent kind: `SCR` ID, required NOTE, indexed, discarded one at
   a time. `cache` is the first machine kind: tool key, no NOTE, not indexed, cleaned by tool
   or all.
-- The root holds `INDEX.md` and the declared kind directories; entries are flat inside a kind.
+- The root holds `index.md` and the declared kind directories; entries are flat inside a kind.
 - There is no status or state machine: a scratch entry exists or is discarded. `tmp list` is
   the only read surface; `tmp index` generates; `tmp check` validates.
 - `tmp/` is visible, gitignored and never backed up. Python bytecode is never written; all

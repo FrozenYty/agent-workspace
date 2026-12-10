@@ -8,14 +8,14 @@ backed up.
 
 ```text
 tmp/
-├── INDEX.md              generated: ID | Kind | Created | Title
+├── index.md              generated: ID | Kind | Created | Title
 ├── scratch/              kind: scratch (disposable work areas)
 │   └── SCR…/NOTE.md
 └── cache/                kind: cache (tool-owned caches)
     └── <tool>/
 ```
 
-- The root holds `INDEX.md` and the directories declared by installed kinds.
+- The root holds `index.md` and the directories declared by installed kinds.
 - A kind's entries are flat inside its directory; no date or subtype nesting.
 - `tmp/` missing is valid: the tool has nothing to do.
 
@@ -30,7 +30,7 @@ A kind declares:
 - `identity` — `id` (time-sortable ID) or `key` (directory name);
 - `id_prefix` — required for `id`, registered under `config.toml [ids.prefixes.tmp]`;
 - `note` — whether each entry has `NOTE.md`;
-- `index` — whether entries appear in `tmp/INDEX.md` (requires `id` and `note`);
+- `index` — whether entries appear in `tmp/index.md` (requires `id` and `note`);
 - `clean` — `entry`, `key`, `key-or-all`, or `all`;
 - `commands` — verbs exposed as `workspace tmp <command> <verb>`.
 
@@ -52,7 +52,7 @@ workspace tmp cache clean --all
 ```
 
 - `list` is the single read surface; there is no per-kind list command.
-- `index` regenerates `tmp/INDEX.md`; mutating kind commands do it automatically.
+- `index` regenerates `tmp/index.md`; mutating kind commands do it automatically.
 - `check` validates layout, kind entries and the generated index.
 - `scratch` entries are disposable; `discard` names exactly one ID.
 - `cache` is keyed by tool name; delete one tool or all with `--all`.

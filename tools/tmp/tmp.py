@@ -64,7 +64,7 @@ def load_kinds(config: dict) -> list[Kind]:
         if not command or not re.fullmatch(r"[a-z][a-z0-9-]*", command):
             raise lib.UsageError(f"{where}: command must be lowercase")
         directory = data.get("directory")
-        if not directory or "/" in directory or directory in ("INDEX.md",):
+        if not directory or "/" in directory or directory in ("index.md",):
             raise lib.UsageError(f"{where}: directory must be one level under tmp")
         order = data.get("order")
         if not isinstance(order, int) or order < 0:
@@ -198,24 +198,24 @@ class Engine:
 
     def write_index(self) -> None:
         self.fs.mkdir(self.root)
-        self.fs.write_text_atomic(self.root / "INDEX.md", self.index_text())
+        self.fs.write_text_atomic(self.root / "index.md", self.index_text())
 
     def problems(self) -> list[str]:
         if not self.fs.exists(self.root):
             return []
         problems: list[str] = []
-        allowed = {"INDEX.md"} | {kind.directory for kind in self.kinds}
+        allowed = {"index.md"} | {kind.directory for kind in self.kinds}
         for child in sorted(self.fs.list_dir(self.root)):
             if child.name not in allowed:
                 problems.append(f"tmp/{child.name}: PLACE-1 unknown entry")
         rows = self.index_rows()
-        index = self.root / "INDEX.md"
+        index = self.root / "index.md"
         if rows and not self.fs.exists(index):
-            problems.append("tmp/INDEX.md: GEN-1 the index is missing; run tmp index")
+            problems.append("tmp/index.md: GEN-1 the index is missing; run tmp index")
         if self.fs.exists(index):
             actual = self.fs.read_text(index)
             if actual != self.index_text():
-                problems.append("tmp/INDEX.md: GEN-1 the index does not match a fresh run")
+                problems.append("tmp/index.md: GEN-1 the index does not match a fresh run")
         for kind in self.kinds:
             problems.extend(kind.module.problems(self))
         return problems

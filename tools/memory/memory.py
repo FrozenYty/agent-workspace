@@ -171,10 +171,10 @@ class Engine:
             problems.extend(entry_mod.problems(item, self, True))
         if self.fs.exists(entry_mod.INDEX):
             if self.fs.read_text(entry_mod.INDEX) != views.render_index(self, entries):
-                problems.append("memory/INDEX.md: GEN-1 the view does not match a fresh run")
+                problems.append("memory/index.md: GEN-1 the view does not match a fresh run")
         if self.fs.exists(entry_mod.RETIRED_VIEW):
             if self.fs.read_text(entry_mod.RETIRED_VIEW) != views.render_retired(self, entries):
-                problems.append("memory/RETIRED.md: GEN-1 the view does not match a fresh run")
+                problems.append("memory/retired.md: GEN-1 the view does not match a fresh run")
         problems.extend(views.uses_problems(self, entries))
         return problems
 

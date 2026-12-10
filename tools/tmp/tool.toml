@@ -12,7 +12,7 @@ requires_session = false
 
 [[commands]]
 path = ["index"]
-summary = "Regenerate tmp/INDEX.md."
+summary = "Regenerate tmp/index.md."
 mutates = true
 requires_session = false
 

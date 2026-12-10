@@ -1,6 +1,6 @@
 # memory — tool, optional portable semantic memory
 
-Memory owns `.agents/memory/`: entries, the citation ledger, and the generated INDEX and RETIRED
+Memory owns `.agents/memory/`: entries, the citation ledger, and the generated index and retired
 views. It is an optional tool, gated by `[tools.memory].enabled`; when disabled the kernel does not
 discover it.
 
@@ -11,7 +11,7 @@ tools/memory/
   tool.toml
   memory.py        fixed engine: discovery, commands, check orchestration
   entry.py         fields, body, lifecycle, validation
-  views.py         INDEX, RETIRED, search, citation counts
+  views.py         index, retired, search, citation counts
   README.md
   kinds/<kind>/kind.toml
   sources/<source>/source.toml
@@ -84,7 +84,7 @@ review_days = 30
 max_entry_bytes = 8192
 ```
 
-- When enabled, `.agents/memory/` must exist; `memory index` creates the generated views and
-  the empty citation ledger.
+- When enabled, `memory index` creates the area, the generated views and the empty citation
+  ledger; entries are then authored under `.agents/memory/entries/`.
 - The public mold ships with `memory = false`; a specialization enables it and creates its own
   entries.
