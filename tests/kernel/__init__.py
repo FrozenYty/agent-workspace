@@ -1,1 +1,0 @@
-"""Kernel CLI tests."""
