@@ -36,14 +36,21 @@ in.
 
 It refuses the edit at the centre.
 
-## 5. A check that cannot fail is not a check.
+## 5. A design is judged by its next change.
+
+A boundary is made for the changes still to come, not for the size of today's data. Make the next
+addition local; do not build empty rooms for a future that has not arrived.
+
+It refuses the structure that only fits the present.
+
+## 6. A check that cannot fail is not a check.
 
 A report says what was proven and what was not. A green result that hides an unverified rule is a
 claim dressed as evidence.
 
 It refuses the green result that claims more than it verified.
 
-## 6. English is the language of the artifact.
+## 7. English is the language of the artifact.
 
 The conversation keeps its own language. A reader who was not there must be able to follow the
 artifact without the conversation that produced it.

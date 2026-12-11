@@ -22,18 +22,26 @@ tests/integration/    public CLI behavior in a temporary workspace
 tests/e2e/            real instance / launcher / complete workflow
 ```
 
-Within `tests/integration/`, the owner subdirectory names the behavior under
-test: `check/`, `host/`, `identity/`, `kernel/`, `memory/`, `state/`, `tmp/`.
-Cross-owner behavior lives at the integration root, such as
-`test_optional_gating.py`, `test_optional_combinations.py` and
-`test_session_ledger.py`.
+Within `tests/integration/`, the subject is grouped by what the behavior is about:
+
+```text
+tools/<tool>/         one tool's behavior
+kernel/               the kernel's public CLI behavior
+instance/             one configured workspace: gating, ledger, spec
+workflows/            behavior that spans tools, such as an optional-tool combination
+```
+
+A new tool gets `tests/integration/tools/<tool>/`. A new multi-tool workflow gets
+`tests/integration/workflows/`. A configured-instance rule gets
+`tests/integration/instance/`. `kernel/` stays separate because the kernel is not a tool.
 
 `tests/e2e/` is created only when the first real end-to-end test exists. Do not
 add an empty layer or a placeholder directory.
 
 Do not create a directory named after a configuration property or test setup
 detail. There is no `tests/optional`, `tests/features` or `tests/misc`:
-`optional` is a manifest flag, not a boundary.
+`optional` is a manifest flag, not a boundary. Add a subject group only when it
+names a stable subject and holds more than a single temporary arrangement.
 
 A test case names the behavior and condition, not the implementation used to
 arrange it.
