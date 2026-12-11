@@ -45,15 +45,16 @@ other.
 ## Layout
 
 ```text
-config.toml       host, root command, ids, tool enablement
-docs/             philosophy, reference, decisions
-.agents/state/    records of what is true now
+AGENTS.md          the checkout-run workspace contract
+config.toml        host, root command, ids, tool enablement
+docs/              philosophy, explanation, reference, how-to, decisions
+.agents/state/     records of what is true now
 .agents/sessions.md  workspace-wide session ledger
-.agents/skills/   self-contained method packages
-tools/            kernel, host, tools and their owner READMEs
-tests/            behavior suite
-pytest.ini        test configuration; caches live under tmp/cache/pytest
-tmp/              runtime scratch, gitignored
+.agents/skills/    self-contained method packages
+tools/             kernel, host, tools and their owner READMEs
+tests/             behavior suite
+pytest.ini         test configuration; caches live under tmp/cache/pytest
+tmp/               runtime scratch, gitignored
 ```
 
 `identity` and `memory` are optional and disabled in this template. Enabling
@@ -62,8 +63,9 @@ identity also registers the state succession protocol; after enabling, run
 
 ## Status
 
-The foundation is usable and checked, but the specialization guide, DSH host
-adapter and family template are still open. See [docs/roadmap.md](docs/roadmap.md).
+The foundation is usable and checked. The specialization guide is written; the
+DSH host adapter and the family template are still open. See
+[docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

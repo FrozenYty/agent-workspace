@@ -30,7 +30,8 @@ tools/check/
   self-containment rules.
 
 A broken tool check is reported as `CHECK-1` or `CHECK-2`; it does not hide the
-remaining checks.
+remaining checks. The ownership decision is recorded in
+[ADR 0017](../../docs/decisions/0017-check-owns-repository-contracts.md).
 
 ## Command
 

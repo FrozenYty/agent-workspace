@@ -8,8 +8,8 @@ is in `decisions/`.
 
 - Keep the behavior suite and the 75% coverage floor green; add a test when a
   new branch becomes risky.
-- Write the root `AGENTS.md`, the host facts reference and the specialization
-  how-to.
+- Use the specialization guide to create one real instance and fix the first
+  friction it exposes.
 
 ## Next
 

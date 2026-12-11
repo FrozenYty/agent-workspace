@@ -122,3 +122,6 @@ The shipped skills are:
 - `identity-lifecycle`
 - `research-workflow`
 - `subagent-workflow`
+
+The package decision is recorded in
+[ADR 0016](../decisions/0016-skills-are-self-contained-packages.md).

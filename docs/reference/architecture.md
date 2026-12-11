@@ -9,9 +9,10 @@ tool. `workspace spec` is the machine-readable source for commands and adapters.
 
 ```text
 agent-workspace/
+├── AGENTS.md                the checkout-run workspace contract
 ├── README.md                what the workbench is and how to run it
 ├── config.toml              host, root command, ids, tool enablement/settings
-├── docs/                    philosophy, reference, how-to, decisions
+├── docs/                    philosophy, explanation, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
 │   ├── sessions.md          workspace session ledger
 │   ├── skills/              self-contained method packages
@@ -48,15 +49,15 @@ no tool imports another tool's internals.
 
 Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
 optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
-aggregates every tool's checks and also checks the docs layout, caches and STM
-declarations.
+aggregates every tool's checks and also checks the docs layout, caches, STM
+declarations and skill packages.
 
 ## Tools
 
 | Tool | Responsibility | Owner document |
 |---|---|---|
 | host | Base ports: filesystem, clock, environment, session, advisory lock | [tools/host/README.md](../../tools/host/README.md) |
-| check | Aggregate check; docs, cache and STM contracts | [tools/check/README.md](../../tools/check/README.md) |
+| check | Aggregate check; docs, cache, STM and skill contracts | [tools/check/README.md](../../tools/check/README.md) |
 | state | State records, session ledger, protocol adapters and views | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Disposable scratch and regenerable caches | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | identity | Optional persistent session identity and lease | [tools/identity/README.md](../../tools/identity/README.md) |
@@ -86,6 +87,11 @@ The kernel and shared helpers have no tool manifest; their source is
 
 ## Cross-cutting contracts
 
+- [AGENTS.md](../../AGENTS.md) — the session-facing workspace contract.
+- [explanation/tool-design.md](../explanation/tool-design.md) — why the tool layer
+  is shaped this way.
+- [reference/host-facts.md](host-facts.md) — the facts a specialization fills.
+- [how-to/specialize.md](../how-to/specialize.md) — how to make one instance.
 - [state-protocol.md](state-protocol.md) — how a state protocol is declared,
   checked and extended.
 - [skills.md](skills.md) — the self-contained skill package contract.
