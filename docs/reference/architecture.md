@@ -26,7 +26,7 @@ agent-workspace/
 │   ├── tmp/                 scratch and cache tool
 │   ├── identity/            optional identity tool
 │   └── memory/              optional memory tool
-├── tests/                   behavior suite: unit, integration, e2e when present
+├── tests/                   reference behavior suite: unit, integration, e2e
 ├── pytest.ini               test configuration; caches under tmp/cache
 └── tmp/                     runtime scratch, gitignored, never backed up
 ```
@@ -103,4 +103,5 @@ The kernel and shared helpers have no tool manifest; their source is
   — the matrix method and its file-format resource.
 - [docs/README.md](../README.md) — the question-based router for this directory.
 
-`workspace check` is the green gate; `workspace spec` is the interface listing.
+`workspace check` is the green gate for a checkout; `workspace spec` is the interface listing.
+`pytest` is the reference implementation's behavior gate and assumes a pristine template.

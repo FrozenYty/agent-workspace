@@ -1,8 +1,7 @@
 # Specialize this checkout
 
-A specialization is one instance of the workbench: a checkout with its own `config.toml`, optional
-areas and session binding. It is not a package install and it does not copy another instance's
-records.
+A specialization is one configured checkout: its own `config.toml`, optional areas and session
+binding. It is not a package install and it does not copy another workspace's records.
 
 ## Before you start
 
@@ -10,14 +9,16 @@ records.
 - A fresh clone of this repository, or a deliberate copy of the template.
 - Read [`docs/reference/host-facts.md`](../reference/host-facts.md) first.
 - Know which harness will provide the session environment variable.
+- Do not install `tests/requirements.txt`: the behavior suite belongs to maintainers, not to a
+  configured workspace.
 
-## 1. Choose the instance facts
+## 1. Choose the workspace facts
 
 Edit `config.toml` in this order:
 
 ```toml
 [host]
-name = "<instance label>"
+name = "<workspace label>"
 session_env = "<the harness variable>"
 
 [repo]
@@ -44,7 +45,7 @@ enabled = false
 enabled = false
 ```
 
-Enable one only when the instance has a real use for it. When enabling:
+Enable one only when the workspace has a real use for it. When enabling:
 
 - identity: run `python tools/tools.py state fold`, then
   `python tools/tools.py identity fold`, then both checks;
@@ -67,20 +68,23 @@ no session id for this run.
 
 ```text
 python tools/tools.py check
-python -B -m pytest
 ```
 
-`check` proves the layout, contracts and enabled tools. `pytest` copies the tree and proves
-behavior. A green check is necessary, not sufficient; the smoke step below still matters.
+`check` proves the layout, contracts and enabled tools. A green check is necessary, not sufficient;
+the smoke step below still matters.
 
-## 5. Smoke the instance
+Do not run pytest here. The behavior suite is for a clean reference checkout and assumes a pristine
+template; a configured workspace is verified by `check`, the optional-tool checks and the smoke
+step.
+
+## 5. Smoke the workspace
 
 ```text
 python tools/tools.py spec
 python tools/tools.py state read
 ```
 
-`spec` should list only the tools and commands enabled in this instance. `state read` should print
+`spec` should list only the tools and commands enabled in this workspace. `state read` should print
 the current view; an empty state is valid at the start.
 
 Make one real state record and one hand-off through the enabled state protocol, then run `check`
@@ -90,11 +94,10 @@ again. This proves the session binding, not just the file layout.
 
 - `host check` has no base failure;
 - `check` exits 0;
-- pytest passes;
 - `spec` reflects exactly the chosen optional tools;
 - the session id resolves for a `requires_session` command;
 - no optional area exists for a disabled tool;
-- the instance facts are committed in `config.toml`, not only in a conversation.
+- the workspace facts are committed in `config.toml`, not only in a conversation.
 
 ## Rollback
 
@@ -102,8 +105,8 @@ To return to the template:
 
 1. disable the optional tools in `config.toml`;
 2. keep or remove their authored areas deliberately, never as a side effect of the config change;
-3. run `check` and pytest again;
-4. do not import another instance's generated views.
+3. run `check` again;
+4. do not import another workspace's generated views.
 
 The template's value is that a fresh checkout is already coherent; a specialization is a set of
 explicit choices, not a pile of local edits.

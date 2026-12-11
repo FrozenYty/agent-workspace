@@ -1,16 +1,20 @@
-# tests — behavior suite
+# tests — reference behavior suite
 
-This directory is the development-time behavior suite. It is not a tool and is
-not discovered by the kernel.
+This directory is the development-time behavior suite for the reference implementation. It is not a
+tool, is not discovered by the kernel, and is not part of configuring a working workspace.
 
 ## The two gates
 
 ```text
-workspace check   current repository; read-only; no pytest dependency
-pytest            temporary workspace copies; behavior and error paths
+workspace check   the current checkout; read-only; no pytest dependency
+pytest            the reference checkout; temporary workspace copies
 ```
 
-`check` verifies structure and contracts. `pytest` verifies what the CLI does.
+`check` verifies structure and contracts for any checkout. `pytest` verifies what the CLI does in a
+pristine reference tree. They do not replace each other.
+
+A configured workspace needs `workspace check` and its optional-tool checks. Run `pytest` only when
+changing the reference implementation's code or tests.
 
 ## Layout
 

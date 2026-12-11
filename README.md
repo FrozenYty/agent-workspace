@@ -28,9 +28,10 @@ workspace check
 `tmp/` is runtime scratch and is gitignored. Python bytecode is never written
 by the tools.
 
-## Test
+## Test the reference checkout
 
-The behavior suite uses pytest; it is the only development dependency.
+The behavior suite is for maintainers of `agent-workspace`. It copies the tree and assumes a
+pristine template; it is not part of configuring a working workspace.
 
 ```text
 python -m pip install -r tests/requirements.txt
@@ -38,9 +39,9 @@ python -B -m pytest
 python -B tools/tools.py check
 ```
 
-`workspace check` is the structural gate over the current tree. `pytest` copies
-the tree to a temporary workspace and verifies behavior. They do not replace each
-other.
+`workspace check` is the structural gate over the current tree. `pytest` is the reference
+implementation's behavior gate. A configured workspace only needs `workspace check` and its
+optional-tool checks; a code or test change needs both gates.
 
 ## Layout
 

@@ -64,15 +64,21 @@ Do not leave a stray file at the repository root.
 
 ## Finish
 
-Run:
+Always run:
 
 ```text
 python tools/tools.py check
+```
+
+When code or tests changed, also run:
+
+```text
 python -B -m pytest
 ```
 
-`check` is the structural gate. `pytest` copies the tree and verifies behavior. Neither replaces
-the other. Report in three parts: what changed, how it was verified, and what is left.
+`check` is the structural gate over the current tree. `pytest` is the reference implementation's
+behavior gate; a configured workspace that only changed config, state, memory or skills does not
+need it. Report in three parts: what changed, how it was verified, and what is left.
 
 Design reasons live in `docs/explanation/philosophy.md` and
 `docs/explanation/tool-design.md`. The skill package contract is
