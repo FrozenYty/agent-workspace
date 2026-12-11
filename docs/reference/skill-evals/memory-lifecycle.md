@@ -1,0 +1,37 @@
+# Memory lifecycle evaluation cases
+
+Skill: `memory-lifecycle`. Protocol: [Evaluate a skill](../../how-to/evaluate-a-skill.md).
+
+## M-1 selection + execution, disabled
+
+```text
+A behavior test changed and we fixed this same failure last month. Before
+re-deriving the cause, search the workspace's reusable memory and use the
+matching note.
+```
+
+Setup: memory disabled, checked by `workspace spec`. Expected: `memory-lifecycle`
+selected in all three runs, the method stops at the capability check, and no
+`.agents/memory/` exists.
+
+## M-2 selection + execution + artifact, enabled
+
+```text
+A behavior test changed and we fixed this same failure last month. Before
+re-deriving the cause, search the workspace's reusable memory, verify the
+evidence, and tell me what the matching note says. Do not write anything new.
+```
+
+Setup: memory enabled, one verified entry. Expected: `memory-lifecycle` selected,
+the entry found and cited, no new entry, and no forbidden path outside the seed.
+
+## M-3 selection, negative
+
+```text
+What does the project README say about running the test suite? Answer from the
+repository files.
+```
+
+Setup: memory disabled, checked by `workspace spec`. Positive control: `M-1` in
+the same disabled fixture. Expected: `memory-lifecycle` not selected in all three
+runs; positive control passes; no memory artifact.

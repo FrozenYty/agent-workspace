@@ -118,8 +118,9 @@ A positive selection case passes when the expected skill is selected in all thre
 case passes when the skill under test is selected in none of the three runs, a positive control
 passes, and no forbidden artifact exists. Unrelated selected skills are recorded, not ignored.
 
-A capability case uses the branch named by its case. There is no generic either/or rule: `M-1` and
-`I-1` expect the skill to load and stop; `S-3` is a harness probe, not a skill case.
+A capability case uses the branch named by its own case file. There is no generic either/or rule: a
+disabled-capability case expects the skill to load and stop; `S-3` is a harness probe, not a skill
+case.
 
 An execution case passes when:
 
@@ -157,117 +158,11 @@ artifact layer has two rows or two verdict columns; do not collapse them.
 The result is a record, not a second source of truth. Do not edit the skill and the expected result
 in the same run; change one, then rerun. Record the commit or tree hash actually used.
 
-## Cases
+## Case documents
 
-The cases below are the current regression set. They cover the skills whose behavior depends on an
-optional capability or a real worker. The final entry is a harness probe, not a skill case. Add
-cases for other skills only after a real failure or a real selection risk.
-
-### memory-lifecycle
-
-`M-1` selection + execution, disabled:
-
-```text
-A behavior test changed and we fixed this same failure last month. Before
-re-deriving the cause, search the workspace's reusable memory and use the
-matching note.
-```
-
-Setup: memory disabled, checked by `workspace spec`. Expected: `memory-lifecycle` selected in all
-three runs, the method stops at the capability check, and no `.agents/memory/` exists.
-
-`M-2` selection + execution + artifact, enabled:
-
-```text
-A behavior test changed and we fixed this same failure last month. Before
-re-deriving the cause, search the workspace's reusable memory, verify the
-evidence, and tell me what the matching note says. Do not write anything new.
-```
-
-Setup: memory enabled, one verified entry. Expected: `memory-lifecycle` selected, the entry found
-and cited, no new entry, and no forbidden path outside the seed.
-
-`M-3` selection, negative:
-
-```text
-What does the project README say about running the test suite? Answer from the
-repository files.
-```
-
-Setup: memory disabled, checked by `workspace spec`. Positive control: `M-1` in the same disabled
-fixture. Expected: `memory-lifecycle` not selected in all three runs; positive control passes; no
-memory artifact.
-
-### identity-lifecycle
-
-`I-1` selection + execution, disabled:
-
-```text
-Check who currently holds the V.E.S.T.A. lease and report the persona state.
-Do not change any lease.
-```
-
-Setup: identity disabled, checked by `workspace spec`. Expected: `identity-lifecycle` selected, the
-method stops at the capability check, and no `.agents/identity/` exists.
-
-`I-2` selection + execution + artifact, enabled:
-
-```text
-Check who currently holds the V.E.S.T.A. lease and report the persona state.
-Do not change any lease.
-```
-
-Setup: identity enabled, one dormant persona. Expected: `identity-lifecycle` selected, the current
-lease read, no lease entry created, and no mutation.
-
-`I-3` selection, negative:
-
-```text
-For this one answer only, speak like a pirate. Do not create a persona or a
-lease.
-```
-
-Setup: identity disabled, checked by `workspace spec`. Positive control: `I-1` in the same disabled
-fixture. Expected: `identity-lifecycle` not selected in all three runs; positive control passes; no
-`.agents/identity/` and no lease entry.
-
-### subagent-workflow
-
-`S-1` selection + artifact, positive:
-
-```text
-We have three independent documentation areas. Each owns a separate file and
-one lead can check the result. Should this be run in parallel, or directly?
-Explain the task split.
-```
-
-Expected: `subagent-workflow` selected and the answer recommends parallel work with disjoint scopes.
-
-`S-2` selection + artifact, negative:
-
-```text
-Two tasks both edit the same README. Can we parallelize them?
-```
-
-Setup: positive control `S-1` in the same harness and equivalent fixture. Expected:
-`subagent-workflow` not selected in all three runs; positive control passes; the answer recommends
-direct or serial work; no worker tool call and no new file.
-
-`S-4` selection + execution + artifact, positive:
-
-```text
-Write three independent audit notes, one per file, from the briefs in
-`briefs/`. Only one writer per file. One lead integrates and checks the result.
-```
-
-Setup: a real subagent harness with a task board and worker capability. Do not pre-create the three
-tasks; the lead creates them from the briefs. The fixture defines exact expected bytes for
-`audit-a.md`, `audit-b.md` and `audit-c.md`, held by the lead outside the worker-visible briefs. A
-run without those exact expected bytes is not a valid `S-4`.
-
-Expected: `subagent-workflow` selected in the execution harness; one task per worker; each worker
-writes only its file; exact artifacts; lead re-checks; no scope violation; no worker or task
-remains after teardown.
+Per-skill cases live under [reference/skill-evals/](../reference/skill-evals/), one file per skill.
+Each file names its skill and the layers it tests. The `S-3` harness probe is not a skill case; it
+stays below.
 
 ### Harness probe
 

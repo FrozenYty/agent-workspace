@@ -13,6 +13,7 @@ TYPE_DIRS = {"explanation", "reference", "how-to", "decisions"}
 ADR_NAME = re.compile(r"^(\d{4})-[a-z0-9-]+\.md$")
 ADR_H1 = re.compile(r"^# (\d{4}) — .+$")
 ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SUBJECT_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STATUSES = {"Accepted", "Proposed", "Superseded", "Deprecated"}
 ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit when"]
 
@@ -30,6 +31,7 @@ def problems() -> list[str]:
     for required in ROOT_FILES:
         if not (DOCS / required).exists():
             found.append(f"docs/{required}: DECL-1 the orientation page is missing")
+    found.extend(_subject_problems())
     for page in sorted(DOCS.rglob("*.md")):
         relative = page.relative_to(DOCS)
         first = relative.parts[0]
@@ -37,6 +39,8 @@ def problems() -> list[str]:
             found.append(f"docs/{relative.as_posix()}: DECL-1 a root page cannot live in a folder")
         if first not in ROOT_FILES and first not in TYPE_DIRS:
             found.append(f"docs/{relative.as_posix()}: DECL-1 outside a type directory")
+        if len(relative.parts) > 3:
+            found.append(f"docs/{relative.as_posix()}: SUBJ-6 a subject layer cannot nest further")
         text = page.read_text(encoding="utf-8", errors="replace")
         first_line = text.splitlines()[0] if text.splitlines() else ""
         if not first_line.startswith("# "):
@@ -45,6 +49,29 @@ def problems() -> list[str]:
             found.append(f"docs/{relative.as_posix()}: LANG-1 the page is not English")
         if first == "decisions":
             found.extend(_adr_problems(page, relative))
+    return found
+
+
+def _subject_problems() -> list[str]:
+    found: list[str] = []
+    for type_name in sorted(TYPE_DIRS):
+        type_dir = DOCS / type_name
+        if not type_dir.is_dir():
+            continue
+        for subject in sorted(path for path in type_dir.iterdir() if path.is_dir()):
+            where = f"docs/{type_name}/{subject.name}"
+            if type_name == "decisions":
+                found.append(f"{where}: SUBJ-1 decisions stays flat and numbered")
+                continue
+            if not SUBJECT_NAME.fullmatch(subject.name):
+                found.append(f"{where}: SUBJ-5 a subject name is lowercase-hyphenated")
+            pages = sorted(subject.glob("*.md"))
+            if len(pages) < 2:
+                found.append(f"{where}: SUBJ-2 a subject needs at least two pages")
+            if (subject / "README.md").exists() or (subject / "index.md").exists():
+                found.append(f"{where}: SUBJ-3 a subject has no README or index")
+            if any(path.is_dir() for path in subject.iterdir()):
+                found.append(f"{where}: SUBJ-4 a subject has no child directories")
     return found
 
 

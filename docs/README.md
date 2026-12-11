@@ -13,6 +13,7 @@ question a reader has; it is not an index of every page.
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
+| look up a skill's evaluation cases | [reference/skill-evals/](reference/skill-evals/) |
 | add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
 | write or review a state transition matrix | [../.agents/skills/state-transition-matrix/SKILL.md](../.agents/skills/state-transition-matrix/SKILL.md) |
 | author or inspect a skill package | [reference/skills.md](reference/skills.md) |
@@ -26,13 +27,35 @@ question a reader has; it is not an index of every page.
 - `how-to/` — procedures: prerequisites, steps, verification.
 - `decisions/` — architecture decision records: one decision per file, four-digit numbering.
 
+## Subject layers
+
+A type directory may contain at most one subject layer:
+
+```text
+docs/<type>/<subject>/<page>.md
+```
+
+A subject directory is allowed only when:
+
+- it holds at least two Markdown pages;
+- every page belongs to that type;
+- the pages share one stable subject, not a status, tool, version or temporary arrangement;
+- its name is lowercase and hyphenated and names the subject, not the type;
+- it has no `README.md` or index page;
+- it has no further directories;
+- it is reachable from this router or an existing owner page.
+
+A single page stays at the type root. If a subject falls back to one page, the page moves to the type
+root and the subject directory disappears. `decisions/` stays flat because an ADR's identity is its
+number. [ADR 0018](decisions/0018-subject-layers-under-docs-types.md) owns this rule.
+
 ## Rules
 
-- One page answers one question; its directory is its type.
+- One page answers one question; its type is the first directory under `docs/`.
 - `docs/` root holds only `README.md` and `roadmap.md`; every other page lives in a type
   directory.
-- Adding a page means adding a file in the right directory. Adding a new type directory is
-  additive; existing pages never move.
+- Adding a page means adding a file in the right directory, or in an allowed subject layer. Adding a
+  new type directory is additive; existing pages never move.
 - No hand-maintained corpus index. A list over documents is generated or absent; this router
   routes by question instead.
 - An explanation must remain true when every tool and area is renamed. A sentence that names a

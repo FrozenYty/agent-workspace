@@ -119,8 +119,8 @@ script or judge whether the method works.
 
 Behavior is a separate question from package shape. Selection, method execution
 and the final artifact are evaluated manually with a real harness and a
-disposable workspace. The protocol and the shipped regression cases live in
-[Evaluate a skill](../how-to/evaluate-a-skill.md).
+disposable workspace. The protocol is [Evaluate a skill](../how-to/evaluate-a-skill.md);
+the cases are grouped under [skill-evals/](skill-evals/), one file per skill.
 
 The shipped skills are:
 
