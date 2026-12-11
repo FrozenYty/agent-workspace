@@ -7,6 +7,8 @@ binding. It is not a package install and it does not copy another workspace's re
 
 - Python 3.11 or newer.
 - A fresh clone of this repository, or a deliberate copy of the template.
+- If copying instead of cloning, exclude `.git`, the root `tmp/`, `__pycache__` and
+  `.pytest_cache`; keep `tools/tmp/`.
 - Read [`docs/reference/host-facts.md`](../reference/host-facts.md) first.
 - Know which harness will provide the session environment variable.
 - Do not install `tests/requirements.txt`: the behavior suite belongs to maintainers, not to a
