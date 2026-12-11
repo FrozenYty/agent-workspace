@@ -18,6 +18,11 @@ tools/<name>/
 `tools/launcher/` is not a tool: it holds command templates and has no `tool.toml`. See its
 [README.md](launcher/README.md).
 
+The entry is whatever `tool.toml` names. A helper module is named `<tool>_<role>.py` — for
+example `identity_views.py` or `memory_entry.py` — so that the tool's top-level imports cannot
+collide with another tool's helper. A package directory is its own namespace; modules inside it,
+such as `check/checks/docs.py`, need no tool prefix.
+
 ## Adapter architecture
 
 A tool that grows capability is a **fixed engine plus discovered adapters**. The engine owns the

@@ -15,8 +15,8 @@ if str(MEMORY_DIR) not in sys.path:
     sys.path.insert(0, str(MEMORY_DIR))
 
 import lib
-import entry as entry_mod
-import views
+import memory_entry as entry_mod
+import memory_views as views
 
 KINDS_DIR = Path(__file__).resolve().parent / "kinds"
 SOURCES_DIR = Path(__file__).resolve().parent / "sources"

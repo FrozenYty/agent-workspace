@@ -10,8 +10,8 @@ discover it.
 tools/memory/
   tool.toml
   memory.py        fixed engine: discovery, commands, check orchestration
-  entry.py         fields, body, lifecycle, validation
-  views.py         index, retired, search, citation counts
+  memory_entry.py   fields, body, lifecycle, validation
+  memory_views.py   index, retired, search, citation counts
   README.md
   kinds/<kind>/kind.toml
   sources/<source>/source.toml

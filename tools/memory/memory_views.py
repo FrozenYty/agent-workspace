@@ -7,7 +7,7 @@ sys.dont_write_bytecode = True
 from datetime import datetime
 
 import lib
-import entry as entry_mod
+import memory_entry as entry_mod
 
 
 def _date(value: str) -> str:

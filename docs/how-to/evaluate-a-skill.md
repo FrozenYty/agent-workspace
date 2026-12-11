@@ -16,7 +16,8 @@ a benchmark and it is not a CI gate.
   worker can actually run.
 - For a capability-absent case: the tool is really disabled, or the harness really has no worker
   tool. Do not use a stub to manufacture absence.
-- Start from a disposable copy of the reference checkout, not a live workspace.
+- Start from one disposable fixture per capability state, not a live workspace. A selection case may
+  reuse its fixture; an execution case gets a fresh copy.
 - Record the commit and, for an uncommitted tree, a tree hash or diff.
 - Record the selection harness and model, and separately the execution harness and model.
 - Remove the answer key from the fixture. A copied checkout contains this page, including the
@@ -24,6 +25,17 @@ a benchmark and it is not a CI gate.
   stub, or keep case definitions outside the fixture.
 - Write the expected selection, artifact and forbidden artifact before the run. Hindsight turns a
   miss into a rationalization.
+
+## Run modes
+
+Do not run the whole matrix after every edit.
+
+- A changed skill runs only the cases in its `docs/reference/skill-evals/<skill>.md`.
+- A change to this protocol, the harness, or every description runs all selection cases.
+- A release runs the full selection and execution set.
+
+The case file is the unit of selection, so a normal skill change costs three to six runs, not every
+skill.
 
 ## What to measure
 
@@ -86,9 +98,9 @@ and the record names both.
 
 - Copy the reference checkout; do not run against a live workspace with real state or memory.
 - Exclude `.git`, the root `tmp/`, `__pycache__` and `.pytest_cache`; keep `tools/tmp/`.
-- Use one fresh copy per run. Do not run the three selection runs in one copy or one long session;
-  a write or an earlier answer can prime the next run.
-- Start each run in a fresh harness session.
+- Keep one fixture per capability state. A read-only selection case reuses it; verify the tree hash
+  before and after and rebuild if it changed. An execution case gets its own fresh copy.
+- Start each run in a fresh harness session. Do not reuse one long session across the three runs.
 - Seed only the data the case needs. A memory case may seed one verified entry; an identity case may
   seed one dormant persona.
 - Run `workspace check` on the fixture before prompting. Run `workspace spec` and record the
@@ -96,23 +108,26 @@ and the record names both.
 - Export the variable named by `[host].session_env`; record the actual value if it is not secret.
 - Do not commit evaluation output to the repository.
 - Tear down unconditionally: wait for or terminate workers, assert no worker or background job
-  remains, delete the copy, and record the cleanup. Do this even when the case fails.
+  remains, delete execution copies, and record the cleanup. Do this even when the case fails.
 
 ## Run
 
-1. Prepare one disposable fixture and replace the evaluation page's Cases section with a stub; keep
-   the page and its link so `workspace check` remains meaningful.
-2. Validate the fixture with `workspace check`, then `workspace spec`; record both.
+1. Prepare one disposable fixture per capability state and replace the evaluation page's Cases
+   section with a stub; keep the page and its link so `workspace check` remains meaningful.
+2. Validate each fixture with `workspace check`, then `workspace spec`; record both.
 3. Record the expected selection, artifact and forbidden artifact.
 4. Run the prompt without naming the skill.
-5. For selection, run the case three times, each in a fresh copy and a fresh session. Read the
-   selection event from the harness log. Do not accept the model's claim that it used a skill.
+5. For selection, run the case three times in fresh sessions against the same read-only fixture.
+   Verify the fixture hash before and after; read the selection event from the harness log. Do not
+   accept the model's claim that it used a skill.
 6. For a negative selection case, first pass a positive control that selects the same skill in the
    same harness and an equivalent fixture. Without a positive control, an empty or broken skill
    catalog also passes every negative case.
-7. For execution, inspect the real tree, not the worker's summary. Re-run the acceptance check as
-   the lead. Record whether selection was observed in the execution harness.
-8. Delete every copy and record the result outside the repository.
+7. For execution, use a fresh copy, inspect the real tree rather than the worker's summary, and
+   re-run the acceptance check as the lead. Record whether selection was observed in the execution
+   harness.
+8. Discard execution copies; verify the reused selection fixtures are unchanged; keep the result and
+   cleanup evidence in the scratch entry.
 
 A positive selection case passes when the expected skill is selected in all three runs. A negative
 case passes when the skill under test is selected in none of the three runs, a positive control
@@ -144,8 +159,20 @@ single run "observed once", not "stable".
 
 ## Record
 
-Keep one row per case per layer outside the checkout, for example in a sibling evaluation
-directory. `tmp/cache/` is tool-owned and may be cleaned, so it is not a durable location.
+Keep one scratch entry for an evaluation run:
+
+```text
+tmp/scratch/SCR…/
+├── NOTE.md
+├── fixtures/
+├── logs/
+└── results/
+```
+
+Create it with `workspace tmp scratch new`; the NOTE names what the entry contains, why it exists
+and when it can be discarded. One entry holds the fixtures, logs and result together. `tmp/cache/`
+is tool-owned and is not a record; do not put results there. Delete the entry with
+`workspace tmp scratch discard <ID>` after review.
 
 ```text
 case | layer | skill | runs | expected | observed | harness | model | commit/tree

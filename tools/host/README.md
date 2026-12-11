@@ -2,7 +2,7 @@
 
 The workspace's environment port. Every other tool is built on it.
 
-`host.py` imports the Python standard library only. It must not import `lib`,
+`host_core.py` imports the Python standard library only. It must not import `lib`,
 the kernel, `state`, `memory`, `tmp`, or any future workspace tool.
 
 ## Ports

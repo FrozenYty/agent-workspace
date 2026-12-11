@@ -2,7 +2,7 @@ schema = 1
 name = "host"
 summary = "Serve the workspace's host ports: filesystem, clock, environment and session."
 description = "The base every other tool is built on. It knows no workspace record, no identity and no tool."
-entry = "entry.py"
+entry = "host.py"
 stm = "none"
 
 [[commands]]

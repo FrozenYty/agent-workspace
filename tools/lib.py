@@ -16,7 +16,7 @@ HOST_DIR = Path(__file__).resolve().parent / "host"
 if str(HOST_DIR) not in sys.path:
     sys.path.insert(0, str(HOST_DIR))
 
-import host as host_module  # noqa: E402  (the host port has no workspace imports)
+import host_core as host_module  # noqa: E402  (the host port has no workspace imports)
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
