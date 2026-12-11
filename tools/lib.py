@@ -135,20 +135,49 @@ def parse_markdown(text: str) -> tuple[dict, str]:
     except ValueError as exc:
         raise UsageError("record: frontmatter has no closing ---") from exc
     fields: dict = {}
-    for line in lines[1:end]:
+    index = 1
+    while index < end:
+        line = lines[index]
         if not line.strip():
+            index += 1
             continue
         key, sep, value = line.partition(":")
         if not sep:
             raise UsageError(f"record: frontmatter line is not a field: {line!r}")
         key = key.strip()
         value = value.strip()
+        if value in ("|", "|-", "|+", ">", ">-", ">+"):
+            marker = value
+            key_indent = len(line) - len(line.lstrip())
+            block: list[str] = []
+            index += 1
+            while index < end:
+                candidate = lines[index]
+                if candidate.strip() and len(candidate) - len(candidate.lstrip()) <= key_indent:
+                    break
+                block.append(candidate)
+                index += 1
+            content = [part for part in block if part.strip()]
+            if not content:
+                value = ""
+            else:
+                indent = min(len(part) - len(part.lstrip()) for part in content)
+                stripped = [part[indent:] if part.strip() else "" for part in block]
+                if marker.startswith(">"):
+                    value = " ".join(part.strip() for part in stripped if part.strip())
+                else:
+                    value = "\n".join(stripped).rstrip("\n")
+                if not marker.endswith("-"):
+                    value += "\n"
+            fields[key] = value
+            continue
         if value in ("", "null", "~"):
             fields[key] = None
-        elif len(value) >= 2 and value[0] == value[-1] == '"':
+        elif len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
             fields[key] = value[1:-1]
         else:
             fields[key] = value
+        index += 1
     body = "\n".join(lines[end + 1 :]).lstrip("\n")
     return fields, body
 

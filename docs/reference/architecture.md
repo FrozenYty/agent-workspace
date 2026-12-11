@@ -49,8 +49,8 @@ no tool imports another tool's internals.
 
 Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
 optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
-aggregates every tool's checks and also checks the docs layout, caches, STM
-declarations and skill packages.
+aggregates every tool's checks and also checks the docs layout, caches, relative
+links, STM declarations and skill packages.
 
 A tool may be a fixed engine plus discovered adapters. The adapter manifest is the extension
 point: state protocols, memory kinds and sources, and tmp kinds add capability without a kernel

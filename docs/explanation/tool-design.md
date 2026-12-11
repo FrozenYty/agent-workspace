@@ -57,8 +57,9 @@ check tool aggregates those results through `Context.check_all()`; one broken to
 reported `CHECK-1`/`CHECK-2` problem instead of hiding every later check.
 
 Repository-level contracts that no single tool owns live under `tools/check/checks/`: docs layout,
-caches, STM declarations and skill packages. They run over the tree, not over a tool's internals.
-The split is the rule: a tool owns its area; the check tool owns only the rules that span areas.
+caches, relative links, STM declarations and skill packages. They run over the tree, not over a
+tool's internals. The split is the rule: a tool owns its area; the check tool owns only the rules
+that span areas.
 
 ## The tool family is an adapter architecture
 

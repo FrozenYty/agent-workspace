@@ -43,7 +43,8 @@ top-level fields are ignored for forward compatibility. Workspace skills should
 normally keep the header to `name` and `description`.
 
 A description containing `: ` must be quoted. Prefer an em dash (`—`) for an
-internal pause; do not substitute a semicolon for a colon.
+internal pause; do not substitute a semicolon for a colon. A YAML block scalar
+(`>-` or `|`) is accepted for a longer description.
 
 ## Naming
 

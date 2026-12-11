@@ -13,6 +13,7 @@ tools/check/
 ├── checks/
 │   ├── cache.py      bytecode and cache placement
 │   ├── docs.py       docs layout and ADRs
+│   ├── links.py      authored relative links
 │   ├── skills.py     self-contained skill packages
 │   └── stm.py        STM declarations and structure
 └── README.md
@@ -27,7 +28,8 @@ tools/check/
 - Python bytecode and tool caches outside `tmp/`;
 - every tool's STM declaration and matrix structure;
 - `.agents/skills/`: directory, frontmatter, body sections, resources and
-  self-containment rules.
+  self-containment rules;
+- authored relative Markdown links: target exists and stays inside the repository.
 
 A broken tool check is reported as `CHECK-1` or `CHECK-2`; it does not hide the
 remaining checks. The ownership decision is recorded in
