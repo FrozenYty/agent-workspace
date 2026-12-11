@@ -49,6 +49,7 @@ config.toml       host, root command, ids, tool enablement
 docs/             philosophy, reference, decisions
 .agents/state/    records of what is true now
 .agents/sessions.md  workspace-wide session ledger
+.agents/skills/   self-contained method packages
 tools/            kernel, host, tools and their owner READMEs
 tests/            behavior suite
 pytest.ini        test configuration; caches live under tmp/cache/pytest

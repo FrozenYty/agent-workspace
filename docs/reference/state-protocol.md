@@ -39,9 +39,11 @@ whose `protocol` value does not match its directory, or whose `surface` is not
 
 ## STM
 
-Every protocol has `stm.md` next to the manifest. The matrix standard is
-[stm.md](stm.md): the header carries only the matrix name and initial state; the
-states, events, guards and invariants are explained around the table.
+Every protocol has `stm.md` next to the manifest. The matrix method and its
+file-format resource are owned by the
+[state-transition-matrix skill](../../.agents/skills/state-transition-matrix/SKILL.md):
+the header carries the matrix name and initial state; states, events, guards and
+invariants are explained around the table.
 
 ```text
 # matrix: <protocol>

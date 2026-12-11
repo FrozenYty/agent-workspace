@@ -10,7 +10,8 @@ question a reader has; it is not an index of every page.
 | understand why a past choice changed | [decisions/](decisions/) |
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
 | add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
-| write or review a state transition matrix | [reference/stm.md](reference/stm.md) |
+| write or review a state transition matrix | [../.agents/skills/state-transition-matrix/SKILL.md](../.agents/skills/state-transition-matrix/SKILL.md) |
+| author or inspect a skill package | [reference/skills.md](reference/skills.md) |
 | do a recurring procedure | `how-to/` (as pages are written) |
 
 ## Type directories

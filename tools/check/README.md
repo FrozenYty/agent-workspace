@@ -9,7 +9,12 @@ repository-level contracts that no single tool owns.
 ```text
 tools/check/
 ├── tool.toml
-├── check.py       aggregate check + docs/cache/STM contracts
+├── check.py          aggregate runner
+├── checks/
+│   ├── cache.py      bytecode and cache placement
+│   ├── docs.py       docs layout and ADRs
+│   ├── skills.py     self-contained skill packages
+│   └── stm.py        STM declarations and structure
 └── README.md
 ```
 
@@ -17,16 +22,15 @@ tools/check/
 
 ## What it checks
 
-- every discovered tool's exported `check()` result;
+- every discovered tool's exported `check(ctx)` result;
 - the docs layout, page H1s, ADR numbering and supersession links;
 - Python bytecode and tool caches outside `tmp/`;
-- every tool's STM declaration:
-  - `stm.md` exists and starts with `# matrix: `;
-  - `protocols` means every state protocol has `stm.md`;
-  - `none` means no tool-level `stm.md` is present.
+- every tool's STM declaration and matrix structure;
+- `.agents/skills/`: directory, frontmatter, body sections, resources and
+  self-containment rules.
 
-The aggregate is also what `workspace check` calls. A tool or protocol should
-put its own rule in its own `check()`, not here.
+A broken tool check is reported as `CHECK-1` or `CHECK-2`; it does not hide the
+remaining checks.
 
 ## Command
 
@@ -46,4 +50,4 @@ git history as the evidence; a green result never claims more than it proved.
 ## Extending
 
 Add a tool or protocol check in that tool, not in `check.py`. Add a
-repository-wide contract here only when no single tool owns it.
+repository-wide contract under `checks/` only when no single tool owns it.

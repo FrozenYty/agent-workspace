@@ -27,11 +27,11 @@ host's authoritative value, used verbatim. There is no assistant column.
 ## Protocols — the contract
 
 A protocol is a directory under `protocols/` with a manifest, a module and an
-`stm.md` matrix. The matrix format is defined in
-[docs/reference/stm.md](../../docs/reference/stm.md): only the matrix name and
-initial state are header fields; states, events, guards and invariants are
-explained around the table. The engine enforces one contract for every protocol;
-the rules are grouped by family:
+`stm.md` matrix. The matrix method and format are owned by the
+[state-transition-matrix skill](../../.agents/skills/state-transition-matrix/SKILL.md):
+the header carries only the matrix name and initial state; states, events, guards
+and invariants are explained around the table. The engine enforces one contract
+for every protocol; the rules are grouped by family:
 
 | Family | What it covers |
 |---|---|

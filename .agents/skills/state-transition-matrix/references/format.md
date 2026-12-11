@@ -1,8 +1,6 @@
-# State transition matrix
+# Matrix file format
 
-A state-transition matrix is the specification of one stateful region. The
-matrix is the structural source; the explanatory sections give it meaning for
-the next reader.
+A matrix file is a complete specification of one stateful region. The matrix is the structural source; the surrounding sections give it meaning.
 
 ## Shape
 
@@ -61,8 +59,7 @@ invokes: <matrix>
 clear: <state>
 ```
 
-No `parent: none`, `parallel: none`, `invokes: none`, `driver`, `owner`,
-`purpose` or `terminal` header.
+No `parent: none`, `parallel: none`, `invokes: none`, `driver`, `owner`, `purpose`, or `terminal` header.
 
 The driver is inferred from event columns:
 
@@ -83,11 +80,9 @@ The driver is inferred from event columns:
 | `! message` | asynchronous message |
 | `⏱ event` | tick event |
 
-A cell stays on one line. No blank cells. Every non-terminal state has an
-exit. Every event column reaches a cell. Terminal states are marked
-`(terminal)` in their row label.
+A cell stays on one line. No blank cells. Every non-terminal state has an exit. Every event column reaches a cell. Terminal states are marked `(terminal)` in their row label.
 
-## Placement
+## Placement in a workspace
 
 ```text
 tools/<tool>/stm.md
@@ -104,3 +99,14 @@ stm = "none"         # no persistent state
 ```
 
 A kind or protocol that has its own state may declare `stm = "stm.md"`.
+
+## Review checklist
+
+- Header has only `initial` and optional composition fields.
+- The initial state is a row.
+- Every non-terminal state has an exit.
+- Every event column has a decision in every row.
+- No cell is blank.
+- States and Events bullets match the matrix labels.
+- Guards and Invariants are explained.
+- The owning check accepts the file.

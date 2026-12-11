@@ -14,6 +14,7 @@ agent-workspace/
 ├── docs/                    philosophy, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
 │   ├── sessions.md          workspace session ledger
+│   ├── skills/              self-contained method packages
 │   └── state/               records of what is true now
 ├── tools/                   programs, source only
 │   ├── tools.py             kernel: discovery, validation, dispatch
@@ -87,7 +88,9 @@ The kernel and shared helpers have no tool manifest; their source is
 
 - [state-protocol.md](state-protocol.md) — how a state protocol is declared,
   checked and extended.
-- [stm.md](stm.md) — the state-transition matrix format shared by every matrix.
+- [skills.md](skills.md) — the self-contained skill package contract.
+- [../../.agents/skills/state-transition-matrix/SKILL.md](../../.agents/skills/state-transition-matrix/SKILL.md)
+  — the matrix method and its file-format resource.
 - [docs/README.md](../README.md) — the question-based router for this directory.
 
 `workspace check` is the green gate; `workspace spec` is the interface listing.

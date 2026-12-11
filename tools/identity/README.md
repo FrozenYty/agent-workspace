@@ -102,8 +102,8 @@ reason: null
 
 - A session holds at most one identity; an identity has at most one active
   session.
-- The lifecycle matrix is [stm.md](stm.md); its format follows
-  [docs/reference/stm.md](../../docs/reference/stm.md).
+- The lifecycle matrix is [stm.md](stm.md); its method and file format follow
+  the [state-transition-matrix skill](../../.agents/skills/state-transition-matrix/SKILL.md).
 
 ## Views
 

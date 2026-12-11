@@ -48,10 +48,16 @@ class Context:
 
     def check_all(self) -> list[str]:
         problems: list[str] = []
-        for _name, tool in self.tools.items():
+        for name, tool in self.tools.items():
             check = getattr(tool.module, "check", None)
-            if check is not None:
+            if check is None:
+                continue
+            try:
                 problems.extend(check(self) or [])
+            except lib.WorkspaceError as exc:
+                problems.append(f"check: {name}: CHECK-1 {exc}")
+            except Exception as exc:  # keep one broken tool from hiding the rest
+                problems.append(f"check: {name}: CHECK-2 unexpected failure: {exc}")
         return problems
 
 
