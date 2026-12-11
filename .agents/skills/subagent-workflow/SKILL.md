@@ -27,6 +27,7 @@ A subagent gives you a second context, not a second owner. This method splits se
 - Confirm that subagents are available. If they are not, stop this workflow and work directly.
 - Name one lead. The lead owns integration, the final check, and the commit.
 - Define the final artifact and the acceptance check before splitting the work.
+- State acceptance as an executable check or exact expected artifact. A prose count is ambiguous; prefer a command or a literal block.
 - Give every task a disjoint write scope. If two tasks need the same file, they are one task or must be sequenced.
 
 ## Method
