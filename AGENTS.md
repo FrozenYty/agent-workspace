@@ -43,7 +43,7 @@ description of it, including this page, and **done means a check that can fail**
 - `tmp/` — disposable scratch and regenerable caches, never a deliverable;
 - `docs/` — explanation, reference, how-to and decisions (root pages: `README.md`, `roadmap.md`);
 - `tools/` — programs, source only;
-- `tests/` — the behavior suite.
+- `tests/` — the behavior suite: unit, integration, and e2e when present.
 
 Do not invent a directory for something that belongs in one of these. Do not add `.gitkeep`.
 Do not leave a stray file at the repository root.

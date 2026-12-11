@@ -14,12 +14,22 @@ pytest            temporary workspace copies; behavior and error paths
 
 ## Layout
 
-A test directory names the smallest public boundary that can fail.
+Tests are organized by test level first.
 
-- `tests/<owner>/` — behavior of one production owner, such as `host`, `state`,
-  `identity` or `memory`.
-- `tests/integration/` — behavior that spans owners or requires the public
-  `workspace` command, configuration, and multiple tools.
+```text
+tests/unit/           pure functions; no subprocess and no workspace copy
+tests/integration/    public CLI behavior in a temporary workspace
+tests/e2e/            real instance / launcher / complete workflow
+```
+
+Within `tests/integration/`, the owner subdirectory names the behavior under
+test: `check/`, `host/`, `identity/`, `kernel/`, `memory/`, `state/`, `tmp/`.
+Cross-owner behavior lives at the integration root, such as
+`test_optional_gating.py`, `test_optional_combinations.py` and
+`test_session_ledger.py`.
+
+`tests/e2e/` is created only when the first real end-to-end test exists. Do not
+add an empty layer or a placeholder directory.
 
 Do not create a directory named after a configuration property or test setup
 detail. There is no `tests/optional`, `tests/features` or `tests/misc`:
@@ -31,6 +41,8 @@ arrange it.
 ## Coverage
 
 Coverage is collected from the CLI subprocesses, not from the pytest process.
+`tests/unit/` tests exercise production code directly; the integration suite
+remains the source of subprocess coverage.
 
 ```text
 WS_COVERAGE=1 python -B -m pytest
@@ -44,11 +56,12 @@ report has a 75% floor. The CI workflow runs the same three commands.
 
 ## Rules
 
-- Every test runs against a temporary copy of the repository.
-- Tests use the CLI through a subprocess; they do not import production modules,
-  except for the pure parser checks under `tests/check/`.
+- Every integration test runs against a temporary copy of the repository.
+- Integration tests use the CLI through a subprocess; they do not import
+  production modules. Unit tests may import pure helpers directly.
 - No test writes to the real workspace.
 - No network, no sleeps, no ordering dependency.
 - Test dependencies live only in `tests/requirements.txt`.
 - Pytest cache and basetemp live under `tmp/cache/pytest/`.
-- A new test belongs to the folder for the boundary it exercises.
+- A new test belongs to the level it exercises, then to the owner inside that
+  level.

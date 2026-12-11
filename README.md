@@ -52,7 +52,7 @@ docs/              explanation, reference, how-to, decisions
 .agents/sessions.md  workspace-wide session ledger
 .agents/skills/    self-contained method packages
 tools/             kernel, host, tools and their owner READMEs
-tests/             behavior suite
+tests/             behavior suite: unit, integration, e2e when present
 pytest.ini         test configuration; caches live under tmp/cache/pytest
 tmp/               runtime scratch, gitignored
 ```

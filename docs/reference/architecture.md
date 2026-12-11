@@ -26,7 +26,7 @@ agent-workspace/
 │   ├── tmp/                 scratch and cache tool
 │   ├── identity/            optional identity tool
 │   └── memory/              optional memory tool
-├── tests/                   behavior suite (pytest, temporary copies)
+├── tests/                   behavior suite: unit, integration, e2e when present
 ├── pytest.ini               test configuration; caches under tmp/cache
 └── tmp/                     runtime scratch, gitignored, never backed up
 ```
