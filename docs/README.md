@@ -19,7 +19,8 @@ question a reader has; it is not an index of every page.
 
 ## Type directories
 
-- `explanation/` — why the current design is reasonable. Narrative, not procedure.
+- `explanation/` — why the current design is reasonable. Narrative, not procedure. `philosophy.md`
+  is a page here, not a type directory.
 - `reference/` — stable facts and contracts: the system now, the facts a specialization fills.
 - `how-to/` — procedures: prerequisites, steps, verification.
 - `decisions/` — architecture decision records: one decision per file, four-digit numbering.
@@ -33,6 +34,8 @@ question a reader has; it is not an index of every page.
   additive; existing pages never move.
 - No hand-maintained corpus index. A list over documents is generated or absent; this router
   routes by question instead.
+- An explanation must remain true when every tool and area is renamed. A sentence that names a
+  tool, area, command or file belongs in reference or the owner page.
 - Pages link to generated truth (`workspace spec`, `workspace check`) instead of copying
   exhaustive lists.
 - Write an ADR when a choice changes a dependency direction, ownership, a long-lived format or

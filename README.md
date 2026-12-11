@@ -47,7 +47,7 @@ other.
 ```text
 AGENTS.md          the checkout-run workspace contract
 config.toml        host, root command, ids, tool enablement
-docs/              philosophy, explanation, reference, how-to, decisions
+docs/              explanation, reference, how-to, decisions
 .agents/state/     records of what is true now
 .agents/sessions.md  workspace-wide session ledger
 .agents/skills/    self-contained method packages

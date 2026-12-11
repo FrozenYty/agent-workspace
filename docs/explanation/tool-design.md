@@ -38,37 +38,43 @@ existing tool or in a new one.
 
 ```text
 tools/<name>/
-├── tool.toml      manifest: identity, entry, commands, STM declaration
-├── <name>.py      HANDLERS, extra_commands(), check(ctx)
-└── README.md      the tool's contract
+├── tool.toml
+├── <name>.py
+└── README.md
 ```
 
-`tool.toml` creates the command surface. `HANDLERS` answers the static paths; `extra_commands()`
-adds paths discovered from adapters; `check(ctx)` returns problems, not prose. The kernel validates
-the manifest, resolves the command tree and dispatches. `workspace spec` prints the same surface a
-caller sees.
+The manifest declares the tool's identity, entry and command surface. The entry module answers
+those commands; the README owns the tool's contract and refusals. The exact manifest fields and
+entry exports are in [`tools/README.md`](../../tools/README.md); this page does not repeat them.
 
-A tool's README owns its contract and refusals. It does not repeat the shared shape, and it does not
-copy command tables that `--help` or `workspace spec` already generate.
+`workspace spec` renders the surface a caller sees, so a tool does not maintain a second command
+list in prose.
 
 ## Checks have owners
 
-A tool owns the rules of its own area. Its `check(ctx)` is read-only and returns a list of problems
-or an empty list. The check tool aggregates those results through `Context.check_all()`; one broken
-tool check becomes a reported `CHECK-1`/`CHECK-2` problem instead of hiding every later check.
+A tool owns the rules of its own area. Its check is read-only and returns problems, not prose. The
+check tool aggregates those results through `Context.check_all()`; one broken tool check becomes a
+reported `CHECK-1`/`CHECK-2` problem instead of hiding every later check.
 
 Repository-level contracts that no single tool owns live under `tools/check/checks/`: docs layout,
 caches, STM declarations and skill packages. They run over the tree, not over a tool's internals.
 The split is the rule: a tool owns its area; the check tool owns only the rules that span areas.
 
-## Adapters, not a central registry
+## The tool family is an adapter architecture
 
-State protocols, memory kinds and memory sources are directories with manifests. The engine is
-fixed; the adapters are discovered. Adding a record type or an evidence source does not add a branch
-to the engine or a name to the kernel.
+A tool that grows capability is a **fixed engine plus discovered adapters**. The engine owns the
+stable commands, validation and invariants. An adapter is a directory with a manifest and a module;
+the engine discovers it and validates it. Adding an adapter edits no engine code and no kernel
+branch.
 
-The same pattern applies at the tool layer: a new tool is discovered from its manifest, not listed
-in `tools/tools.py`. There is no central catalog to keep in sync.
+State protocols, memory kinds and memory sources, and tmp kinds are instances of this pattern. The
+same principle applies to the tool layer itself: a new tool is discovered from its manifest, not
+listed in `tools/tools.py`. There is no central catalog to keep in sync.
+
+This is a ports-and-adapters shape, not a plugin system: the adapter is a declared extension of an
+engine that already exists, not arbitrary code injected into the kernel. The first instance of the
+pattern is recorded in [ADR 0003](../decisions/0003-adapter-architecture.md); the local contract is
+in [`tools/README.md`](../../tools/README.md).
 
 ## Optional capabilities
 
@@ -88,13 +94,6 @@ record's name, a skill's name or a fallback directory.
 - Cache files beside source: caches belong under `tmp/cache/`.
 - A tool for a one-off task, a document, or a second spelling of `grep`, `git` or the file reader.
 
-## Adding a tool
-
-1. Create `tools/<name>/` with a manifest, an entry module and a README.
-2. Add `HANDLERS` for each static command and `check(ctx)` if the tool owns area rules.
-3. Add adapter directories only if the engine is fixed and the domain supplies manifests.
-4. Run `workspace spec`, `workspace check` and the behavior suite.
-5. Add a behavior test when the new branch can fail.
-
-If the tool would need another tool's internals, the boundary is wrong: move the shared help into
-`lib`, or keep the capability in the owning tool.
+The procedure for adding one lives in [`tools/README.md`](../../tools/README.md). If the tool would
+need another tool's internals, the boundary is wrong: move the shared help into `lib`, or keep the
+capability in the owning tool.

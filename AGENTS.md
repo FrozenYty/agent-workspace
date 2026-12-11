@@ -41,7 +41,7 @@ description of it, including this page, and **done means a check that can fail**
 - `.agents/identity/` — only when the optional identity tool is enabled;
 - `.agents/skills/` — one self-contained method per directory;
 - `tmp/` — disposable scratch and regenerable caches, never a deliverable;
-- `docs/` — philosophy, reference, how-to and decisions;
+- `docs/` — explanation, reference, how-to and decisions (root pages: `README.md`, `roadmap.md`);
 - `tools/` — programs, source only;
 - `tests/` — the behavior suite.
 

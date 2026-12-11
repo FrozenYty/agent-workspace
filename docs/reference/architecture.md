@@ -12,7 +12,7 @@ agent-workspace/
 ├── AGENTS.md                the checkout-run workspace contract
 ├── README.md                what the workbench is and how to run it
 ├── config.toml              host, root command, ids, tool enablement/settings
-├── docs/                    philosophy, explanation, reference, how-to, decisions
+├── docs/                    explanation, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
 │   ├── sessions.md          workspace session ledger
 │   ├── skills/              self-contained method packages
@@ -51,6 +51,10 @@ Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
 optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
 aggregates every tool's checks and also checks the docs layout, caches, STM
 declarations and skill packages.
+
+A tool may be a fixed engine plus discovered adapters. The adapter manifest is the extension
+point: state protocols, memory kinds and sources, and tmp kinds add capability without a kernel
+branch. The first instance of that pattern is [ADR 0003](../decisions/0003-adapter-architecture.md).
 
 ## Tools
 

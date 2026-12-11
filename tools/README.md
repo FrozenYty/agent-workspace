@@ -18,6 +18,16 @@ tools/<name>/
 `tools/launcher/` is not a tool: it holds command templates and has no `tool.toml`. See its
 [README.md](launcher/README.md).
 
+## Adapter architecture
+
+A tool that grows capability is a **fixed engine plus discovered adapters**. The engine owns the
+stable commands, validation and invariants; an adapter is a directory with a manifest and a
+module. Adding an adapter changes no engine code and no kernel branch.
+
+State protocols, memory kinds and sources, and tmp kinds are instances of this pattern. The tool
+manifest and the adapter manifests are the extension points; the kernel only discovers and
+validates them. A skill is not an adapter: it has no engine and is loaded by the harness.
+
 ## Manifest
 
 `tool.toml` requires:
