@@ -45,6 +45,37 @@ def test_valid_skill_passes(workspace):
     assert result.ok, result.stdout + result.stderr
 
 
+def test_optional_frontmatter_fields_are_accepted(workspace):
+    text = VALID.format(name="test-skill", title="Test skill").replace(
+        "description: A valid test skill.",
+        "description: A valid test skill.\nlicense: MIT",
+    )
+    write_skill(workspace, text=text)
+    result = run_ws(workspace, "check", session=None)
+    assert result.ok, result.stdout + result.stderr
+
+
+def test_unquoted_description_colon_is_rejected(workspace):
+    text = VALID.format(name="test-skill", title="Test skill").replace(
+        "description: A valid test skill.",
+        "description: A valid test: it checks colon handling.",
+    )
+    write_skill(workspace, text=text)
+    result = run_ws(workspace, "check", session=None)
+    assert result.returncode == 1
+    assert "SKILL-8" in result.stdout
+
+
+def test_quoted_description_colon_is_accepted(workspace):
+    text = VALID.format(name="test-skill", title="Test skill").replace(
+        "description: A valid test skill.",
+        'description: "A valid test: it checks colon handling."',
+    )
+    write_skill(workspace, text=text)
+    result = run_ws(workspace, "check", session=None)
+    assert result.ok, result.stdout + result.stderr
+
+
 def test_missing_frontmatter_is_reported(workspace):
     write_skill(workspace, text="# Broken\n\n## When to use\n")
     result = run_ws(workspace, "check", session=None)
@@ -73,12 +104,25 @@ def test_shared_resources_must_be_listed(workspace):
     assert "SKILL-18" in result.stdout
 
 
+def test_resources_must_use_a_table(workspace):
+    root = write_skill(workspace)
+    (root / "references").mkdir()
+    (root / "references" / "notes.md").write_text("# Notes\n", encoding="utf-8")
+    text = VALID.format(name="test-skill", title="Test skill") + (
+        "\n## Resources\n\n- `references/notes.md` — reading notes.\n"
+    )
+    (root / "SKILL.md").write_text(text, encoding="utf-8")
+    result = run_ws(workspace, "check", session=None)
+    assert result.returncode == 1
+    assert "SKILL-18" in result.stdout
+
+
 def test_resources_must_stay_inside_the_skill(workspace):
     root = write_skill(workspace)
     (root / "references").mkdir()
     (root / "references" / "notes.md").write_text("# Notes\n", encoding="utf-8")
     text = VALID.format(name="test-skill", title="Test skill") + (
-        "\n## Resources\n\n| File | Use when |\n|---|---|\n"
+        "\n## Resources\n\n| Resource | Use when |\n|---|---|\n"
         "| `references/notes.md` | Reading notes. |\n"
     )
     (root / "SKILL.md").write_text(text, encoding="utf-8")

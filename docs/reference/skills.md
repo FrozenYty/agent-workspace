@@ -30,10 +30,38 @@ description: Keep a session's work findable and leave a written hand-off.
 ---
 ```
 
-- `name` matches the directory, is lowercase, has 1–3 hyphen-separated words,
-  contains no `and`, and is at most 64 characters;
-- `description` is required and at most 1024 characters;
-- no other frontmatter fields are accepted.
+The required fields follow the Agent Skills specification:
+
+- `name` matches the directory, is lowercase, uses letters, digits and hyphens,
+  does not start or end with a hyphen, has no consecutive hyphens, and is at most
+  64 characters;
+- `description` is required and at most 1024 characters.
+
+The standard optional fields (`license`, `compatibility`, `metadata`,
+`allowed-tools`) are accepted by the format but are not used here. Unknown
+top-level fields are ignored for forward compatibility. Workspace skills should
+normally keep the header to `name` and `description`.
+
+A description containing `: ` must be quoted. Prefer an em dash (`—`) for an
+internal pause; do not substitute a semicolon for a colon.
+
+## Naming
+
+A name is an identity, not a status. It names the method, not the capability that
+enables it.
+
+Hard rules are the Agent Skills rules above. The rest is house style, not a
+format contract:
+
+- prefer two or three words that name a domain and a practice;
+- a noun phrase is the usual form; a verb phrase is allowed when the action is
+  the method;
+- do not encode `optional`, `required`, `enabled`, a tool name, a harness name,
+  or a version;
+- one method per name; no `and`;
+- the name should distinguish its neighbours, not summarize the body.
+
+## Body
 
 The body is self-contained:
 
@@ -55,9 +83,23 @@ required. `Method` has at least two numbered steps. `Done when` and `Failure
 modes` have at least one bullet each. `Done when` must describe observable,
 re-runnable evidence.
 
-Every relative link and resource must stay inside the skill directory. A skill
-may name workspace paths as inputs, but it must not require a repository document
-to be understood or executed.
+`Before you start` is required when the method depends on an optional capability
+or on inputs that must be checked first. An optional capability is detected at
+runtime (`workspace spec`); if it is absent, stop instead of creating the area or
+falling back to another store.
+
+`Resources` is required when `references/`, `scripts/` or `assets/` contain
+files. It is a markdown table:
+
+```markdown
+| Resource | Use when |
+|---|---|
+| `references/entry.md` | Authoring a new entry. |
+```
+
+Every resource file must appear in that table. Every relative link and resource
+must stay inside the skill directory. A skill may name workspace paths as inputs,
+but it must not require a repository document to be understood or executed.
 
 ## Loading
 
@@ -72,4 +114,11 @@ provide a second loader or catalog.
 `tools/check/checks/skills.py`. It is static: it does not load a model, execute a
 script or judge whether the method works.
 
-The two initial skills are `session-lifecycle` and `state-transition-matrix`.
+The shipped skills are:
+
+- `session-lifecycle`
+- `state-transition-matrix`
+- `memory-lifecycle`
+- `identity-lifecycle`
+- `research-workflow`
+- `subagent-workflow`

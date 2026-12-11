@@ -1,0 +1,68 @@
+---
+name: memory-lifecycle
+description: "Optional capability. Curate memory from admission through verification, use, correction, and retirement."
+---
+
+# Memory lifecycle
+
+Memory is a small, evidence-backed store that outlives a session. This method keeps it worth consulting: search before deriving, admit only what prevents a wrong decision, verify what is kept, and retire what no longer holds.
+
+## When to use
+
+- A problem looks familiar, and a previous session may already have answered it.
+- You were corrected by the user, a failing check, or the machine.
+- A conclusion cost a real round and should not be derived twice.
+- A memory entry is due for review, or a claim must be corrected or retired.
+
+## When not to use
+
+- Routine commands and facts the repository already states.
+- A plan, an episode, or work in progress: those belong in a task, a scratch note, or a hand-off.
+- A conclusion that cannot name the wrong decision it prevents.
+- A one-off observation with no reusable claim.
+
+## Before you start
+
+- Run `workspace spec` and confirm the optional `memory` tool is enabled. If it is absent, stop; do not create `.agents/memory/` by hand.
+- If `.agents/memory/INDEX.md` is absent, run `workspace memory index` once.
+- Read the index before writing; open only the entries whose names match the work.
+- Read `references/entry.md` before authoring a new file or changing an existing one.
+
+## Method
+
+1. Search before deriving. Use the error text, the symptom, or the words you would say when stuck.
+2. Open the entry, not only its index line. Re-run its evidence; if the evidence no longer reproduces, treat the claim as a hypothesis.
+3. Pass the admission gate: name one wrong decision this entry prevents. If you cannot name it, do not write the entry.
+4. Write one subject per file. Choose the kind and source honestly, use the entry shape in `references/entry.md`, and state one claim that is usable on its own.
+5. Verify only by re-running the evidence. `workspace memory verify` updates the verified date; reading an entry is not verification.
+6. Correct an existing entry in place. Put the refuted belief on a `Former claim:` line, then `workspace memory revise` and `workspace memory reverify` as appropriate.
+7. Record `workspace memory use <entry> --decision ... --evidence ...` only when the entry actually changed a decision. A search hit is discovery, not use.
+8. Retire a claim that no longer holds, with a reason; do not delete it. End a review pass with `workspace memory index` and `workspace memory check`.
+9. If the memory check fails, fix the entry or its generated view through the owning command; do not hand-edit the view.
+
+## Done when
+
+- `workspace memory check` exits 0.
+- `workspace memory index` has regenerated the index and retired view.
+- The new entry is verified, or it is explicitly a candidate with a re-runnable next step.
+- A corrected entry has one live claim, with the old belief only under `Former claim:`.
+- A use is recorded only where the entry changed a decision.
+
+## Failure modes
+
+- The memory tool is absent → stop; do not create the area or write a substitute.
+- Evidence cannot be re-run → leave the entry as a candidate; do not call it verified.
+- The admission gate has no answer → do not write; use a task, scratch note, or hand-off instead.
+- The subject already has an entry → revise in place; do not open a second version.
+- An entry is past its review date → verify it or retire it; do not ignore the review.
+- `workspace memory check` fails → fix the entry or run the owning index command; do not edit a generated view.
+
+## Example
+
+A check returns an empty list where a missing row and a refused read look identical. Before writing a probe, search the error text; an existing entry already distinguishes the two cases. Re-run its evidence; it still fails for the refused case, so the entry stays current. Use it to change the report from "no rows" to "the table was not readable", then record one use.
+
+## Resources
+
+| Resource | Use when |
+|---|---|
+| `references/entry.md` | Authoring a new entry or correcting an existing one. |

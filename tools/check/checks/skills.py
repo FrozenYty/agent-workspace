@@ -8,7 +8,7 @@ from pathlib import Path
 import lib
 
 SKILLS = lib.ROOT / ".agents" / "skills"
-NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+){0,2}$")
+NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 RESOURCE_DIRS = {"references", "scripts", "assets"}
 FILL = "<!-- fill:"
@@ -106,11 +106,48 @@ def _resource_problems(skill_dir: Path, body: str) -> list[str]:
     problems: list[str] = []
     resources = _section(body, "Resources")
     if not resources:
-        problems.append("SKILL-18 resource files require a Resources section")
+        return ["SKILL-18 resource files require a Resources section"]
+    rows = [line.strip() for line in resources.splitlines() if line.strip().startswith("|")]
+    if not rows:
+        return ["SKILL-18 Resources must be a markdown table"]
+    header = [cell.strip().lower() for cell in rows[0].strip("|").split("|")]
+    if len(header) < 2 or header[0] != "resource" or header[1] != "use when":
+        problems.append("SKILL-18 Resources table header must be 'Resource | Use when'")
+    listed: set[str] = set()
+    for row in rows[1:]:
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        if not cells:
+            continue
+        if all(set(cell) <= {"-", ":", " "} for cell in cells):
+            continue
+        value = cells[0].strip("`").strip()
+        if value:
+            listed.add(value)
     for name in files:
-        if name not in resources:
-            problems.append(f"SKILL-18 resource {name!r} is not listed under Resources")
+        if name not in listed:
+            problems.append(f"SKILL-18 resource {name!r} is not listed in the Resources table")
     return problems
+
+
+def _description_problems(text: str) -> list[str]:
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return []
+    try:
+        end = lines.index("---", 1)
+    except ValueError:
+        return []
+    for line in lines[1:end]:
+        if not line.startswith("description:"):
+            continue
+        raw = line[len("description:") :].strip()
+        if ": " in raw and not (
+            (raw.startswith('"') and raw.endswith('"'))
+            or (raw.startswith("'") and raw.endswith("'"))
+        ):
+            return ["SKILL-8 a description containing ': ' must be quoted or use '—'"]
+        return []
+    return []
 
 
 def _link_problems(skill_dir: Path, body: str) -> list[str]:
@@ -145,7 +182,7 @@ def problems() -> list[str]:
             found.append(f".agents/skills/{entry.name}: SKILL-2 files are not allowed at the skills root")
             continue
         name = entry.name
-        if not NAME_RE.match(name) or len(name) > 64 or "and" in name.split("-"):
+        if not NAME_RE.match(name) or len(name) > 64:
             found.append(f".agents/skills/{name}: SKILL-3 invalid skill directory name")
         skill_file = entry / "SKILL.md"
         if not skill_file.exists():
@@ -157,13 +194,14 @@ def problems() -> list[str]:
         nested = [path for path in entry.rglob("SKILL.md") if path != skill_file]
         if nested:
             found.append(f".agents/skills/{name}: SKILL-4 nested SKILL.md is not allowed")
+        source = skill_file.read_text(encoding="utf-8")
         try:
-            fields, body = lib.parse_markdown(skill_file.read_text(encoding="utf-8"))
+            fields, body = lib.parse_markdown(source)
         except lib.WorkspaceError as exc:
             found.append(f".agents/skills/{name}/SKILL.md: SKILL-5 {exc}")
             continue
-        if set(fields) != {"name", "description"}:
-            found.append(f".agents/skills/{name}/SKILL.md: SKILL-6 frontmatter must be name + description")
+        if "name" not in fields or "description" not in fields:
+            found.append(f".agents/skills/{name}/SKILL.md: SKILL-6 frontmatter requires name and description")
         if fields.get("name") != name:
             found.append(f".agents/skills/{name}/SKILL.md: SKILL-7 name must match the directory")
         description = fields.get("description")
@@ -171,6 +209,8 @@ def problems() -> list[str]:
             found.append(f".agents/skills/{name}/SKILL.md: SKILL-8 description is required")
         elif len(description) > 1024:
             found.append(f".agents/skills/{name}/SKILL.md: SKILL-8 description exceeds 1024 characters")
+        for problem in _description_problems(source):
+            found.append(f".agents/skills/{name}/SKILL.md: {problem}")
         for problem in _body_problems(body):
             found.append(f".agents/skills/{name}/SKILL.md: {problem}")
         for problem in _h3_problems(body):
