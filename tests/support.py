@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -78,6 +79,12 @@ def run_ws(
         timeout=60,
     )
     return Result(tuple(args), completed.returncode, completed.stdout, completed.stderr)
+
+
+def tool_names(root: Path) -> set[str]:
+    result = run_ws(root, "spec", session=None)
+    assert result.ok, result.stderr
+    return {tool["name"] for tool in json.loads(result.stdout)["tools"]}
 
 
 def enable(root: Path, tool: str) -> None:
