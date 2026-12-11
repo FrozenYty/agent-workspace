@@ -115,6 +115,13 @@ provide a second loader or catalog.
 `tools/check/checks/skills.py`. It is static: it does not load a model, execute a
 script or judge whether the method works.
 
+## Evaluation
+
+Behavior is a separate question from package shape. Selection, method execution
+and the final artifact are evaluated manually with a real harness and a
+disposable workspace. The protocol and the shipped regression cases live in
+[Evaluate a skill](../how-to/evaluate-a-skill.md).
+
 The shipped skills are:
 
 - `session-lifecycle`

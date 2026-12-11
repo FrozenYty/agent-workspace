@@ -12,6 +12,7 @@ question a reader has; it is not an index of every page.
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
+| evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
 | add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
 | write or review a state transition matrix | [../.agents/skills/state-transition-matrix/SKILL.md](../.agents/skills/state-transition-matrix/SKILL.md) |
 | author or inspect a skill package | [reference/skills.md](reference/skills.md) |
