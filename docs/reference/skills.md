@@ -70,7 +70,7 @@ H1
 intro paragraph
 ## When to use
 ## When not to use
-[## Before you start]
+## Before you start
 ## Method
 ## Done when
 ## Failure modes
@@ -78,15 +78,15 @@ intro paragraph
 [## Resources]
 ```
 
-`When to use`, `When not to use`, `Method`, `Done when` and `Failure modes` are
-required. `Method` has at least two numbered steps. `Done when` and `Failure
-modes` have at least one bullet each. `Done when` must describe observable,
-re-runnable evidence.
+`When to use`, `When not to use`, `Before you start`, `Method`, `Done when` and
+`Failure modes` are required. `Method` has at least two numbered steps. `Done
+when` and `Failure modes` have at least one bullet each. `Done when` must describe
+observable, re-runnable evidence.
 
-`Before you start` is required when the method depends on an optional capability
-or on inputs that must be checked first. An optional capability is detected at
-runtime (`workspace spec`); if it is absent, stop instead of creating the area or
-falling back to another store.
+`Before you start` states the inputs, access, and optional capability checks a
+reader must satisfy first. An optional capability is detected at runtime
+(`workspace spec`); if it is absent, stop instead of creating the area or falling
+back to another store.
 
 `Resources` is required when `references/`, `scripts/` or `assets/` contain
 files. It is a markdown table:

@@ -17,6 +17,10 @@ A valid skill for the contract test.
 
 - The test has no skill.
 
+## Before you start
+
+- The test has a workspace.
+
 ## Method
 
 1. Create the skill.
@@ -81,6 +85,17 @@ def test_missing_frontmatter_is_reported(workspace):
     result = run_ws(workspace, "check", session=None)
     assert result.returncode == 1
     assert "SKILL-5" in result.stdout
+
+
+def test_missing_before_section_is_reported(workspace):
+    text = VALID.format(name="test-skill", title="Test skill").replace(
+        "## Before you start\n\n- The test has a workspace.\n\n",
+        "",
+    )
+    write_skill(workspace, text=text)
+    result = run_ws(workspace, "check", session=None)
+    assert result.returncode == 1
+    assert "Before you start" in result.stdout
 
 
 def test_unknown_section_is_reported(workspace):

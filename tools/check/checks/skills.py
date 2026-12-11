@@ -12,8 +12,8 @@ NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 RESOURCE_DIRS = {"references", "scripts", "assets"}
 FILL = "<!-- fill:"
-REQUIRED = ["When to use", "When not to use", "Method", "Done when", "Failure modes"]
-OPTIONAL = ["Before you start", "Example", "Resources"]
+REQUIRED = ["When to use", "When not to use", "Before you start", "Method", "Done when", "Failure modes"]
+OPTIONAL = ["Example", "Resources"]
 
 
 def _section(body: str, name: str) -> str:
