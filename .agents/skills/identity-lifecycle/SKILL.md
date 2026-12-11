@@ -1,6 +1,6 @@
 ---
 name: identity-lifecycle
-description: "Optional capability. Create, assume, hold, release, or take over a durable persona lease."
+description: "Optional capability. Check, create, assume, hold, release, or take over a durable persona lease."
 ---
 
 # Identity lifecycle
