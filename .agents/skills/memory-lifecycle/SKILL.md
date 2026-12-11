@@ -1,6 +1,6 @@
 ---
 name: memory-lifecycle
-description: "Optional capability. Curate memory from admission through verification, use, correction, and retirement."
+description: "Optional capability. Use before re-deriving a recurring failure or after a correction — search evidence-backed notes, verify the evidence, and write one reusable claim."
 ---
 
 # Memory lifecycle
