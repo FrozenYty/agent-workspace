@@ -52,15 +52,16 @@ docs/              explanation, reference, how-to, decisions
 .agents/state/     records of what is true now
 .agents/sessions.md  workspace-wide session ledger
 .agents/skills/    self-contained method packages
+.agents/handbook/  optional self-registering local knowledge
 tools/             kernel, host, tools and their owner READMEs
 tests/             behavior suite: unit, integration, e2e when present
 pytest.ini         test configuration; caches live under tmp/cache/pytest
 tmp/               runtime scratch, gitignored
 ```
 
-`identity` and `memory` are optional and disabled in this template. Enabling
-identity also registers the state succession protocol; after enabling, run
-`state fold` and `identity fold`.
+`identity`, `memory` and `handbook` are optional and disabled in this template.
+Enabling identity also registers the state succession protocol; after enabling,
+run `state fold` and `identity fold`.
 
 ## Status
 

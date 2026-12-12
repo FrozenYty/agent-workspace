@@ -14,6 +14,7 @@ question a reader has; it is not an index of every page.
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
 | look up a skill's evaluation cases | [reference/skill-evals/](reference/skill-evals/) |
+| look up a local fact or policy | [../tools/handbook/README.md](../tools/handbook/README.md) |
 | add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
 | write or review a state transition matrix | [../.agents/skills/state-transition-matrix/SKILL.md](../.agents/skills/state-transition-matrix/SKILL.md) |
 | author or inspect a skill package | [reference/skills.md](reference/skills.md) |

@@ -16,7 +16,8 @@ agent-workspace/
 ├── .agents/                 the agent's own areas
 │   ├── sessions.md          workspace session ledger
 │   ├── skills/              self-contained method packages
-│   └── state/               records of what is true now
+│   ├── state/               records of what is true now
+│   └── handbook/            optional self-registering local knowledge
 ├── tools/                   programs, source only
 │   ├── tools.py             kernel: discovery, validation, dispatch
 │   ├── lib.py               shared record, ID and view helpers
@@ -25,22 +26,23 @@ agent-workspace/
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
 │   ├── identity/            optional identity tool
-│   └── memory/              optional memory tool
+│   ├── memory/              optional memory tool
+│   └── handbook/            optional local knowledge tool
 ├── tests/                   reference behavior suite: unit, integration, e2e
 ├── pytest.ini               test configuration; caches under tmp/cache
 └── tmp/                     runtime scratch, gitignored, never backed up
 ```
 
-Optional areas (`.agents/identity/`, `.agents/memory/`) are created only when
-their tool is enabled; the public template does not seed them.
+Optional areas (`.agents/identity/`, `.agents/memory/`, `.agents/handbook/`) are
+created only when their tool is enabled; the public template does not seed them.
 
 ## Layers
 
 ```text
 host            filesystem, clock, environment, session (+ advisory lock)
 lib / kernel    shared record helpers, discovery, manifest validation, dispatch
-tools           host, check, state, tmp, identity, memory
-areas           .agents/state, .agents/identity, .agents/memory, tmp
+tools           host, check, state, tmp, identity, memory, handbook
+areas           .agents/state, .agents/identity, .agents/memory, .agents/handbook, tmp
 ```
 
 `host` imports the standard library only and knows no workspace record, identity

@@ -57,6 +57,10 @@ Enable one only when the workspace has a real use for it. When enabling:
 The exact effects are in [`docs/reference/architecture.md`](../reference/architecture.md) and the
 tool's own README. A disabled optional tool must leave no area behind.
 
+The `handbook` tool is also optional. When enabled, run
+`python tools/tools.py handbook index` once, then author pages under
+`.agents/handbook/entries/`; the tool README owns the page shape and commands.
+
 ## 3. Verify the host
 
 ```text

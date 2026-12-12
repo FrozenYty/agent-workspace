@@ -15,6 +15,9 @@ description of it, including this page, and **done means a check that can fail**
    capabilities are checked in its `Before you start` section, not assumed.
 5. Read `docs/reference/host-facts.md` before changing host configuration, and
    `docs/how-to/specialize.md` before making a new instance.
+6. When a local fact or policy is needed and `handbook` is enabled, run
+   `python tools/tools.py handbook list`; the generated catalog is
+   `.agents/handbook/index.md`.
 
 ## Work
 

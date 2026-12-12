@@ -1,0 +1,62 @@
+schema = 1
+name = "handbook"
+summary = "User-owned local facts, policies and files, self-registered by key."
+entry = "handbook.py"
+optional = true
+stm = "stm.md"
+
+[[commands]]
+path = ["list"]
+summary = "Print the active key registry."
+mutates = false
+requires_session = false
+
+[[commands]]
+path = ["check"]
+summary = "Validate pages, frontmatter, catalog and routes."
+mutates = false
+requires_session = false
+
+[[commands]]
+path = ["index"]
+summary = "Regenerate index.md and routes.md."
+mutates = true
+requires_session = false
+
+[[commands]]
+path = ["new"]
+summary = "Create a page package."
+mutates = true
+requires_session = false
+[[commands.params]]
+name = "title"
+kind = "option"
+required = true
+[[commands.params]]
+name = "key"
+kind = "option"
+required = false
+[[commands.params]]
+name = "when"
+kind = "option"
+required = false
+
+[[commands]]
+path = ["archive"]
+summary = "Mark a page archived; it leaves the route registry."
+mutates = true
+requires_session = false
+[[commands.params]]
+name = "id"
+kind = "positional"
+required = true
+
+[[commands]]
+path = ["restore"]
+summary = "Mark a page active; a keyed page registers again."
+mutates = true
+requires_session = false
+[[commands.params]]
+name = "id"
+kind = "positional"
+required = true

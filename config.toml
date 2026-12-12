@@ -26,6 +26,9 @@ SCR = "scratch"
 PER = "persona"
 LSE = "lease"
 
+[ids.prefixes.handbook]
+HBK = "handbook"
+
 # Tool settings. Core tools always run; optional tools run only when enabled.
 [tools.state]
 history_days = 30
@@ -34,6 +37,9 @@ history_days = 30
 enabled = false
 review_days = 30
 max_entry_bytes = 8192
+
+[tools.handbook]
+enabled = false
 
 [tools.identity]
 enabled = false
