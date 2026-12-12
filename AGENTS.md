@@ -21,13 +21,15 @@ description of it, including this page, and **done means a check that can fail**
 
 ## Work
 
-- Read state before acting. State records what is true now; `current.md` and `history.md` are
-  generated views and are never hand-edited.
+- Read state before acting. State records the current work truth; its views are generated.
 - Declare or claim shared work through the state protocols the instance enables. Do not write over
   another session's record.
-- Put durable facts in state. Put only evidence-backed, reusable claims in memory. Put disposable
-  work and caches in `tmp/`.
-- A generated view, a memory index or a lease view is read, not edited. Run the owning command.
+- Put a current local fact or policy in handbook; put an evidence-backed reusable claim in memory;
+  put disposable work and caches in `tmp/`.
+- Identity is a lease, not a knowledge store. When identity is enabled, read its current view before
+  assume, release or takeover.
+- A generated view is read, not edited: state views, memory index, handbook index/routes and lease
+  views. Run the owning command.
 - One writer per generated file or shared scope. If you cannot separate two writes, sequence them.
 - Use the host for files, time and session identity. Do not read the session environment or replace
   files directly.
@@ -39,14 +41,17 @@ description of it, including this page, and **done means a check that can fail**
 
 ## Where a thing goes
 
-- `.agents/state/` — records and views of what is true now;
-- `.agents/memory/` — only when the optional memory tool is enabled;
-- `.agents/identity/` — only when the optional identity tool is enabled;
-- `.agents/skills/` — one self-contained method per directory;
-- `tmp/` — disposable scratch and regenerable caches, never a deliverable;
-- `docs/` — explanation, reference, how-to and decisions (root pages: `README.md`, `roadmap.md`);
-- `tools/` — programs, source only;
-- `tests/` — the behavior suite: unit, integration, and e2e when present.
+| Area | Holds | Availability |
+|---|---|---|
+| `.agents/state/` | current work truth and its generated views | always |
+| `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key | optional |
+| `.agents/memory/` | evidence-backed reusable claims with review | optional |
+| `.agents/identity/` | one durable persona lease; not a knowledge store | optional |
+| `.agents/skills/` | one self-contained method per directory | always |
+| `tmp/` | disposable work and regenerable caches | always |
+| `docs/` | design explanation, reference, how-to and decisions | always |
+| `tools/` | programs, source only | always |
+| `tests/` | behavior suite: unit, integration, e2e when present | always |
 
 Do not invent a directory for something that belongs in one of these. Do not add `.gitkeep`.
 Do not leave a stray file at the repository root.
@@ -55,7 +60,8 @@ Do not leave a stray file at the repository root.
 
 - No Python package, console script or `pyproject.toml`; specialization edits the checkout, not a
   distribution.
-- No central index of tools, skills or documents; the directory and its owner page are the index.
+- No hand-maintained corpus index; generated views are allowed. The directory, its owner page and
+  its generated index are the discovery surface.
 - No second skill loader or catalog; a harness discovers `.agents/skills/`, and the workspace only
   checks the package contract.
 - No cache beside source. Python bytecode is never written; other caches live under
@@ -63,7 +69,8 @@ Do not leave a stray file at the repository root.
 - Optional tools are absent when disabled: they contribute no commands and no area. Do not create a
   local substitute or copy their data into state or tmp.
 - English is the language of the artifact and the code. The conversation may speak another
-  language; the repository does not.
+  language; the repository does not. Handbook user documents may keep their own language; generated
+  handbook files and frontmatter stay English.
 
 ## Finish
 
@@ -80,8 +87,8 @@ python -B -m pytest
 ```
 
 `check` is the structural gate over the current tree. `pytest` is the reference implementation's
-behavior gate; a configured workspace that only changed config, state, memory or skills does not
-need it. Report in three parts: what changed, how it was verified, and what is left.
+behavior gate; a configured workspace that only changed config, state, memory, handbook or skills does
+not need it. Report in three parts: what changed, how it was verified, and what is left.
 
 Design reasons live in `docs/explanation/philosophy.md` and
 `docs/explanation/tool-design.md`. The skill package contract is

@@ -33,6 +33,9 @@ when: Before changing git state.
 present. No other frontmatter fields are allowed. `page.md` has exactly one H1. Other files in the
 page directory belong to the user.
 
+Generated handbook files and frontmatter are English. User documents in a page directory may keep
+their own language.
+
 ## Commands
 
 ```text
