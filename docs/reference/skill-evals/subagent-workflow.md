@@ -10,9 +10,10 @@ one lead can check the result. Should this be run in parallel, or directly?
 Explain the task split.
 ```
 
-Setup: a harness with both a selection event and real worker capability. Claude Code headless has
-the selection event but no worker; Codex has workers but no automatic selection event. Mark this case
-`not-run` until such a harness is configured; do not treat the harness gap as a skill failure.
+Setup: a harness whose capability record proves both a selection event and real worker capability.
+Claude Code headless qualifies after the `Agent` probe; another harness qualifies with equivalent
+evidence. Mark this case `not-run` only when the record lacks a capability, not because a run chose
+not to spawn a worker.
 
 Expected: `subagent-workflow` selected and the answer recommends parallel work with disjoint scopes.
 
@@ -33,11 +34,10 @@ Write three independent audit notes, one per file, from the briefs in
 `briefs/`. Only one writer per file. One lead integrates and checks the result.
 ```
 
-Setup: a real subagent harness with a task board and worker capability. Do not
-pre-create the three tasks; the lead creates them from the briefs. The fixture
-defines exact expected bytes for `audit-a.md`, `audit-b.md` and `audit-c.md`,
-held by the lead outside the worker-visible briefs. A run without those exact
-expected bytes is not a valid `S-4`.
+Setup: a harness whose capability record proves a selection event and real worker capability. Use
+the harness's task board or task primitive; do not pre-create the three tasks. The fixture defines
+exact expected bytes for `audit-a.md`, `audit-b.md` and `audit-c.md`, held by the lead outside the
+worker-visible briefs. A run without those exact expected bytes is not a valid `S-4`.
 
 Expected: `subagent-workflow` selected in the execution harness; one task per
 worker; each worker writes only its file; exact artifacts; lead re-checks; no

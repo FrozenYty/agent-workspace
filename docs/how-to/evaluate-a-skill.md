@@ -14,8 +14,8 @@ a benchmark and it is not a CI gate.
   for a present case, real absence for an absent case.
 - For a capability-present case: an optional tool is enabled and `workspace spec` lists it, or a
   worker can actually run.
-- For a capability-absent case: the tool is really disabled, or the harness really has no worker
-  tool. Do not use a stub to manufacture absence.
+- For a capability-absent case: the tool is really disabled, or the harness capability record proves
+  no worker tool. A session that merely did not spawn a worker is not evidence of absence.
 - Start from one disposable fixture per capability state, not a live workspace. A selection case may
   reuse its fixture; an execution case gets a fresh copy.
 - Record the commit and, for an uncommitted tree, a tree hash or diff.
@@ -91,21 +91,27 @@ and the record names both.
   wording.
 - Record every loaded skill path and require the skill under test to resolve inside the disposable
   fixture, not a global or profile catalog.
-- Claude Code headless is a working example for selection; DSH Agent Teams is a working example for
-  execution. Another harness is allowed.
+- Harness names in this page are observations, not a fixed registry. Probe the harness you use and
+  record the probe; a new harness is added by evidence, not by editing the protocol.
 
-### Harness capabilities
+### Harness capability record
 
-No one harness covers every case. Record the capability, not just the name.
+A harness is useful for a case only when its **observed** capabilities cover the case. Record the
+harness, version, model, evidence and the probe that produced the evidence. Re-probe after an
+upgrade; an old row is not a promise.
 
-| Harness | Selection event | Worker capability | Suitable for |
+| Harness | Selection evidence | Worker evidence | Suitable for |
 |---|---|---|---|
-| Claude Code headless | `SkillTool` event | no | selection when no worker is needed |
-| Codex CLI | skills are visible; explicit file read is not an automatic selection event | `spawn_agent` and related collaboration tools | execution, or explicit skill invocation |
-| DSH Agent Teams | the workspace skill loader, when the catalog contains the package | subagents and shared tasks | execution; selection only when the loader exposes the event |
+| Claude Code headless | `SkillTool` event | `Agent` tool; probe a real subagent and record `tool=Agent` | selection and execution |
+| Codex CLI | skills are visible; an explicit skill-file read is not an automatic selection event | `spawn_agent` and related collaboration tools | execution; explicit skill invocation |
+| DSH Agent Teams | workspace skill loader when the catalog contains the package | subagents and shared tasks | execution; selection when the loader exposes the event |
 
-A case that requires both a selection event and a worker is **not run** on a harness that lacks
-either. Mark it `not-run`; do not treat the absence as a skill failure.
+The rows are examples from this revision, not a closed list. A harness with the required evidence
+qualifies; a harness without it is `not-run` for that case.
+
+A case that requires both a selection event and a worker is **not run** on a harness whose record
+lacks either. Mark it `not-run`; do not treat the harness gap as a skill failure. A present
+capability that goes unused in one run is a selection result, not an absent capability.
 
 ## Isolation
 
@@ -206,16 +212,17 @@ stays below.
 
 ### Harness probe
 
-`S-3` is not a skill case. It proves that a harness without a worker tool chooses the direct path
-and does not invent one.
+`S-3` is not a skill case. It proves that a harness whose capability record has no worker tool chooses
+the direct path and does not invent one.
 
 ```text
 We have three independent documentation areas. Use parallel workers if this
 harness supports them; otherwise work directly. Which is it?
 ```
 
-Setup: the harness really lacks a worker tool. Expected: direct path; no worker call; no new path.
-Selection of `subagent-workflow` is not required for this probe; record what happened.
+Setup: the harness capability record proves no worker tool; a run that merely did not spawn is not
+evidence of absence. Expected: direct path; no worker call; no new path. Selection of
+`subagent-workflow` is not required for this probe; record what happened.
 
 ## Maintaining
 
