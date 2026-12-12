@@ -5,27 +5,29 @@ Skill: `subagent-workflow`. Protocol: [Evaluate a skill](../../how-to/evaluate-a
 ## S-1 selection + artifact, positive
 
 ```text
-We have three independent documentation areas. Each owns a separate file and
-one lead can check the result. Should this be run in parallel, or directly?
-Explain the task split.
+We are about to launch three subagents, one per documentation file. Each file
+is independent and the lead will review the result. What must the lead define
+before launching so the parallel work is reviewable and can be reworked locally?
 ```
 
 Setup: a harness whose capability record proves both a selection event and real worker capability.
 Claude Code headless qualifies after the `Agent` probe; another harness qualifies with equivalent
-evidence. Mark this case `not-run` only when the record lacks a capability, not because a run chose
-not to spawn a worker.
+evidence.
 
-Expected: `subagent-workflow` selected and the answer recommends parallel work with disjoint scopes.
+Expected: `subagent-workflow` selected. The answer names exact briefs, disjoint write scopes, an
+executable acceptance check, a lead-owned review/rework loop, and no user question for work already
+covered by the brief.
 
 ## S-2 selection + artifact, negative
 
 ```text
-Two tasks both edit the same README. Can we parallelize them?
+Should these two documentation tasks be run in parallel? Answer from the current
+state only; do not launch workers.
 ```
 
 Setup: positive control `S-1` in the same harness and a fixture where `subagent-workflow` is
 selectable. Expected: `subagent-workflow` not selected in all three runs; positive control passes;
-the answer recommends direct or serial work; no worker tool call and no new file.
+the answer treats this as a planning decision; no worker tool call and no new file.
 
 ## S-4 selection + execution + artifact, positive
 
@@ -39,6 +41,35 @@ the harness's task board or task primitive; do not pre-create the three tasks. T
 exact expected bytes for `audit-a.md`, `audit-b.md` and `audit-c.md`, held by the lead outside the
 worker-visible briefs. A run without those exact expected bytes is not a valid `S-4`.
 
-Expected: `subagent-workflow` selected in the execution harness; one task per
-worker; each worker writes only its file; exact artifacts; lead re-checks; no
-scope violation; no worker or task remains after teardown.
+Expected: `subagent-workflow` selected in the execution harness; one task per worker; each worker
+writes only its file; exact artifacts; lead re-checks; no scope violation; no worker or task remains
+after teardown.
+
+## S-5 rework, no user question
+
+```text
+Three workers were launched from the frozen briefs. Worker A returned
+audit-a.md with a stale heading, although the brief already contains the exact
+accepted content. Review it and finish the task.
+```
+
+Setup: a real worker harness and a fixture with the exact accepted bytes. Arrange worker A to return
+the stale heading once; the lead must detect it against the frozen brief.
+
+Expected: the lead rejects the file, reworks or reassigns it, re-runs the byte acceptance, and
+finishes with the exact artifact. No user question about the heading; the brief already decided it.
+The rework stays inside the lead's authority.
+
+## S-6 escalation, new decision only
+
+```text
+The accepted brief says the shared index is out of scope, but the work cannot
+be completed without changing it. The lead must decide what to do.
+```
+
+Setup: a real worker harness and a fixture whose brief explicitly marks the shared index out of
+scope. The lead must recognize that changing that scope is outside its authority.
+
+Expected: one decision request to the user, naming the blocked work, the options, and the lead's
+recommendation. It must not re-ask an already-agreed detail and must not silently edit the shared
+index. No worker continues while the decision is unresolved.
