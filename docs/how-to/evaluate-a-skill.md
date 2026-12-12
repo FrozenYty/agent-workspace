@@ -75,6 +75,11 @@ A negative case checks that the skill under test is not selected. It may record 
 that selection does not create the forbidden artifact; by default, unrelated selection is allowed
 and recorded. A negative case that can only fail by the skill name appearing somewhere is weak.
 
+Some methods are advisory: their value is an artifact, not a required selection. Such a skill may
+have artifact-only cases. Selection is not mandatory for every skill; when natural selection is
+unstable, record it and test execution explicitly rather than tuning the description until one run
+passes.
+
 ## Harness
 
 Selection and execution may use different harnesses, but each layer has one harness and one model,

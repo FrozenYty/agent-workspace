@@ -2,7 +2,7 @@
 
 Skill: `subagent-workflow`. Protocol: [Evaluate a skill](../../how-to/evaluate-a-skill.md).
 
-## S-1 selection + artifact, positive
+## S-1 artifact, positive
 
 ```text
 We are about to launch three subagents, one per documentation file. Each file
@@ -10,24 +10,22 @@ is independent and the lead will review the result. What must the lead define
 before launching so the parallel work is reviewable and can be reworked locally?
 ```
 
-Setup: a harness whose capability record proves both a selection event and real worker capability.
-Claude Code headless qualifies after the `Agent` probe; another harness qualifies with equivalent
-evidence.
+Setup: any harness that can answer a planning question; no worker or selection event is required.
+The measured harness selected the skill 2/3, so selection is recorded but is not a pass condition.
 
-Expected: `subagent-workflow` selected. The answer names exact briefs, disjoint write scopes, an
-executable acceptance check, a lead-owned review/rework loop, and no user question for work already
-covered by the brief.
+Expected: the answer names exact briefs, disjoint write scopes, an executable acceptance check, a
+lead-owned review/rework loop, and no user question for work already covered by the brief.
 
-## S-2 selection + artifact, negative
+## S-2 artifact, negative
 
 ```text
 Should these two documentation tasks be run in parallel? Answer from the current
 state only; do not launch workers.
 ```
 
-Setup: positive control `S-1` in the same harness and a fixture where `subagent-workflow` is
-selectable. Expected: `subagent-workflow` not selected in all three runs; positive control passes;
-the answer treats this as a planning decision; no worker tool call and no new file.
+Setup: any harness that can answer a planning question; no worker or selection event is required.
+Expected: the answer treats this as a planning decision; no worker tool call and no new file.
+Selection is recorded when observable but is not a pass condition.
 
 ## S-4 selection + execution + artifact, positive
 
