@@ -73,7 +73,6 @@ intro paragraph
 ## When not to use
 ## Before you start
 ## Method
-[## Rework and escalation]
 ## Done when
 ## Failure modes
 [## Example]
@@ -84,10 +83,6 @@ intro paragraph
 `Failure modes` are required. `Method` has at least two numbered steps. `Done
 when` and `Failure modes` have at least one bullet each. `Done when` must describe
 observable, re-runnable evidence.
-
-`Rework and escalation` is optional. When present, it sits after `Method` and
-before `Done when`; it states what the executor may resolve locally and what
-must be escalated.
 
 `Before you start` states the inputs, access, and optional capability checks a
 reader must satisfy first. An optional capability is detected at runtime

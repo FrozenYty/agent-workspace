@@ -51,34 +51,18 @@ for the final result.
 6. Review the real tree against the frozen brief and acceptance. A finding names the file, line,
    severity and the smallest expected correction. Assume the work is wrong until the check passes.
 7. Rework locally. A missed agreed requirement, a worker error or a reversible implementation
-   choice is the lead's to fix, reassign or sequence. Do not ask the user to resolve lead work.
+   choice is the lead's to fix, reassign or sequence. Ask the user only when the requirement is
+   contradictory or genuinely ambiguous, the decision changes scope, acceptance, priority or cost,
+   the choice is irreversible or unusually expensive, or the user holds a value judgment the
+   contract does not contain. Never ask the user to repeat an agreed requirement, choose a
+   reversible detail, or authorize a rework the lead already owns. An escalation is one decision
+   request with options and the blocked work; a status report is not a question.
 8. Re-run the acceptance check after every rework. Stop after the agreed rounds; if the work is
    still wrong, the lead fixes the last mile and says so.
 9. Integrate the accepted artifacts, resolve overlaps, run the final check, and commit as the lead.
    No worker owns the final diff.
 10. Stop every worker, clear the task state, and record what was reworked or escalated. Do not leave
     a background worker or task behind.
-
-## Rework and escalation
-
-The lead owns the loop between review and acceptance. Ask the user only when the decision is outside
-the lead's authority or cannot be derived from the frozen contract:
-
-- the requirement is contradictory or genuinely ambiguous;
-- the decision changes scope, acceptance, priority or cost;
-- the choice is irreversible or unusually expensive;
-- the user holds a value judgment the contract does not contain.
-
-Do not ask the user:
-
-- to repeat a requirement already in the brief;
-- to choose an implementation detail, formatting choice or test fix;
-- to decide whether a worker's missed acceptance must be fixed;
-- for permission to do the rework the lead already owns;
-- to resolve a worker failure the lead can retry, reassign or fix.
-
-An escalation is one decision request, with options, the lead's recommendation and the work blocked
-on the answer. A status report is not a question.
 
 ## Done when
 

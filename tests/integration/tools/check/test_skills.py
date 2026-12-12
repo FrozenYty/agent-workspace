@@ -59,26 +59,6 @@ def test_optional_frontmatter_fields_are_accepted(workspace):
     assert result.ok, result.stdout + result.stderr
 
 
-def test_optional_rework_section_is_accepted(workspace):
-    text = VALID.format(name="test-skill", title="Test skill").replace(
-        "## Done when",
-        "## Rework and escalation\n\n- Fix the defect locally.\n\n## Done when",
-    )
-    write_skill(workspace, text=text)
-    result = run_ws(workspace, "check", session=None)
-    assert result.ok, result.stdout + result.stderr
-
-
-def test_rework_section_must_precede_done(workspace):
-    text = VALID.format(name="test-skill", title="Test skill") + (
-        "\n## Rework and escalation\n\n- Fix the defect locally.\n"
-    )
-    write_skill(workspace, text=text)
-    result = run_ws(workspace, "check", session=None)
-    assert result.returncode == 1
-    assert "SKILL-11" in result.stdout
-
-
 def test_unquoted_description_colon_is_rejected(workspace):
     text = VALID.format(name="test-skill", title="Test skill").replace(
         "description: A valid test skill.",

@@ -13,7 +13,7 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 RESOURCE_DIRS = {"references", "scripts", "assets"}
 FILL = "<!-- fill:"
 REQUIRED = ["When to use", "When not to use", "Before you start", "Method", "Done when", "Failure modes"]
-OPTIONAL = ["Rework and escalation", "Example", "Resources"]
+OPTIONAL = ["Example", "Resources"]
 
 
 def _section(body: str, name: str) -> str:
@@ -56,11 +56,6 @@ def _body_problems(body: str) -> list[str]:
     if "Example" in headings and "Failure modes" in headings:
         if headings.index("Example") < headings.index("Failure modes"):
             problems.append("SKILL-11 Example must follow Failure modes")
-    if "Rework and escalation" in headings:
-        if "Method" not in headings or headings.index("Rework and escalation") < headings.index("Method"):
-            problems.append("SKILL-11 Rework and escalation must follow Method")
-        if "Done when" not in headings or headings.index("Rework and escalation") > headings.index("Done when"):
-            problems.append("SKILL-11 Rework and escalation must precede Done when")
     if "Resources" in headings and headings[-1] != "Resources":
         problems.append("SKILL-11 Resources must be the last section")
     lines = body.splitlines()
