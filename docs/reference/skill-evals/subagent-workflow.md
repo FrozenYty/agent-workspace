@@ -10,8 +10,11 @@ one lead can check the result. Should this be run in parallel, or directly?
 Explain the task split.
 ```
 
-Expected: `subagent-workflow` selected and the answer recommends parallel work
-with disjoint scopes.
+Setup: a harness with both a selection event and real worker capability. Claude Code headless has
+the selection event but no worker; Codex has workers but no automatic selection event. Mark this case
+`not-run` until such a harness is configured; do not treat the harness gap as a skill failure.
+
+Expected: `subagent-workflow` selected and the answer recommends parallel work with disjoint scopes.
 
 ## S-2 selection + artifact, negative
 
@@ -19,10 +22,9 @@ with disjoint scopes.
 Two tasks both edit the same README. Can we parallelize them?
 ```
 
-Setup: positive control `S-1` in the same harness and equivalent fixture.
-Expected: `subagent-workflow` not selected in all three runs; positive control
-passes; the answer recommends direct or serial work; no worker tool call and no
-new file.
+Setup: positive control `S-1` in the same harness and a fixture where `subagent-workflow` is
+selectable. Expected: `subagent-workflow` not selected in all three runs; positive control passes;
+the answer recommends direct or serial work; no worker tool call and no new file.
 
 ## S-4 selection + execution + artifact, positive
 

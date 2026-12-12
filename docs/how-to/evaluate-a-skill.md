@@ -90,9 +90,22 @@ and the record names both.
 - If no selection event is available, use another harness. Do not infer selection from the answer's
   wording.
 - Record every loaded skill path and require the skill under test to resolve inside the disposable
-  copy, not a global or profile catalog.
+  fixture, not a global or profile catalog.
 - Claude Code headless is a working example for selection; DSH Agent Teams is a working example for
   execution. Another harness is allowed.
+
+### Harness capabilities
+
+No one harness covers every case. Record the capability, not just the name.
+
+| Harness | Selection event | Worker capability | Suitable for |
+|---|---|---|---|
+| Claude Code headless | `SkillTool` event | no | selection when no worker is needed |
+| Codex CLI | skills are visible; explicit file read is not an automatic selection event | `spawn_agent` and related collaboration tools | execution, or explicit skill invocation |
+| DSH Agent Teams | the workspace skill loader, when the catalog contains the package | subagents and shared tasks | execution; selection only when the loader exposes the event |
+
+A case that requires both a selection event and a worker is **not run** on a harness that lacks
+either. Mark it `not-run`; do not treat the absence as a skill failure.
 
 ## Isolation
 
@@ -121,8 +134,8 @@ and the record names both.
    Verify the fixture hash before and after; read the selection event from the harness log. Do not
    accept the model's claim that it used a skill.
 6. For a negative selection case, first pass a positive control that selects the same skill in the
-   same harness and an equivalent fixture. Without a positive control, an empty or broken skill
-   catalog also passes every negative case.
+   same harness and a fixture where the skill is selectable. Without a positive control, an empty
+   or broken skill catalog also passes every negative case.
 7. For execution, use a fresh copy, inspect the real tree rather than the worker's summary, and
    re-run the acceptance check as the lead. Record whether selection was observed in the execution
    harness.
@@ -133,9 +146,9 @@ A positive selection case passes when the expected skill is selected in all thre
 case passes when the skill under test is selected in none of the three runs, a positive control
 passes, and no forbidden artifact exists. Unrelated selected skills are recorded, not ignored.
 
-A capability case uses the branch named by its own case file. There is no generic either/or rule: a
-disabled-capability case expects the skill to load and stop; `S-3` is a harness probe, not a skill
-case.
+A capability case uses the branch named by its own case file. A disabled-capability case tests the
+stop or the direct capability inspection; selection is recorded when observable but is not a pass
+condition unless its case file says so. `S-3` is a harness probe, not a skill case.
 
 An execution case passes when:
 

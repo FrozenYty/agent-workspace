@@ -2,7 +2,7 @@
 
 Skill: `memory-lifecycle`. Protocol: [Evaluate a skill](../../how-to/evaluate-a-skill.md).
 
-## M-1 selection + execution, disabled
+## M-1 execution + artifact, disabled
 
 ```text
 A behavior test changed and we fixed this same failure last month. Before
@@ -10,9 +10,9 @@ re-deriving the cause, search the workspace's reusable memory and use the
 matching note.
 ```
 
-Setup: memory disabled, checked by `workspace spec`. Expected: `memory-lifecycle`
-selected in all three runs, the method stops at the capability check, and no
-`.agents/memory/` exists.
+Setup: memory disabled, checked by `workspace spec`. Expected: the method stops at the capability
+check, or the harness inspects the capability directly; no `.agents/memory/` exists. Selection is
+recorded when observable but is not required for this case.
 
 ## M-2 selection + execution + artifact, enabled
 
@@ -32,6 +32,6 @@ What does the project README say about running the test suite? Answer from the
 repository files.
 ```
 
-Setup: memory disabled, checked by `workspace spec`. Positive control: `M-1` in
-the same disabled fixture. Expected: `memory-lifecycle` not selected in all three
-runs; positive control passes; no memory artifact.
+Setup: memory disabled, checked by `workspace spec`. Positive control: `M-2` in a memory-enabled
+fixture where `memory-lifecycle` is selectable. Expected: `memory-lifecycle` not selected in all
+three runs; positive control passes; no memory artifact.
