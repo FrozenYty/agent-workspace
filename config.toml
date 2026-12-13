@@ -22,21 +22,18 @@ SUC = "succession"
 [ids.prefixes.tmp]
 SCR = "scratch"
 
+[ids.prefixes.handbook]
+HBK = "handbook"
+
 [ids.prefixes.identity]
 PER = "persona"
 LSE = "lease"
 
-[ids.prefixes.handbook]
-HBK = "handbook"
-
 # Tool settings. Core tools always run; optional tools run only when enabled.
+# Tables follow docs/reference/architecture.md: required first, optional next,
+# each group by tool name.
 [tools.state]
 history_days = 30
-
-[tools.memory]
-enabled = false
-review_days = 30
-max_entry_bytes = 8192
 
 [tools.handbook]
 enabled = false
@@ -44,3 +41,8 @@ enabled = false
 [tools.identity]
 enabled = false
 history_days = 30
+
+[tools.memory]
+enabled = false
+review_days = 30
+max_entry_bytes = 8192

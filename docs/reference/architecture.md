@@ -25,9 +25,10 @@ agent-workspace/
 │   ├── check/               aggregate check
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
+│   ├── handbook/            optional local knowledge tool
 │   ├── identity/            optional identity tool
 │   ├── memory/              optional memory tool
-│   └── handbook/            optional local knowledge tool
+│   └── launcher/            command templates for specialized instances
 ├── tests/                   reference behavior suite: unit, integration, e2e
 ├── pytest.ini               test configuration; caches under tmp/cache
 └── tmp/                     runtime scratch, gitignored, never backed up
@@ -41,7 +42,7 @@ created only when their tool is enabled; the public template does not seed them.
 ```text
 host            filesystem, clock, environment, session (+ advisory lock)
 lib / kernel    shared record helpers, discovery, manifest validation, dispatch
-tools           host, check, state, tmp, identity, memory, handbook
+tools           host, check, state, tmp, handbook, identity, memory, launcher
 areas           .agents/state, .agents/identity, .agents/memory, .agents/handbook, tmp
 ```
 
@@ -53,6 +54,16 @@ Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
 optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
 aggregates every tool's checks and also checks the docs layout, caches, relative
 links, STM declarations and skill packages.
+
+The canonical tool order is:
+
+```text
+host, check, state, tmp, handbook, identity, memory, launcher
+```
+
+Required tools come first, optional tools next, and each group is ordered by tool name.
+The same order is used by this table, the `tools/` tree, `[ids.prefixes]` and
+`[tools.<name>]` in `config.toml`. `memory` has no ID prefix, so it is skipped there.
 
 A tool may be a fixed engine plus discovered adapters. The adapter manifest is the extension
 point: state protocols, memory kinds and sources, and tmp kinds add capability without a kernel
@@ -66,8 +77,10 @@ branch. The first instance of that pattern is [ADR 0003](../decisions/0003-adapt
 | check | Aggregate check; docs, cache, STM and skill contracts | [tools/check/README.md](../../tools/check/README.md) |
 | state | State records, session ledger, protocol adapters and views | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Disposable scratch and regenerable caches | [tools/tmp/README.md](../../tools/tmp/README.md) |
+| handbook | Optional self-registering local knowledge | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | Optional persistent session identity and lease | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory | [tools/memory/README.md](../../tools/memory/README.md) |
+| launcher | Command templates for specialized instances | [tools/launcher/README.md](../../tools/launcher/README.md) |
 
 The kernel and shared helpers have no tool manifest; their source is
 [tools/tools.py](../../tools/tools.py) and [tools/lib.py](../../tools/lib.py).

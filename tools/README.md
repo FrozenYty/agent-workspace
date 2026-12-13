@@ -15,7 +15,7 @@ tools/<name>/
 └── README.md      the tool's contract
 ```
 
-`tools/launcher/` is not a tool: it holds command templates and has no `tool.toml`. See its
+`tools/launcher/` holds the command templates used by specialized instances. See its
 [README.md](launcher/README.md).
 
 The entry is whatever `tool.toml` names. A helper module is named `<tool>_<role>.py` — for
