@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 import sys
 sys.dont_write_bytecode = True
-from datetime import datetime, timezone
 from pathlib import Path
 
 import lib
@@ -149,35 +148,11 @@ def _entries() -> Path:
 
 
 def _age_from_id(value: str) -> str:
-    match = re.search(r"(\d{8})T(\d{6})Z", value)
-    if not match:
-        return "?"
-    when = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
-    seconds = (lib.host().clock.now_utc() - when).total_seconds()
-    if seconds < 60:
-        return "just now"
-    if seconds < 3600:
-        return f"{int(seconds // 60)}m"
-    if seconds < 86400:
-        return f"{int(seconds // 3600)}h"
-    return f"{int(seconds // 86400)}d"
+    return lib.view_id_time(value)
 
 
 def _age_from_resolved(value: str | None) -> str:
-    if not value:
-        return "?"
-    try:
-        when = datetime.fromisoformat(value)
-    except ValueError:
-        return "?"
-    seconds = (lib.host().clock.now_utc() - when).total_seconds()
-    if seconds < 60:
-        return "just now"
-    if seconds < 3600:
-        return f"{int(seconds // 60)}m"
-    if seconds < 86400:
-        return f"{int(seconds // 3600)}h"
-    return f"{int(seconds // 86400)}d"
+    return lib.view_time(value)
 
 
 def view(engine, records: list[dict], name: str, now: str) -> list[dict]:

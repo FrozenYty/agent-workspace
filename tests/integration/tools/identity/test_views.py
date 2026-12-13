@@ -1,3 +1,5 @@
+import re
+
 from tests.support import create_identity, run_ws
 
 
@@ -14,7 +16,10 @@ def test_identity_views_and_show(workspace):
     assert "Kind: persona" in result.stdout
 
     assert run_ws(workspace, "identity", "fold", session=None).ok
-    assert "## Counts" in run_ws(workspace, "identity", "read", "current", session=None).stdout
+    current = run_ws(workspace, "identity", "read", "current", session=None).stdout
+    assert "## Counts" in current
+    assert "- Active: 0" in current
+    assert "- Dormant: 1" in current
     assert "All lease transfers." in run_ws(
         workspace, "identity", "read", "history", "--all", session=None
     ).stdout
@@ -22,4 +27,7 @@ def test_identity_views_and_show(workspace):
         workspace, "identity", "read", "history", "--days", "1", session=None
     ).stdout
     assert "no lease entries" in run_ws(workspace, "identity", "history", identity, session=None).stdout
+    listed = run_ws(workspace, "identity", "list", session=None).stdout
+    assert re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", listed)
+    assert not re.search(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", listed)
     assert run_ws(workspace, "identity", "check", session=None).ok

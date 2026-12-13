@@ -8,7 +8,7 @@ import secrets
 import sys
 sys.dont_write_bytecode = True
 import tomllib
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -247,6 +247,34 @@ def ids_in(entries: Path) -> set[str]:
 def id_timestamp(value: str) -> str | None:
     match = re.match(r"^[A-Z0-9]{3}(\d{8}T\d{6}Z)", value)
     return match.group(1) if match else None
+
+
+def view_time(value: str | None) -> str:
+    """Format a stored local timestamp for a generated view."""
+    if not value:
+        return "?"
+    try:
+        when = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return "?"
+    return when.astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+def view_id_time(value: str | None) -> str:
+    """Format the UTC timestamp embedded in a record ID for a generated view."""
+    stamp = id_timestamp(str(value or ""))
+    if stamp is None:
+        return "?"
+    try:
+        when = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return "?"
+    return when.astimezone().strftime("%Y-%m-%d %H:%M")
+
+
+def count_lines(pairs: list[tuple[str, int]]) -> list[str]:
+    """Render generated count pairs as one Markdown line each."""
+    return [f"- {label}: {count}" for label, count in pairs]
 
 
 def new_id(prefix: str, length: int, entries: Path) -> str:

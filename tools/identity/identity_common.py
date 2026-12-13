@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime, timezone
 from pathlib import Path
 
 import lib
@@ -24,15 +23,7 @@ FILL = "<!-- fill:"
 
 
 def created(value: str) -> str:
-    match = ID_RE.match(value) or LEASE_RE.match(value)
-    if not match:
-        return "?"
-    stamp = match.group(2) if match.re is ID_RE else value[3:19]
-    try:
-        when = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-    except ValueError:
-        return "?"
-    return when.astimezone().isoformat(timespec="minutes")
+    return lib.view_id_time(value)
 
 
 def history_days(config: dict) -> int:
