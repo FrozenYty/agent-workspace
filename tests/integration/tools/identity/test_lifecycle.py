@@ -63,6 +63,12 @@ def test_identity_release_and_successor_assume(workspace):
 
     result = run_ws(workspace, "state", "fold", session=None)
     assert result.ok, result.stderr
+    history = run_ws(workspace, "identity", "read", "history", "--all", session=None)
+    assert history.ok, history.stderr
+    assert "dormant → session-a" in history.stdout
+    assert "session-a → dormant" in history.stdout
+    assert "dormant → session-b" in history.stdout
+    assert "→ —" not in history.stdout
     assert run_ws(workspace, "identity", "check", session=None).ok
     assert run_ws(workspace, "state", "check", session=None).ok
     assert run_ws(workspace, "check", session=None).ok

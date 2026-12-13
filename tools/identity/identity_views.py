@@ -77,11 +77,14 @@ def render_history(entries: list[dict], days: int, show_all: bool = False) -> st
             display = cards.get(identity, identity)
             kind = lease_type(fm)
             if kind == "assume":
-                detail = f"{fm['to']} · {lib.view_time(fm.get('at'))}"
+                source, target = "dormant", fm["to"]
             elif kind == "release":
-                detail = f"{fm['from']} → — · {lib.view_time(fm.get('at'))}"
+                source, target = fm["from"], "dormant"
+            elif kind == "takeover":
+                source, target = fm["from"], fm["to"]
             else:
-                detail = f"{fm['from']} → {fm['to']} · {lib.view_time(fm.get('at'))}"
+                source, target = fm.get("from") or "?", fm.get("to") or "?"
+            detail = f"{source} → {target} · {lib.view_time(fm.get('at'))}"
             lines.append(f"- [{kind}] {entry['name']} — {display} · {detail}")
         lines.append("")
     lines.append("## Counts")
