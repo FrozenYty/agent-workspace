@@ -10,6 +10,7 @@ question a reader has; it is not an index of every page.
 | see what is still open | [roadmap.md](roadmap.md) |
 | understand why a past choice changed | [decisions/](decisions/) |
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
+| look up the timestamp format | [reference/time.md](reference/time.md) |
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
 | keep a specialization in sync with the template | [how-to/sync-with-template.md](how-to/sync-with-template.md) |
