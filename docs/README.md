@@ -12,6 +12,7 @@ question a reader has; it is not an index of every page.
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
+| keep a specialization in sync with the template | [how-to/sync-with-template.md](how-to/sync-with-template.md) |
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
 | look up a skill's evaluation cases | [reference/skill-evals/](reference/skill-evals/) |
 | look up a local fact or policy | [../tools/handbook/README.md](../tools/handbook/README.md) |
@@ -25,7 +26,9 @@ question a reader has; it is not an index of every page.
 - `explanation/` — why the current design is reasonable. Narrative, not procedure. `philosophy.md`
   is a page here, not a type directory.
 - `reference/` — stable facts and contracts: the system now, the facts a specialization fills.
-- `how-to/` — procedures: prerequisites, steps, verification.
+- `how-to/` — procedures: prerequisites, steps, verification. One page answers one goal; step
+  headings are verb-led and unnumbered, and a numbered list carries a sequence inside a step.
+  [ADR 0020](decisions/0020-how-to-headings-are-verb-led.md) owns this rule.
 - `decisions/` — architecture decision records: one decision per file, four-digit numbering.
 
 ## Subject layers

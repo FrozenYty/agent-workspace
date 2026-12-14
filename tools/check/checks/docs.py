@@ -16,6 +16,7 @@ ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 SUBJECT_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STATUSES = {"Accepted", "Proposed", "Superseded", "Deprecated"}
 ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit when"]
+NUMBERED_H2 = re.compile(r"^## \d+\.")
 
 
 def problems() -> list[str]:
@@ -47,6 +48,14 @@ def problems() -> list[str]:
             found.append(f"docs/{relative.as_posix()}: SHAPE-3 the first line must be an H1")
         if not lib.is_english(text):
             found.append(f"docs/{relative.as_posix()}: LANG-1 the page is not English")
+        if first == "how-to":
+            for line in text.splitlines():
+                if NUMBERED_H2.match(line):
+                    heading = line[3:].strip()
+                    found.append(
+                        f"docs/{relative.as_posix()}: SHAPE-5 a how-to heading must be unnumbered: "
+                        f"{heading}"
+                    )
         if first == "decisions":
             found.extend(_adr_problems(page, relative))
     return found
