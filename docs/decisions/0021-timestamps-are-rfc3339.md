@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-14
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0022 (the lease fractional-second exception only)
 
 ## Context
 

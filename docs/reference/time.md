@@ -16,7 +16,7 @@ instant for a parser.
 |---|---|
 | record fields and event lines | the same RFC 3339 timestamp |
 | session ledger `first_seen` | the same |
-| identity lease `at` | the same; the one exception: microseconds for lease ordering |
+| identity lease `at` | the same; legacy fractional values remain parseable |
 | generated state/identity views | the same, rendered by `view_stamp` |
 | `tmp/index.md` `Created` | the same, rendered from the ID's UTC stamp |
 | memory dates, ADR dates, directory names | `YYYY-MM-DD` only |
@@ -24,10 +24,10 @@ instant for a parser.
 
 ## Accepted and rejected
 
-The parsers accept `Z`, any `±HH:MM` offset, and fractional seconds; identity leases write a
-fraction because they are ordered by `at`, and every other writer emits whole seconds. They reject a
-space separator, minute precision, a date without a time, and a timestamp without an offset. Views
-never show a fraction.
+The parsers accept `Z`, any `±HH:MM` offset, and legacy fractional seconds. Writers emit whole
+seconds; views truncate legacy fractions. They reject a space separator, minute precision, a date
+without a time, and a timestamp without an offset. Ordering within a second belongs to the ID, not to
+the timestamp; [ids.md](ids.md) owns that rule.
 
 ## The boundary
 
