@@ -38,7 +38,7 @@ def render_current(cards: list[dict], entries: list[dict]) -> str:
 
 def render_history(entries: list[dict], days: int, show_all: bool = False) -> str:
     cards = {card["name"]: card["h1"] for card in all_cards()}
-    ordered = sorted(entries, key=lambda entry: (entry["fm"].get("at", ""), entry["name"]), reverse=True)
+    ordered = sorted(entries, key=lambda entry: entry["name"], reverse=True)
     visible: list[dict] = []
     for entry in ordered:
         date = lib.date_of(entry["fm"].get("at"))

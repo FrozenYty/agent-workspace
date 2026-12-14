@@ -58,3 +58,42 @@ def test_handoff_dismiss(workspace):
     assert run_ws(workspace, "state", "check", session=None).ok
     assert "[dismissed]" in run_ws(workspace, "state", "read", "history", session=None).stdout
 
+
+def test_the_newest_pending_handoff_is_the_one_with_the_highest_id(workspace):
+    result = run_ws(workspace, "state", "task", "new", "--title", "Ordered handoffs", session="session-a")
+    task = task_id(result)
+    fill_task(workspace, task)
+    assert run_ws(workspace, "state", "task", "claim", task, session="session-a").ok
+
+    first = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        task,
+        "--title",
+        "First relay",
+        session="session-a",
+    )
+    assert first.ok, first.stderr
+    first_id = first.stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, first_id)
+
+    second = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        task,
+        "--title",
+        "Second relay",
+        session="session-a",
+    )
+    assert second.ok, second.stderr
+    second_id = second.stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, second_id)
+
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    current = run_ws(workspace, "state", "read", "current", session=None).stdout
+    assert second_id in current
+    assert first_id not in current

@@ -21,6 +21,10 @@ import host_core as host_module  # noqa: E402  (the host port has no workspace i
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 STAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
+ID_SUFFIX_RE = re.compile(r"^[A-Z0-9]{3}\d{8}T\d{6}Z([0-9A-Z]{4})$")
+SUFFIX_BASE = len(ALPHABET)
+SUFFIX_MAX = SUFFIX_BASE**4 - 1
+SUFFIX_WINDOW = 4096
 
 
 class WorkspaceError(Exception):
@@ -115,9 +119,9 @@ def host(config: dict | None = None) -> host_module.Host:
     return host_module.current_or_build(ROOT, config.get("host", {}))
 
 
-def now_stamp(precise: bool = False) -> str:
+def now_stamp() -> str:
     """The one writer: an RFC 3339 timestamp with the host's explicit offset."""
-    return host().clock.now_local(precise)
+    return host().clock.now_local()
 
 
 def now_utc() -> datetime:
@@ -298,20 +302,73 @@ def count_lines(pairs: list[tuple[str, int]]) -> list[str]:
     return [f"- {label}: {count}" for label, count in pairs]
 
 
-def new_id(prefix: str, length: int, entries: Path) -> str:
+def id_suffix(value: str) -> str | None:
+    match = ID_SUFFIX_RE.match(value)
+    return match.group(1) if match else None
+
+
+def suffix_value(suffix: str) -> int:
+    """Decode a fixed four-character Crockford suffix to its integer order."""
+    if len(suffix) != 4:
+        raise UsageError(f"id: suffix {suffix!r} must be exactly four characters")
+    value = 0
+    for char in suffix:
+        try:
+            digit = ALPHABET.index(char)
+        except ValueError as exc:
+            raise UsageError(f"id: suffix {suffix!r} is not Crockford base32") from exc
+        value = value * SUFFIX_BASE + digit
+    return value
+
+
+def suffix_text(value: int) -> str:
+    """Encode an integer as a fixed four-character Crockford suffix."""
+    if not 0 <= value <= SUFFIX_MAX:
+        raise UsageError(f"id: suffix value {value} is out of range")
+    digits: list[str] = []
+    for _ in range(4):
+        digits.append(ALPHABET[value % SUFFIX_BASE])
+        value //= SUFFIX_BASE
+    return "".join(reversed(digits))
+
+
+class IdAllocator:
+    """Allocate IDs for one directory in one process, reserving candidates before their files exist."""
+
+    def __init__(self, entries: Path):
+        self.entries = entries
+        self.reserved: set[str] = set()
+
+    def next(self, prefix: str, length: int) -> str:
+        return new_id(prefix, length, self.entries, reserved=self.reserved)
+
+
+def new_id(prefix: str, length: int, entries: Path, reserved: set[str] | None = None) -> str:
     if len(prefix) != length:
         raise UsageError(f"id: prefix {prefix!r} is not {length} characters")
     existing = ids_in(entries)
-    stamps = [stamp for value in existing if (stamp := id_timestamp(value))]
+    pending = set(reserved or ())
+    stamps = [stamp for value in existing | pending if (stamp := id_timestamp(value))]
     stamp = now_utc().strftime("%Y%m%dT%H%M%SZ")
     if stamps and stamp < max(stamps):
         stamp = max(stamps)
-    for _ in range(1000):
-        suffix = "".join(secrets.choice(ALPHABET) for _ in range(4))
-        candidate = f"{prefix}{stamp}{suffix}"
-        if candidate not in existing:
-            return candidate
-    raise WorkspaceError("id: could not allocate a unique identifier")
+    used = [
+        suffix_value(suffix)
+        for value in existing | pending
+        if id_timestamp(value) == stamp and (suffix := id_suffix(value)) is not None
+    ]
+    high = max(used, default=-1)
+    low = high + 1
+    if low > SUFFIX_MAX:
+        raise WorkspaceError("id: the four-character suffix space is exhausted for this second; retry in the next second")
+    cap = min(low + SUFFIX_WINDOW - 1, SUFFIX_MAX)
+    value = low + secrets.randbelow(cap - low + 1)
+    candidate = f"{prefix}{stamp}{suffix_text(value)}"
+    if candidate in existing or candidate in pending:
+        raise WorkspaceError("id: allocated a duplicate candidate; retry")
+    if reserved is not None:
+        reserved.add(candidate)
+    return candidate
 
 
 def is_english(text: str) -> bool:

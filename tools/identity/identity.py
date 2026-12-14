@@ -234,7 +234,7 @@ def cmd_history(ctx, argv: list[str]) -> int:
     if not rows:
         print("identity: no lease entries")
         return 0
-    for entry in sorted(rows, key=lambda value: (value["fm"].get("at", ""), value["name"])):
+    for entry in sorted(rows, key=lambda value: value["name"]):
         fm = entry["fm"]
         print(f"{entry['name']}  {lease.lease_type(fm)}  {fm.get('from') or '—'} -> {fm.get('to') or '—'}  {fm.get('succession') or '—'}  {fm.get('reason') or '—'}")
     return 0

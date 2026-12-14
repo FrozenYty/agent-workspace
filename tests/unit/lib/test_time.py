@@ -14,13 +14,6 @@ def test_now_stamp_is_one_rfc3339_form():
     assert "." not in stamp
 
 
-def test_now_stamp_precise_is_the_lease_exception():
-    stamp = lib.now_stamp(precise=True)
-    assert lib.STAMP_RE.match(stamp)
-    assert "." in stamp
-    assert lib.parse_stamp(stamp).tzinfo is not None
-
-
 def test_parse_stamp_accepts_utc_offset_and_legacy_fraction():
     utc = lib.parse_stamp("2026-12-14T09:59:37Z")
     offset = lib.parse_stamp("2026-12-14T17:59:37+08:00")

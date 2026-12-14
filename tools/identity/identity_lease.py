@@ -106,8 +106,7 @@ def latest_by_identity(items: list[dict]) -> dict[str, dict]:
         if not identity:
             continue
         current = latest.get(identity)
-        key = (entry["fm"].get("at", ""), entry["name"])
-        if current is None or key > (current["fm"].get("at", ""), current["name"]):
+        if current is None or entry["name"] > current["name"]:
             latest[identity] = entry
     return latest
 
@@ -129,7 +128,7 @@ def create(identity: str, from_session: str | None, to_session: str | None, succ
     lib.host().fs.mkdir(LEASES)
     values = {
         "id": value,
-        "at": lib.now_stamp(precise=True),
+        "at": lib.now_stamp(),
         "identity": identity,
         "from": from_session,
         "to": to_session,
