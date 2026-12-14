@@ -11,6 +11,7 @@ import lib
 
 PROTOCOL = "handoff"
 PREFIX = "HND"
+TITLE_PREFIX = "Handoff — "
 SECTIONS = ["Why now", "Where it stands", "Next", "Will bite", "Evidence"]
 PLACEHOLDER = {
     "Why now": "why this session stops",
@@ -155,6 +156,13 @@ def _age_from_resolved(value: str | None) -> str:
     return lib.view_stamp(value)
 
 
+def _title(record: dict) -> str:
+    title = record["h1"] or ""
+    if title.startswith(TITLE_PREFIX):
+        title = title[len(TITLE_PREFIX) :].strip()
+    return title or record["fm"]["id"]
+
+
 def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
     lines: list[dict] = []
     if name == "current":
@@ -168,17 +176,13 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
                 latest[task] = record
         for task_value in sorted(latest):
             record = latest[task_value]
-            try:
-                subject = engine.find("task", task_value)["h1"] or task_value
-            except lib.UsageError:
-                subject = task_value
             lines.append(
                 {
                     "section": "Handoffs",
                     "order": (0, task_value),
                     "status": "pending",
                     "id": record["fm"]["id"],
-                    "title": subject,
+                    "title": _title(record),
                     "detail": f"written_by {record['fm']['written_by']} · {_age_from_id(record['fm']['id'])}",
                 }
             )
@@ -186,18 +190,13 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
     for record in records:
         if record["fm"].get("state") not in ("claimed", "dismissed"):
             continue
-        task_value = record["fm"].get("task")
-        try:
-            subject = engine.find("task", task_value)["h1"] or task_value
-        except lib.UsageError:
-            subject = task_value
         lines.append(
             {
                 "section": "Handoffs",
                 "order": (0, record["fm"]["id"]),
                 "status": record["fm"]["state"],
                 "id": record["fm"]["id"],
-                "title": subject,
+                "title": _title(record),
                 "detail": _age_from_resolved(record["fm"].get("resolved_at")),
             }
         )
@@ -218,8 +217,8 @@ def problems(engine, record: dict) -> list[str]:
     order = list(found)
     if order != SECTIONS:
         problems.append(f"{where}: SHAPE-4 sections must be {SECTIONS}, found {order}")
-    if not (record["h1"] or "").startswith("Handoff — "):
-        problems.append(f"{where}: SHAPE-3 the H1 must start with 'Handoff — '")
+    if not (record["h1"] or "").startswith(TITLE_PREFIX):
+        problems.append(f"{where}: SHAPE-3 the H1 must start with '{TITLE_PREFIX}'")
     for section in SECTIONS:
         if "<!-- fill:" in found.get(section, ""):
             problems.append(f"{where}: SHAPE-4 section {section!r} still has a fill placeholder")

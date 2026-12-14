@@ -70,6 +70,10 @@ Contributes the `Handoffs` section. `current.md` lists, per task, only the newes
 handoff: a new handoff replaces an older one as the current intent, while both records stay in
 `entries/`. `history.md` lists claimed and dismissed handoffs.
 
+The title is the handoff's own H1 without the `Handoff — ` prefix; a missing title falls back to
+the id. The task relation stays in the record, not in the line. Current detail carries
+`written_by` and the id time; history detail carries the resolution time.
+
 ## Checks
 
 The engine contract plus: `task` resolves to an unfinished task for a pending handoff; `state`

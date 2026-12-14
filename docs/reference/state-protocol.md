@@ -102,7 +102,10 @@ The engine formats every item as one line:
 - [status] id — title · detail
 ```
 
-`detail` may be empty. `title` may fall back to the id. `status` is a display
+`detail` may be empty. `title` may fall back to the id. A protocol that gives a
+record its own H1 uses it as the title, without a protocol prefix such as
+`Handoff — ` or `Succession — `; related records belong in `detail`, not in the
+title. Only a record without its own title uses its subject. `status` is a display
 label chosen by the protocol; the lifecycle state is separate. A history item
 should use its terminal state as the label; a current item may use a derived
 label such as `claimed` or `waiting`.
