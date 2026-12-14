@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from tests.support import enable, run_ws, tool_names
 
 
@@ -21,6 +23,12 @@ def _first_page(handbook: Path) -> str:
 
 def _page(handbook: Path, page_id: str) -> Path:
     return handbook / "entries" / page_id / "page.md"
+
+
+def _append(handbook: Path, page_id: str, text: str) -> None:
+    page = _page(handbook, page_id)
+    body = page.read_text(encoding="utf-8").rstrip("\n")
+    page.write_text(body + "\n" + text + "\n", encoding="utf-8")
 
 
 def test_handbook_is_absent_by_default(workspace):
@@ -139,3 +147,69 @@ def test_generated_index_is_protected(workspace):
     result = run_ws(workspace, "handbook", "check", session=None)
     assert result.returncode == 1
     assert "INDEX-2" in result.stdout
+
+
+def test_page_can_carry_a_user_file_that_it_links(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git", "--key", "git", "--when", "Before git.").ok
+    page_id = _first_page(handbook)
+    page_dir = handbook / "entries" / page_id
+    (page_dir / "note.txt").write_text("evidence\n", encoding="utf-8")
+    _append(handbook, page_id, "See [the note](note.txt).")
+
+    checked = run_ws(workspace, "handbook", "check", session=None)
+    assert checked.ok, checked.stdout
+    assert run_ws(workspace, "check", session=None).ok
+
+
+def test_missing_link_target_fails(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git").ok
+    page_id = _first_page(handbook)
+    _append(handbook, page_id, "See [missing](missing.txt).")
+
+    result = run_ws(workspace, "handbook", "check", session=None)
+    assert result.returncode == 1
+    assert "LINK-2" in result.stdout
+
+
+def test_link_escaping_handbook_fails(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git").ok
+    page_id = _first_page(handbook)
+    _append(handbook, page_id, "See [outside](../../../outside.txt).")
+
+    result = run_ws(workspace, "handbook", "check", session=None)
+    assert result.returncode == 1
+    assert "LINK-1" in result.stdout
+
+
+def test_directory_bundle_can_be_linked(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git").ok
+    page_id = _first_page(handbook)
+    bundle = handbook / "entries" / page_id / "repro"
+    bundle.mkdir()
+    (bundle / "args.json").write_text("{}\n", encoding="utf-8")
+    _append(handbook, page_id, "See the [reproduction bundle](repro/).")
+
+    checked = run_ws(workspace, "handbook", "check", session=None)
+    assert checked.ok, checked.stdout
+
+
+def test_symlink_inside_a_page_is_rejected(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git").ok
+    page_id = _first_page(handbook)
+    page_dir = handbook / "entries" / page_id
+    target = page_dir / "note.txt"
+    target.write_text("evidence\n", encoding="utf-8")
+    link = page_dir / "note-link.txt"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlink creation is not permitted on this host")
+
+    result = run_ws(workspace, "handbook", "check", session=None)
+    assert result.returncode == 1
+    assert "PAGE-8" in result.stdout
