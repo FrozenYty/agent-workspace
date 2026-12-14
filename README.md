@@ -65,9 +65,10 @@ run `state fold` and `identity fold`.
 
 ## Status
 
-The foundation is usable and checked. The specialization guide is written; the
-DSH host adapter and the family template are still open. See
-[docs/roadmap.md](docs/roadmap.md).
+The foundation is usable and checked. A real DSH instance runs on the base host
+through its session-environment binding, and the timestamp and ID standards are
+settled. The launcher install and the first end-to-end test are the next
+concrete gaps. See [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 
