@@ -18,9 +18,9 @@ writes it, and state reads it when validating `session` fields.
 
 | Path | Writer | Lifetime |
 |---|---|---|
-| `entries/*.md` | `workspace state <protocol> …` | forever |
-| `current.md` | `workspace state fold` | regenerated |
-| `history.md` | `workspace state fold` | regenerated |
+| `entries/*.md` | `python tools/tools.py state <protocol> …` | forever |
+| `current.md` | `python tools/tools.py state fold` | regenerated |
+| `history.md` | `python tools/tools.py state fold` | regenerated |
 
 ## Ledger
 

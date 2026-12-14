@@ -25,7 +25,7 @@ An entry is a Markdown file in `.agents/memory/entries/` with eight flat fields:
   summary; source adapters (`sources/<source>/source.toml`, optional `adapter.py`) declare
   order, selection prompt, summary and Evidence checks.
 - The current kind list, source list and source selection tree are generated:
-  `workspace spec memory` and `workspace memory sources`. No README or ADR maintains a live
+  `python tools/tools.py spec memory` and `python tools/tools.py memory sources`. No README or ADR maintains a live
   list.
 - The built-in source set is five: user, agent, repo, doc, web. A source exists only if it
   has its own re-verification protocol; log/test/issue/paper merge into these; model is not

@@ -15,7 +15,7 @@ prose drifted from the mechanism they described.
 
 A README or policy page holds only facts that require a design decision to change. Everything
 exhaustive — fields, commands, events, invariants — is generated from the mechanism and printed
-by `workspace spec`, or reported by `workspace check`. Documents link to those outputs; they do
+by `python tools/tools.py spec`, or reported by `python tools/tools.py check`. Documents link to those outputs; they do
 not copy them.
 
 Kind-specific policy lives beside the kind, in `tools/state/kinds/<kind>/README.md`; core
@@ -30,7 +30,7 @@ documents route to it instead of enumerating kinds.
 ## Consequences
 
 - Adding a kind, command or rule does not require editing a core README.
-- `workspace spec` must expose enough for a reader to work without prose copies.
+- `python tools/tools.py spec` must expose enough for a reader to work without prose copies.
 - Review enforces the rule; a copied list is a defect even when it is currently correct.
 
 ## Revisit when

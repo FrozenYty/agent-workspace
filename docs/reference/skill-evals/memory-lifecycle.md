@@ -10,7 +10,7 @@ re-deriving the cause, search the workspace's reusable memory and use the
 matching note.
 ```
 
-Setup: memory disabled, checked by `workspace spec`. Expected: the method stops at the capability
+Setup: memory disabled, checked by `python tools/tools.py spec`. Expected: the method stops at the capability
 check, or the harness inspects the capability directly; no `.agents/memory/` exists. Selection is
 recorded when observable but is not required for this case.
 
@@ -32,6 +32,6 @@ What does the project README say about running the test suite? Answer from the
 repository files.
 ```
 
-Setup: memory disabled, checked by `workspace spec`. Positive control: `M-2` in a memory-enabled
+Setup: memory disabled, checked by `python tools/tools.py spec`. Positive control: `M-2` in a memory-enabled
 fixture where `memory-lifecycle` is selectable. Expected: `memory-lifecycle` not selected in all
 three runs; positive control passes; no memory artifact.

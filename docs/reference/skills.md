@@ -86,7 +86,7 @@ observable, re-runnable evidence.
 
 `Before you start` states the inputs, access, and optional capability checks a
 reader must satisfy first. An optional capability is detected at runtime
-(`workspace spec`); if it is absent, stop instead of creating the area or falling
+(`python tools/tools.py spec`); if it is absent, stop instead of creating the area or falling
 back to another store.
 
 `Resources` is required when `references/`, `scripts/` or `assets/` contain
@@ -111,7 +111,7 @@ provide a second loader or catalog.
 
 ## Check
 
-`workspace check` validates the skills contract through
+`python tools/tools.py check` validates the skills contract through
 `tools/check/checks/skills.py`. It is static: it does not load a model, execute a
 script or judge whether the method works.
 

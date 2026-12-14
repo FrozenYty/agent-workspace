@@ -44,8 +44,8 @@ for every protocol; the rules are grouped by family:
 | BEHAVE | every declared command has a handler; subscribed events have publishers and matching payloads |
 | LANG | every tracked file is English |
 
-`workspace spec state` prints the rules, their IDs and the current protocols. A failed
-`workspace check` names the rule it enforced by ID. Protocol-specific policy lives beside each
+`python tools/tools.py spec state` prints the rules, their IDs and the current protocols. A failed
+`python tools/tools.py check` names the rule it enforced by ID. Protocol-specific policy lives beside each
 protocol, in `protocols/<protocol>/README.md`.
 
 ## Views
@@ -63,12 +63,12 @@ history Counts value is the total terminal count, not the number shown in the wi
 
 Engine commands are fixed: `read [current|history] [--all]`, `fold`, `check`, `sessions`. Protocol
 commands are `state <protocol> <verb>`, discovered from the manifest and the module's
-`extra_commands()`. `workspace spec state` prints every command with its params, mutates flag and
+`extra_commands()`. `python tools/tools.py spec state` prints every command with its params, mutates flag and
 session requirement; help is derived from the same definitions.
 
 ## Checks
 
-`workspace check` runs the engine contract above, then each protocol's own `check()`. Exit codes:
+`python tools/tools.py check` runs the engine contract above, then each protocol's own `check()`. Exit codes:
 0 worked, 1 a check failed, 2 usage or I/O, 3 policy refused.
 
 Some rules need history rather than a file to prove: append-only, no deletion and no renaming.
@@ -81,7 +81,7 @@ Add a protocol:
 
 1. create `protocols/<protocol>/` with `protocol.toml`, `stm.md`, a module and its README;
 2. register the prefix under `config.toml [ids.prefixes.state]`;
-3. run `workspace check` and `workspace spec state`.
+3. run `python tools/tools.py check` and `python tools/tools.py spec state`.
 
 The engine rejects a duplicate protocol, prefix, command path or event; a missing handler; a record
 outside `entries/`; and a file whose `protocol` is not registered.

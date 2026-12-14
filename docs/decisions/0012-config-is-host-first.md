@@ -46,7 +46,7 @@ Rules:
 - Kernel gating reads `optional` from the tool manifest and `enabled` from the tool's config
   table.
 - Memory reads `[tools.memory]`; its README and ADRs use that path.
-- `workspace spec` remains the machine-readable interface; comments in config do not enumerate
+- `python tools/tools.py spec` remains the machine-readable interface; comments in config do not enumerate
   generated facts.
 
 ## Revisit when

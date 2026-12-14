@@ -4,7 +4,7 @@
 name = "generic"
 session_env = "WORKSPACE_SESSION_ID"
 
-# The root command this checkout carries.
+# The internal identifier generated views print for this checkout.
 [repo]
 command = "workspace"
 

@@ -38,7 +38,7 @@ remaining checks. The ownership decision is recorded in
 ## Command
 
 ```text
-workspace check
+python tools/tools.py check
 ```
 
 No arguments. Exit code:

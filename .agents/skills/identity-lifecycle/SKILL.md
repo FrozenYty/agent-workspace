@@ -23,8 +23,8 @@ An identity is a durable actor with a persona card and a lease held by one sessi
 
 ## Before you start
 
-- Run `workspace spec` and confirm the optional `identity` tool is enabled. If it is absent, stop; do not create `.agents/identity/` by hand.
-- Read `workspace identity read current` before deciding anything.
+- Run `python tools/tools.py spec` and confirm the optional `identity` tool is enabled. If it is absent, stop; do not create `.agents/identity/` by hand.
+- Read `python tools/tools.py identity read current` before deciding anything.
 - If no identity exists, an anonymous session is valid. Do not invent a persona.
 - Read `references/card.md` before creating or editing a persona card.
 
@@ -32,18 +32,18 @@ An identity is a durable actor with a persona card and a lease held by one sessi
 
 1. Decide whether the work needs a durable actor. If it does not, remain anonymous and stop here.
 2. Read the current leases and the persona cards. Identify whether the target identity is dormant, held by this session, or held by another session.
-3. Create a persona only from an explicit user intent. `workspace identity new --display "…"` creates the skeleton; fill it using `references/card.md`, then run `workspace identity check`.
-4. Assume a dormant identity with `workspace identity assume <ID>`. Then read the current view and confirm that this session is the holder.
+3. Create a persona only from an explicit user intent. `python tools/tools.py identity new --display "…"` creates the skeleton; fill it using `references/card.md`, then run `python tools/tools.py identity check`.
+4. Assume a dormant identity with `python tools/tools.py identity assume <ID>`. Then read the current view and confirm that this session is the holder.
 5. Hold at most one identity per session. Do not assume a second one, and do not imply an identity this session does not hold.
-6. Take over only when the user has asked for it and the reason is real. `workspace identity takeover <ID> --reason "…"` records the reason; never make a silent takeover.
-7. Release with a succession. Create `workspace state succession new --identity <ID> --title "…"`, fill the succession, then `workspace identity release <ID> --succession <SUC>`.
-8. A successor accepts the succession with `workspace state succession accept <SUC> --synthesis "…"`, then assumes the same identity with `workspace identity assume <ID> --succession <SUC>`.
-9. Regenerate and verify with `workspace identity fold`, `workspace identity check`, and `workspace identity read current`.
+6. Take over only when the user has asked for it and the reason is real. `python tools/tools.py identity takeover <ID> --reason "…"` records the reason; never make a silent takeover.
+7. Release with a succession. Create `python tools/tools.py state succession new --identity <ID> --title "…"`, fill the succession, then `python tools/tools.py identity release <ID> --succession <SUC>`.
+8. A successor accepts the succession with `python tools/tools.py state succession accept <SUC> --synthesis "…"`, then assumes the same identity with `python tools/tools.py identity assume <ID> --succession <SUC>`.
+9. Regenerate and verify with `python tools/tools.py identity fold`, `python tools/tools.py identity check`, and `python tools/tools.py identity read current`.
 
 ## Done when
 
-- `workspace identity read current` shows this session as the holder, or explicitly shows that the session is anonymous.
-- `workspace identity check` exits 0.
+- `python tools/tools.py identity read current` shows this session as the holder, or explicitly shows that the session is anonymous.
+- `python tools/tools.py identity check` exits 0.
 - No session holds more than one lease, and no identity has two active holders.
 - A release has a succession ID; a takeover has a reason.
 - The persona card follows `references/card.md` and passes the identity check.
@@ -54,7 +54,7 @@ An identity is a durable actor with a persona card and a lease held by one sessi
 - Another session holds the target identity → do not release or take it silently; report the overlap and ask for the takeover decision.
 - A release has no succession → stop; the release command must not be forced.
 - A takeover has no reason → stop; a takeover without a recorded reason is a silent theft.
-- The card is malformed → fix the card and run `workspace identity check` before assuming.
+- The card is malformed → fix the card and run `python tools/tools.py identity check` before assuming.
 - The session is anonymous → do not speak as a persona or write persona-shaped claims.
 
 ## Example

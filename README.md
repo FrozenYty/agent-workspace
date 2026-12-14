@@ -17,17 +17,10 @@ python tools/tools.py check
 python tools/tools.py spec
 ```
 
-The checkout ships two self-locating root wrappers, `workspace.cmd` (Windows) and `workspace`
-(POSIX). From the checkout root:
-
-```text
-workspace state read        # cmd
-.\workspace state read      # PowerShell
-./workspace state read      # POSIX sh
-```
-
-No PATH install is needed; `python tools/tools.py ...` always remains available, and invoking a
-wrapper from another directory still resolves this checkout.
+`python tools/tools.py` is the entry; there is no installed command and no launcher to install.
+The examples in this repository use that form. `workspace` is the internal identifier generated
+views print, not a command to run; a user who wants a short name adds a shell alias or function
+outside the repository.
 
 `tmp/` is runtime scratch and is gitignored. Python bytecode is never written
 by the tools.
@@ -43,17 +36,15 @@ python -B -m pytest
 python -B tools/tools.py check
 ```
 
-`workspace check` is the structural gate over the current tree. `pytest` is the reference
-implementation's behavior gate. A configured workspace only needs `workspace check` and its
-optional-tool checks; a code or test change needs both gates.
+`python tools/tools.py check` is the structural gate over the current tree. `pytest` is the
+reference implementation's behavior gate. A configured workspace only needs
+`python tools/tools.py check` and its optional-tool checks; a code or test change needs both gates.
 
 ## Layout
 
 ```text
 AGENTS.md          the checkout-run workspace contract
-config.toml        host, root command, ids, tool enablement
-workspace           POSIX root command wrapper
-workspace.cmd       Windows root command wrapper
+config.toml        host, internal identifier, ids, tool enablement
 docs/              explanation, reference, how-to, decisions
 .agents/state/     records of what is true now
 .agents/sessions.md  workspace-wide session ledger
@@ -72,10 +63,9 @@ run `state fold` and `identity fold`.
 ## Status
 
 The foundation is usable and checked. A real DSH instance runs on the base host
-through its session-environment binding, the root wrappers ship with the
-checkout, and the timestamp and ID standards are settled. The first end-to-end
-test and a second host are the next concrete gaps. See
-[docs/roadmap.md](docs/roadmap.md).
+through its session-environment binding, the entry is `python tools/tools.py`,
+and the timestamp and ID standards are settled. The first end-to-end test and a
+second host are the next concrete gaps. See [docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

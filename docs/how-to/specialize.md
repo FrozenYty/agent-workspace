@@ -33,8 +33,9 @@ command = "<the command this checkout installs>"
 - `host.name` is a label, not a dispatcher.
 - `session_env` must be the exact variable the harness sets. If it is wrong, every
   `requires_session` command refuses.
-- `repo.command` is the root command the wrappers carry (`workspace` by default). The checkout
-  always remains runnable as `python tools/tools.py`.
+- `repo.command` is the internal identifier generated views print (`workspace` by default); it is
+  not a command to run. The entry is `python tools/tools.py`; a short name is the user's own shell
+  alias or function, outside the repository.
 
 Do not add a `[features]` table. Each tool owns its own settings under `[tools.<name>]`.
 

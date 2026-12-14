@@ -66,7 +66,7 @@ number. [ADR 0018](decisions/0018-subject-layers-under-docs-types.md) owns this 
   routes by question instead.
 - An explanation must remain true when every tool and area is renamed. A sentence that names a
   tool, area, command or file belongs in reference or the owner page.
-- Pages link to generated truth (`workspace spec`, `workspace check`) instead of copying
+- Pages link to generated truth (`python tools/tools.py spec`, `python tools/tools.py check`) instead of copying
   exhaustive lists.
 - Write an ADR when a choice changes a dependency direction, ownership, a long-lived format or
   interface, optionality, or a rule a future session must follow. A page move, wording change or

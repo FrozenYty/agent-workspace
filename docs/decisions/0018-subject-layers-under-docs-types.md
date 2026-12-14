@@ -63,7 +63,7 @@ files; the router names the subject, not every page inside it.
 
 ## Consequences
 
-- `workspace check` verifies the structural rules: one subject layer, at least two pages, no
+- `python tools/tools.py check` verifies the structural rules: one subject layer, at least two pages, no
   README/index, no nested directory and a lowercase-hyphenated subject name. It does not verify that
   the subject is genuinely cohesive or reachable; the router and review own that.
 - A new family costs one subject directory and one owner link.

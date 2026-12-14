@@ -37,7 +37,7 @@ A state-transition matrix is the specification of one stateful region. The matri
 4. Fill one cell for every state and every event: transition, internal action, ignored `/`, impossible `✗`, or a guarded transition. Never leave a cell blank.
 5. Write `States`, `Events`, `Guards`, and `Invariants` explanations around the matrix. The table carries structure; the prose carries meaning.
 6. Check coverage: every event column has a decision in every state; every non-terminal state has at least one exit; the initial state is a row.
-7. Write the file in the matrix format in `references/format.md`, then run the workspace check that validates the matrix.
+7. Write the file in the matrix format in `references/format.md`, then run `python tools/tools.py check`, which validates the matrix.
 
 ## Done when
 

@@ -47,7 +47,7 @@ The manifest declares the tool's identity, entry and command surface. The entry 
 those commands; the README owns the tool's contract and refusals. The exact manifest fields and
 entry exports are in [`tools/README.md`](../../tools/README.md); this page does not repeat them.
 
-`workspace spec` renders the surface a caller sees, so a tool does not maintain a second command
+`python tools/tools.py spec` renders the surface a caller sees, so a tool does not maintain a second command
 list in prose.
 
 ## Checks have owners
@@ -83,14 +83,14 @@ A tool may declare `optional = true` and be enabled in `config.toml`. A disabled
 contributes no commands and no area. The absence is real: another tool must not create its files,
 copy its data into state, or pretend the capability exists.
 
-Optionality is visible through `workspace spec` and the tool's own help. It is not encoded in a
+Optionality is visible through `python tools/tools.py spec` and the tool's own help. It is not encoded in a
 record's name, a skill's name or a fallback directory.
 
 ## What does not belong here
 
 - A Python package, `pyproject.toml` or console-script installation: this is a checkout-run
   workbench.
-- A central tool index or generated catalog: the manifest and `workspace spec` are enough.
+- A central tool index or generated catalog: the manifest and `python tools/tools.py spec` are enough.
 - A second skill loader or a stored prompt library: skills belong to the harness that loads them.
 - Cache files beside source: caches belong under `tmp/cache/`.
 - A tool for a one-off task, a document, or a second spelling of `grep`, `git` or the file reader.

@@ -6,14 +6,14 @@ tool, is not discovered by the kernel, and is not part of configuring a working 
 ## The two gates
 
 ```text
-workspace check   the current checkout; read-only; no pytest dependency
+python tools/tools.py check   the current checkout; read-only; no pytest dependency
 pytest            the reference checkout; temporary workspace copies
 ```
 
 `check` verifies structure and contracts for any checkout. `pytest` verifies what the CLI does in a
 pristine reference tree. They do not replace each other.
 
-A configured workspace needs `workspace check` and its optional-tool checks. Run `pytest` only when
+A configured workspace needs `python tools/tools.py check` and its optional-tool checks. Run `pytest` only when
 changing the reference implementation's code or tests.
 
 ## Layout
@@ -23,7 +23,7 @@ Tests are organized by test level first.
 ```text
 tests/unit/           pure functions; no subprocess and no workspace copy
 tests/integration/    public CLI behavior in a temporary workspace
-tests/e2e/            real instance / root wrapper / complete workflow
+tests/e2e/            real instance / complete workflow
 ```
 
 Within `tests/integration/`, the subject is grouped by what the behavior is about:

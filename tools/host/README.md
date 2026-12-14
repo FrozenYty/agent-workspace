@@ -18,6 +18,6 @@ The host never knows an identity, a state kind, a memory entry, or a tmp kind.
 
 ## Check
 
-`workspace host check` probes every operation and prints one table row per
+`python tools/tools.py host check` probes every operation and prints one table row per
 operation. `base` failures are problems; extension failures are warnings.
-The same check is folded into `workspace check`; only base failures fail it.
+The same check is folded into `python tools/tools.py check`; only base failures fail it.

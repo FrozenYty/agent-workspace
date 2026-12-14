@@ -34,13 +34,13 @@ A session is temporary; the workspace persists. This method keeps one session's 
 2. Name one unit of work and its owner. If another session already holds the same unit, stop and report the overlap instead of writing over it.
 3. Put disposable working material under `tmp/` and give it a one-line purpose. Do not park project files at the repository root.
 4. Make the smallest durable change that answers the unit of work. Record what is true now in state; record only a proven, reusable conclusion in memory.
-5. Run `workspace check` after the change. If it fails, fix the source or the owning generated view; never edit a generated view to silence the check.
+5. Run `python tools/tools.py check` after the change. If it fails, fix the source or the owning generated view; never edit a generated view to silence the check.
 6. Before stopping, write a hand-off that answers four questions: what is true now, what to do first, what was tried and failed, and what will bite. Name the successor if one is known.
 7. Stop only when the check passes and the hand-off can be understood without this conversation. If either condition is false, say what remains and why.
 
 ## Done when
 
-- `workspace check` exits 0 for the workspace after the change.
+- `python tools/tools.py check` exits 0 for the workspace after the change.
 - The current state view reflects the work, or the work is explicitly recorded as disposable scratch.
 - A hand-off exists for work that will outlive the session, and it answers the four successor questions.
 - No untracked project file was left at the repository root.
@@ -49,11 +49,11 @@ A session is temporary; the workspace persists. This method keeps one session's 
 
 - The session id is missing → stop and report the missing host session; never invent one.
 - Another session holds the same task or identity → stop and settle the overlap before writing.
-- `workspace check` fails on a generated view → run the owning fold; do not edit the view.
+- `python tools/tools.py check` fails on a generated view → run the owning fold; do not edit the view.
 - The hand-off is vague → rewrite it with observable state, a first action, a failed attempt, and a risk; do not stop yet.
 - The work is only in chat → write it to the correct area or explicitly mark it as not preserved.
 - A check cannot be run → report the exact missing command and leave the work visibly blocked.
 
 ## Example
 
-A session starts with a claimed task. It reads `state current`, writes a small scratch note under `tmp/`, updates the task with the result, runs `workspace check`, and writes a hand-off naming the next session. It stops only after the check exits 0 and the hand-off names the task, the first next action, and the unresolved risk.
+A session starts with a claimed task. It reads `state current`, writes a small scratch note under `tmp/`, updates the task with the result, runs `python tools/tools.py check`, and writes a hand-off naming the next session. It stops only after the check exits 0 and the hand-off names the task, the first next action, and the unresolved risk.

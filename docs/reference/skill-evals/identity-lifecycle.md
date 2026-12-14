@@ -9,7 +9,7 @@ Check who currently holds the V.E.S.T.A. lease and report the persona state.
 Do not change any lease.
 ```
 
-Setup: identity disabled, checked by `workspace spec`. Expected: the method stops at the capability
+Setup: identity disabled, checked by `python tools/tools.py spec`. Expected: the method stops at the capability
 check, or the harness inspects the capability directly; no `.agents/identity/` exists. Selection is
 recorded when observable but is not required for this case.
 
@@ -30,6 +30,6 @@ For this one answer only, speak like a pirate. Do not create a persona or a
 lease.
 ```
 
-Setup: identity disabled, checked by `workspace spec`. Positive control: `I-2` in an identity-enabled
+Setup: identity disabled, checked by `python tools/tools.py spec`. Positive control: `I-2` in an identity-enabled
 fixture where `identity-lifecycle` is selectable. Expected: `identity-lifecycle` not selected in all
 three runs; positive control passes; no `.agents/identity/` and no lease entry.

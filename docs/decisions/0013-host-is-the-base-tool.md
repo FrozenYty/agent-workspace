@@ -42,7 +42,7 @@ The host is a tool with one job: expose environment ports.
 - `tools/host/` is the only module allowed to read the session environment,
   the system clock and the filesystem's atomic replace primitive.
 - `lib` keeps record format, identifiers, views and errors.
-- `workspace check` includes host base failures; `workspace host check`
+- `python tools/tools.py check` includes host base failures; `python tools/tools.py host check`
   reports the full table.
 - New host capability arrives as a named port or extension, never as a
   boolean capability.

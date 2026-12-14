@@ -1,6 +1,6 @@
 # Evaluate a skill
 
-`workspace check` validates a skill package's shape. It does not load a model, select the skill, or
+`python tools/tools.py check` validates a skill package's shape. It does not load a model, select the skill, or
 execute its method. This page is the manual behavior check that covers those gaps.
 
 An evaluation is evidence for one harness and model per layer, and for one recorded tree. It is not
@@ -12,7 +12,7 @@ a benchmark and it is not a CI gate.
   answer alone is not selection evidence.
 - Choose an execution harness that exposes the capability state the case needs: the real capability
   for a present case, real absence for an absent case.
-- For a capability-present case: an optional tool is enabled and `workspace spec` lists it, or a
+- For a capability-present case: an optional tool is enabled and `python tools/tools.py spec` lists it, or a
   worker can actually run.
 - For a capability-absent case: the tool is really disabled, or the harness capability record proves
   no worker tool. A session that merely did not spawn a worker is not evidence of absence.
@@ -127,7 +127,7 @@ capability that goes unused in one run is a selection result, not an absent capa
 - Start each run in a fresh harness session. Do not reuse one long session across the three runs.
 - Seed only the data the case needs. A memory case may seed one verified entry; an identity case may
   seed one dormant persona.
-- Run `workspace check` on the fixture before prompting. Run `workspace spec` and record the
+- Run `python tools/tools.py check` on the fixture before prompting. Run `python tools/tools.py spec` and record the
   capability state. A fixture that already fails `check` cannot attribute a failure to the skill.
 - Export the variable named by `[host].session_env`; record the actual value if it is not secret.
 - Do not commit evaluation output to the repository.
@@ -137,8 +137,8 @@ capability that goes unused in one run is a selection result, not an absent capa
 ## Run
 
 1. Prepare one disposable fixture per capability state and replace the evaluation page's Cases
-   section with a stub; keep the page and its link so `workspace check` remains meaningful.
-2. Validate each fixture with `workspace check`, then `workspace spec`; record both.
+   section with a stub; keep the page and its link so `python tools/tools.py check` remains meaningful.
+2. Validate each fixture with `python tools/tools.py check`, then `python tools/tools.py spec`; record both.
 3. Record the expected selection, artifact and forbidden artifact.
 4. Run the prompt without naming the skill.
 5. For selection, run the case three times in fresh sessions against the same read-only fixture.
@@ -193,10 +193,10 @@ tmp/scratch/SCR…/
 └── results/
 ```
 
-Create it with `workspace tmp scratch new`; the NOTE names what the entry contains, why it exists
+Create it with `python tools/tools.py tmp scratch new`; the NOTE names what the entry contains, why it exists
 and when it can be discarded. One entry holds the fixtures, logs and result together. `tmp/cache/`
 is tool-owned and is not a record; do not put results there. Delete the entry with
-`workspace tmp scratch discard <ID>` after review.
+`python tools/tools.py tmp scratch discard <ID>` after review.
 
 ```text
 case | layer | skill | runs | expected | observed | harness | model | commit/tree
@@ -237,7 +237,7 @@ Rerun the affected cases when any of these change:
 - `Before you start` or `Method` (execution);
 - `Done when` or `Failure modes` (artifact acceptance);
 - bundled `references/`, `scripts/` or `assets/`;
-- the optional capability or its `workspace spec` entry;
+- the optional capability or its `python tools/tools.py spec` entry;
 - the harness or model;
 - the fixture, fixture seed or fixture scrub.
 
@@ -249,7 +249,7 @@ unable to fail.
 
 ## Not this
 
-- Not `workspace check`; that check is static.
+- Not `python tools/tools.py check`; that check is static.
 - Not pytest; pytest is deterministic and does not call a model.
 - Not a benchmark; three runs detect gross instability, not a quality score.
 - Not a reason to invent a worker, tool or fallback when a capability is absent.

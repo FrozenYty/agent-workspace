@@ -3,7 +3,7 @@
 This page is the stable map of the workspace: what the layers are, which tools
 exist, and where each tool's own documentation lives. It does not repeat command
 tables, card schemas or file trees; those belong to the owner document beside the
-tool. `workspace spec` is the machine-readable source for commands and adapters.
+tool. `python tools/tools.py spec` is the machine-readable source for commands and adapters.
 
 ## Root
 
@@ -11,9 +11,7 @@ tool. `workspace spec` is the machine-readable source for commands and adapters.
 agent-workspace/
 ├── AGENTS.md                the checkout-run workspace contract
 ├── README.md                what the workbench is and how to run it
-├── config.toml              host, root command, ids, tool enablement/settings
-├── workspace                POSIX root command wrapper
-├── workspace.cmd            Windows root command wrapper
+├── config.toml              host, internal identifier, ids, tool enablement/settings
 ├── docs/                    explanation, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
 │   ├── sessions.md          workspace session ledger
@@ -118,5 +116,6 @@ The kernel and shared helpers have no tool manifest; their source is
   — the matrix method and its file-format resource.
 - [docs/README.md](../README.md) — the question-based router for this directory.
 
-`workspace check` is the green gate for a checkout; `workspace spec` is the interface listing.
+`python tools/tools.py check` is the green gate for a checkout; `python tools/tools.py spec` is
+the interface listing.
 `pytest` is the reference implementation's behavior gate and assumes a pristine template.

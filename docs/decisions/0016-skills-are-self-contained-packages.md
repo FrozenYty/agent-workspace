@@ -24,9 +24,9 @@ methods for optional tools must not invent data when the tool is absent.
   `Example` and `Resources`.
 - Every relative link and resource stays inside the skill directory. `Resources` is a
   `Resource | Use when` table and must list every bundled file.
-- A skill for an optional capability checks `workspace spec` in `Before you start`. If the
+- A skill for an optional capability checks `python tools/tools.py spec` in `Before you start`. If the
   capability is disabled, it stops; it does not create the area or fall back to another store.
-- `workspace check` validates the package contract. It does not load a model, execute a script or
+- `python tools/tools.py check` validates the package contract. It does not load a model, execute a script or
   judge whether the method works.
 - The shipped skills are `session-lifecycle`, `state-transition-matrix`, `memory-lifecycle`,
   `identity-lifecycle`, `research-workflow` and `subagent-workflow`.

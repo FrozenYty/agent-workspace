@@ -13,7 +13,7 @@ succession state-owned protocol for continuity; identity is its client
 ```
 
 Identity does not import state. It records succession IDs and leaves their
-contents to `workspace state check`; `identity check` validates cards, lease
+contents to `python tools/tools.py state check`; `identity check` validates cards, lease
 entries and generated views only.
 
 ## Area
@@ -107,13 +107,13 @@ reason: null
 
 ## Views
 
-`workspace identity fold` writes:
+`python tools/tools.py identity fold` writes:
 
 - `current.md`: active leases and counts;
 - `history.md`: transfers whose `at` date is inside
   `[tools.identity].history_days`, plus total counts.
 
-`workspace identity read history --all` shows every transfer; `--days N`
+`python tools/tools.py identity read history --all` shows every transfer; `--days N`
 overrides the window. Generated views are never hand-edited.
 
 ## Commands

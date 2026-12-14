@@ -34,7 +34,7 @@ Memory is an optional tool and an optional area.
 
 ## Consequences
 
-- `workspace check` skips memory when disabled.
+- `python tools/tools.py check` skips memory when disabled.
 - The public mold ships disabled; a specialized instance enables it and creates its own entries.
 - Root AGENTS/docs must say when memory is enabled rather than assuming it.
 

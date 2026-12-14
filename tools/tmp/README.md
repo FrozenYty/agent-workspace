@@ -32,7 +32,7 @@ A kind declares:
 - `note` — whether each entry has `NOTE.md`;
 - `index` — whether entries appear in `tmp/index.md` (requires `id` and `note`);
 - `clean` — `entry`, `key`, `key-or-all`, or `all`;
-- `commands` — verbs exposed as `workspace tmp <command> <verb>`.
+- `commands` — verbs exposed as `python tools/tools.py tmp <command> <verb>`.
 
 Adding a kind is a new directory plus manifest (and module); the engine does not change.
 `scratch` and `cache` are the first two kinds.
@@ -40,15 +40,15 @@ Adding a kind is a new directory plus manifest (and module); the engine does not
 ## Commands
 
 ```text
-workspace tmp list
-workspace tmp index
-workspace tmp check
+python tools/tools.py tmp list
+python tools/tools.py tmp index
+python tools/tools.py tmp check
 
-workspace tmp scratch new --title ... --what ... --why ... --discard-when ...
-workspace tmp scratch discard <ID>
+python tools/tools.py tmp scratch new --title ... --what ... --why ... --discard-when ...
+python tools/tools.py tmp scratch discard <ID>
 
-workspace tmp cache clean <tool>
-workspace tmp cache clean --all
+python tools/tools.py tmp cache clean <tool>
+python tools/tools.py tmp cache clean --all
 ```
 
 - `list` is the single read surface; there is no per-kind list command.
@@ -61,8 +61,8 @@ workspace tmp cache clean --all
 ## Caches and bytecode
 
 All tool caches live under `tmp/cache/<tool>/`. Python bytecode is not written at all:
-every tool sets `sys.dont_write_bytecode`, and the root wrappers set
-`PYTHONDONTWRITEBYTECODE=1`. A `__pycache__` under `tools/` is a check failure, not an
+every tool sets `sys.dont_write_bytecode`, and the kernel entry does the same before importing.
+A `__pycache__` under `tools/` is a check failure, not an
 ignore rule.
 
 Other tools should pass `--no-cache` by default and point an opt-in cache at

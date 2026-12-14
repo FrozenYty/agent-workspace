@@ -43,7 +43,7 @@ numbering are the list; if a list is ever needed, a tool generates it.
 
 ## Consequences
 
-- `workspace check` verifies the layout, the H1 of every page, and ADR numbering and
+- `python tools/tools.py check` verifies the layout, the H1 of every page, and ADR numbering and
   supersession links; it does not verify membership in an index.
 - A new document costs one file and, at most, one router line.
 - The roadmap is hand-written intent and must be kept honest by review; it never lists the live

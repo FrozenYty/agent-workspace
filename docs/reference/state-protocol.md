@@ -160,6 +160,6 @@ It is append-only and is referenced by protocol fields of type `session`.
 1. Create `tools/state/protocols/<protocol>/`.
 2. Write `protocol.toml`, `stm.md` and the module.
 3. Register the prefix in `config.toml`.
-4. Run `workspace state check` and `workspace state spec`.
+4. Run `python tools/tools.py state check` and `python tools/tools.py state spec`.
 5. Add a client in the tool that uses the protocol; the client does not
    register or implement a protocol.

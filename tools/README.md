@@ -49,7 +49,7 @@ requires_session = false
 ```
 
 `description`, `optional` and command params are optional. The kernel validates the manifest,
-builds the command tree and refuses a command with no handler. `workspace spec` renders the same
+builds the command tree and refuses a command with no handler. `python tools/tools.py spec` renders the same
 surface a caller sees; do not maintain a second command list.
 
 ## Entry contract
@@ -61,7 +61,7 @@ A tool module exports:
 - `check(ctx) -> list[str]` — optional, read-only area checks.
 
 A command receives `(ctx, argv)` and returns an exit code. A handler that mutates must say so in its
-manifest. The tool's README owns its exact grammar and refusals; `--help` and `workspace spec` own
+manifest. The tool's README owns its exact grammar and refusals; `--help` and `python tools/tools.py spec` own
 the printed surface.
 
 ## Boundaries
@@ -79,7 +79,7 @@ the printed surface.
 ## Caches
 
 - Python bytecode is never written: every tool sets `sys.dont_write_bytecode` before importing
-  its own modules, and the root wrappers set `PYTHONDONTWRITEBYTECODE=1`.
+  its own modules, and the kernel does the same before importing `lib`.
 - A `__pycache__` or `.pyc` outside `tmp/` is a check failure, not an ignore rule.
 - Other caches live under `tmp/cache/<tool>/`. Tools default to no cache; an opt-in cache
   belongs there, never beside the source.
@@ -90,7 +90,7 @@ the printed surface.
 1. Create the directory, manifest, entry module and README.
 2. Add one handler per static command and `check(ctx)` if the tool owns area rules.
 3. Add an adapter directory only when the tool's engine is fixed and the domain supplies manifests.
-4. Run `workspace spec`, `workspace check` and pytest.
+4. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
 5. Add a behavior test when the new branch can fail.
 
 If the tool needs another tool's internals, the boundary is wrong: move the shared help into

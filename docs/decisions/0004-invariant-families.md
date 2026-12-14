@@ -17,11 +17,11 @@ Invariants are grouped into eight families: declaration (DECL), identity (ID), p
 language (LANG).
 
 Every rule has an ID of the form `FAMILY-n`. IDs are append-only: a removed rule keeps its ID and
-is marked retired; numbers are never reused or renumbered. `workspace spec state` prints the rules
-and their IDs; `workspace check` cites the ID it enforced.
+is marked retired; numbers are never reused or renumbered. `python tools/tools.py spec state` prints the rules
+and their IDs; `python tools/tools.py check` cites the ID it enforced.
 
 Rules that a single file cannot prove — append-only, no deletion, no renaming — form the history
-family (HIST) and are reported by `workspace check` as unverified in that run, with git as the
+family (HIST) and are reported by `python tools/tools.py check` as unverified in that run, with git as the
 evidence. A README lists families, never counts or full enumerations.
 
 ## Rationale

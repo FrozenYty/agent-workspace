@@ -1,20 +1,19 @@
 # Roadmap
 
 What is not done yet, in the order it matters. This is intent, not a task list:
-live work is in the state area (`workspace state read`), and completed reasoning
+live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
 ## Now
 
 - Keep the behavior suite and the 75% coverage floor green; add a test when a
   new branch becomes risky.
-- Keep the root wrappers (`workspace`, `workspace.cmd`) working on both CI
-  platforms; the cross-platform wrapper test is the proof (ADR 0023).
+- Keep `python tools/tools.py` as the only documented entry; generated views keep
+  `workspace` as the internal identifier (ADR 0024).
 
 ## Next
 
-- Add the first end-to-end test: a real instance, its root wrapper, and one
-  complete workflow.
+- Add the first end-to-end test: a real instance and one complete workflow.
 - Specialize a second host and fix the first friction it exposes.
 
 ## Later
@@ -26,6 +25,9 @@ is in `decisions/`.
 
 - A Python package or console script. This repository is a workbench, not a
   distribution; `pyproject.toml` is not part of the current design.
+- A launcher, root wrapper or global short command. The entry is
+  `python tools/tools.py`; a short name is a user's shell alias, not a repository
+  artifact.
 - A separate DSH host adapter. The DSH instance already runs on the base host
   through `[host].session_env`; a new host port is added only when the base
   ports cannot express an operation.
