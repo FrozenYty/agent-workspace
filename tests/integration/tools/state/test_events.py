@@ -1,3 +1,5 @@
+import re
+
 from tests.support import fill_task, run_ws, task_id
 
 
@@ -21,6 +23,12 @@ def test_task_all_events_reach_a_done_record(workspace):
     assert run_ws(workspace, "state", "fold", session=None).ok
     result = run_ws(workspace, "state", "check", session=None)
     assert result.ok, result.stderr
+    record = (workspace / ".agents" / "state" / "entries" / f"{task}.md").read_text(encoding="utf-8")
+    assert re.search(
+        r"^- \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} \[session-a\] new$",
+        record,
+        re.MULTILINE,
+    )
     history = run_ws(workspace, "state", "read", "history", session=None)
     assert task in history.stdout
     assert "[done]" in history.stdout

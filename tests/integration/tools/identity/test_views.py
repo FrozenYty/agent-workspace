@@ -28,6 +28,6 @@ def test_identity_views_and_show(workspace):
     ).stdout
     assert "no lease entries" in run_ws(workspace, "identity", "history", identity, session=None).stdout
     listed = run_ws(workspace, "identity", "list", session=None).stdout
-    assert re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", listed)
-    assert not re.search(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}", listed)
+    assert re.search(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}", listed)
+    assert not re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", listed)
     assert run_ws(workspace, "identity", "check", session=None).ok

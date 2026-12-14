@@ -6,7 +6,6 @@ import sys
 sys.dont_write_bytecode = True
 import tomllib
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 import lib
@@ -130,7 +129,7 @@ def create(identity: str, from_session: str | None, to_session: str | None, succ
     lib.host().fs.mkdir(LEASES)
     values = {
         "id": value,
-        "at": lib.host().clock.now_local(precise=True),
+        "at": lib.now_stamp(precise=True),
         "identity": identity,
         "from": from_session,
         "to": to_session,
@@ -169,13 +168,12 @@ def problems(entry: dict, cards: dict[str, dict], sessions: dict[str, str]) -> l
                 result.append(f"{where}: ID-1 id must equal filename")
         elif field.type == "timestamp":
             try:
-                at = datetime.fromisoformat(str(value))
-                if at.tzinfo is None:
-                    result.append(f"{where}: SHAPE-1 at must carry an offset")
-                elif at > lib.host().clock.now_utc():
+                at = lib.parse_stamp(str(value))
+            except lib.UsageError:
+                result.append(f"{where}: SHAPE-1 at must be an RFC 3339 timestamp with an offset")
+            else:
+                if at > lib.host().clock.now_utc():
                     result.append(f"{where}: SHAPE-1 at is in the future")
-            except ValueError:
-                result.append(f"{where}: SHAPE-1 at must be a local ISO timestamp")
         elif field.type == "identity":
             if not ID_RE.match(str(value)):
                 result.append(f"{where}: SHAPE-1 identity is not an identity ID")

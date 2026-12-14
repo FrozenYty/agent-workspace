@@ -94,7 +94,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
             raise lib.Refused("handoff claim: the handoff is not pending")
         record["fm"]["state"] = "claimed"
         record["fm"]["claimed_by"] = session
-        record["fm"]["resolved_at"] = lib.now_local()
+        record["fm"]["resolved_at"] = lib.now_stamp()
         engine.save(record)
         return [
             {
@@ -110,7 +110,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         record["fm"]["state"] = "dismissed"
         record["fm"]["claimed_by"] = None
         record["fm"]["dismissed_reason"] = reason
-        record["fm"]["resolved_at"] = lib.now_local()
+        record["fm"]["resolved_at"] = lib.now_stamp()
         engine.save(record)
         return [
             {
@@ -139,7 +139,7 @@ def apply(engine, event: dict) -> None:
             record["fm"]["state"] = "dismissed"
             record["fm"]["claimed_by"] = None
             record["fm"]["dismissed_reason"] = f"task void: {payload.get('reason', '')}".strip()
-        record["fm"]["resolved_at"] = lib.now_local()
+        record["fm"]["resolved_at"] = lib.now_stamp()
         engine.save(record)
 
 
@@ -148,11 +148,11 @@ def _entries() -> Path:
 
 
 def _age_from_id(value: str) -> str:
-    return lib.view_id_time(value)
+    return lib.view_id_stamp(value)
 
 
 def _age_from_resolved(value: str | None) -> str:
-    return lib.view_time(value)
+    return lib.view_stamp(value)
 
 
 def view(engine, records: list[dict], name: str, now: str) -> list[dict]:

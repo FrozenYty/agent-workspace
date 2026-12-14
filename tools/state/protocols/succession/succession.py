@@ -63,11 +63,11 @@ def _entries() -> Path:
 
 
 def _age_from_id(value: str) -> str:
-    return lib.view_id_time(value)
+    return lib.view_id_stamp(value)
 
 
 def _age_from_resolved(value: str | None) -> str:
-    return lib.view_time(value)
+    return lib.view_stamp(value)
 
 
 def handle(engine, verb: str, argv: list[str]) -> list[dict]:
@@ -117,7 +117,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
                 "state": "accepted",
                 "accepted_by": session,
                 "synthesis": synthesis,
-                "resolved_at": lib.now_local(),
+                "resolved_at": lib.now_stamp(),
             }
         )
         engine.save(record)
@@ -131,7 +131,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         reason = _flag(argv, "reason").strip()
         if not reason:
             raise lib.UsageError("succession withdraw: --reason must not be empty")
-        record["fm"].update({"state": "withdrawn", "withdrawn_reason": reason, "resolved_at": lib.now_local()})
+        record["fm"].update({"state": "withdrawn", "withdrawn_reason": reason, "resolved_at": lib.now_stamp()})
         engine.save(record)
         return []
 

@@ -79,7 +79,7 @@ def _open(record: dict) -> None:
 
 def _append(engine, record: dict, verb: str, text: str | None = None) -> None:
     session = engine.require_session()
-    line = f"- {lib.now_local()} [{session}] {verb}"
+    line = f"- {lib.now_stamp()} [{session}] {verb}"
     if text:
         line += f": {text}"
     record["body"] = lib.append_to_section(record["body"], "Events", line)
@@ -107,17 +107,17 @@ def _last_any(events: list[dict]) -> dict | None:
 
 
 def _age_from_id(value: str) -> str:
-    return lib.view_id_time(value)
+    return lib.view_id_stamp(value)
 
 
 def _age_from_event(event: dict | None) -> str:
     if not event:
         return "?"
-    return lib.view_time(event.get("at"))
+    return lib.view_stamp(event.get("at"))
 
 
 def _age_from_resolved(value: str | None) -> str:
-    return lib.view_time(value)
+    return lib.view_stamp(value)
 
 
 def handle(engine, verb: str, argv: list[str]) -> list[dict]:
@@ -189,7 +189,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         checked = _flag(argv, "checked")
         if "->" not in checked and "→" not in checked:
             raise lib.UsageError("task finish: --checked must record 'what ran -> what came back'")
-        record["fm"].update({"progress": "done", "claimed_by": None, "waiting_for": None, "resolved_at": lib.now_local()})
+        record["fm"].update({"progress": "done", "claimed_by": None, "waiting_for": None, "resolved_at": lib.now_stamp()})
         _append(engine, record, "finish", checked)
         return []
 
@@ -197,7 +197,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         _open(record)
         _holder(engine, record)
         reason = _flag(argv, "reason")
-        record["fm"].update({"progress": "void", "claimed_by": None, "waiting_for": None, "resolved_at": lib.now_local()})
+        record["fm"].update({"progress": "void", "claimed_by": None, "waiting_for": None, "resolved_at": lib.now_stamp()})
         _append(engine, record, "cancel", reason)
         return [{"name": "task.void", "payload": {"task": value, "reason": reason}}]
 

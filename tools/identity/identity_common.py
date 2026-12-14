@@ -23,7 +23,7 @@ FILL = "<!-- fill:"
 
 
 def created(value: str) -> str:
-    return lib.view_id_time(value)
+    return lib.view_id_stamp(value)
 
 
 def history_days(config: dict) -> int:

@@ -1,3 +1,5 @@
+import re
+
 from tests.support import run_ws
 
 
@@ -11,6 +13,7 @@ def test_session_required_command_registers_the_session(workspace):
     text = ledger_text(workspace)
     assert "`session-a`" in text
     assert "| session | first_seen |" in text
+    assert re.search(r"\| `session-a` \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} \|", text)
 
 
 def test_read_only_check_does_not_register_a_session(workspace):

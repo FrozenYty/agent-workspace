@@ -5,7 +5,6 @@ from __future__ import annotations
 import re
 import sys
 sys.dont_write_bytecode = True
-from datetime import datetime, timezone
 from pathlib import Path
 
 import lib
@@ -29,11 +28,7 @@ def _root(engine) -> Path:
 
 
 def _created(value: str) -> str:
-    match = re.match(r"^SCR(\d{8})T(\d{6})Z", value)
-    if not match:
-        return "?"
-    when = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
-    return when.astimezone().isoformat(timespec="minutes")
+    return lib.view_id_stamp(value)
 
 
 def _parse_note(path: Path, fs) -> dict:

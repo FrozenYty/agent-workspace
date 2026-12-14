@@ -20,6 +20,7 @@ import host_core as host_module  # noqa: E402  (the host port has no workspace i
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+STAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 
 
 class WorkspaceError(Exception):
@@ -114,8 +115,9 @@ def host(config: dict | None = None) -> host_module.Host:
     return host_module.current_or_build(ROOT, config.get("host", {}))
 
 
-def now_local() -> str:
-    return host().clock.now_local()
+def now_stamp(precise: bool = False) -> str:
+    """The one writer: an RFC 3339 timestamp with the host's explicit offset."""
+    return host().clock.now_local(precise)
 
 
 def now_utc() -> datetime:
@@ -249,19 +251,30 @@ def id_timestamp(value: str) -> str | None:
     return match.group(1) if match else None
 
 
-def view_time(value: str | None) -> str:
-    """Format a stored local timestamp for a generated view."""
-    if not value:
-        return "?"
+def parse_stamp(value: str | None) -> datetime:
+    """Parse one RFC 3339 timestamp; a date without an offset is not a timestamp."""
+    text = str(value or "").strip()
+    if not STAMP_RE.match(text):
+        raise UsageError(f"time: {value!r} is not an RFC 3339 timestamp with seconds and an offset")
+    normalized = text[:-1] + "+00:00" if text.endswith("Z") else text
     try:
-        when = datetime.fromisoformat(str(value))
-    except (TypeError, ValueError):
+        when = datetime.fromisoformat(normalized)
+    except ValueError as exc:
+        raise UsageError(f"time: {value!r} is not a valid RFC 3339 timestamp") from exc
+    return when
+
+
+def view_stamp(value: str | None) -> str:
+    """Render a stored timestamp for a generated view: local offset, seconds."""
+    try:
+        when = parse_stamp(value)
+    except UsageError:
         return "?"
-    return when.astimezone().strftime("%Y-%m-%d %H:%M")
+    return when.astimezone().isoformat(timespec="seconds")
 
 
-def view_id_time(value: str | None) -> str:
-    """Format the UTC timestamp embedded in a record ID for a generated view."""
+def view_id_stamp(value: str | None) -> str:
+    """Render the UTC timestamp embedded in a record ID for a generated view."""
     stamp = id_timestamp(str(value or ""))
     if stamp is None:
         return "?"
@@ -269,7 +282,15 @@ def view_id_time(value: str | None) -> str:
         when = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
     except ValueError:
         return "?"
-    return when.astimezone().strftime("%Y-%m-%d %H:%M")
+    return when.astimezone().isoformat(timespec="seconds")
+
+
+def date_of(value: str | None) -> str | None:
+    """Return the local date of a stored timestamp, or None when it is not one."""
+    try:
+        return parse_stamp(value).astimezone().date().isoformat()
+    except UsageError:
+        return None
 
 
 def count_lines(pairs: list[tuple[str, int]]) -> list[str]:
