@@ -61,7 +61,7 @@ workspace tmp cache clean --all
 ## Caches and bytecode
 
 All tool caches live under `tmp/cache/<tool>/`. Python bytecode is not written at all:
-every tool sets `sys.dont_write_bytecode`, and the launchers set
+every tool sets `sys.dont_write_bytecode`, and the root wrappers set
 `PYTHONDONTWRITEBYTECODE=1`. A `__pycache__` under `tools/` is a check failure, not an
 ignore rule.
 

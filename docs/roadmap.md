@@ -8,12 +8,12 @@ is in `decisions/`.
 
 - Keep the behavior suite and the 75% coverage floor green; add a test when a
   new branch becomes risky.
-- Install the launcher for one real instance and prove `workspace --help` and
-  `workspace check` from its root.
+- Keep the root wrappers (`workspace`, `workspace.cmd`) working on both CI
+  platforms; the cross-platform wrapper test is the proof (ADR 0023).
 
 ## Next
 
-- Add the first end-to-end test: a real instance, its installed launcher, and one
+- Add the first end-to-end test: a real instance, its root wrapper, and one
   complete workflow.
 - Specialize a second host and fix the first friction it exposes.
 

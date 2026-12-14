@@ -23,7 +23,7 @@ Tests are organized by test level first.
 ```text
 tests/unit/           pure functions; no subprocess and no workspace copy
 tests/integration/    public CLI behavior in a temporary workspace
-tests/e2e/            real instance / launcher / complete workflow
+tests/e2e/            real instance / root wrapper / complete workflow
 ```
 
 Within `tests/integration/`, the subject is grouped by what the behavior is about:

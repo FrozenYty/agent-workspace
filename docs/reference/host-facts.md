@@ -10,7 +10,7 @@ runs in, not the records it keeps. The host implementation and its port list liv
 |---|---|---|
 | Host label | `[host].name` in `config.toml` | The label shown for this instance. It is descriptive; it does not select a tool or a record. |
 | Session environment | `[host].session_env` | The environment variable that carries the host session id. Unset means commands that require a session refuse. |
-| Root command | `[repo].command` | The command a launcher or shell may install for this checkout. The checkout also runs through `python tools/tools.py`. |
+| Root command | `[repo].command` | The command the root wrappers carry for this checkout. The checkout also runs through `python tools/tools.py`. |
 | ID prefix length | `[ids].prefix_length` | Length of the prefixes issued by this instance. Changing it after records exist is a migration, not a setting. |
 | Optional tools | `[tools.<name>].enabled` | Whether the kernel discovers an optional tool. A disabled tool contributes no commands and no area. |
 | Tool history window | `[tools.<name>].history_days` | The bounded window for generated history views where the tool supports it. |

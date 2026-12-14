@@ -47,15 +47,3 @@ def test_wrong_tool_order_is_rejected(workspace):
     assert result.returncode == 1
     assert "ARCH-1" in result.stdout
     assert "order" in result.stdout
-
-
-def test_missing_launcher_in_architecture_table_is_rejected(workspace):
-    path = workspace / ARCH
-    lines = [line for line in _rows(path) if not line.startswith("| launcher |")]
-    _write(path, lines)
-
-    result = _check(workspace)
-
-    assert result.returncode == 1
-    assert "ARCH-1" in result.stdout
-    assert "launcher" in result.stdout

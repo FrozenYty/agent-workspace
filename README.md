@@ -17,13 +17,17 @@ python tools/tools.py check
 python tools/tools.py spec
 ```
 
-The root command is `workspace` by default:
+The checkout ships two self-locating root wrappers, `workspace.cmd` (Windows) and `workspace`
+(POSIX). From the checkout root:
 
 ```text
-workspace state read
-workspace host check
-workspace check
+workspace state read        # cmd
+.\workspace state read      # PowerShell
+./workspace state read      # POSIX sh
 ```
+
+No PATH install is needed; `python tools/tools.py ...` always remains available, and invoking a
+wrapper from another directory still resolves this checkout.
 
 `tmp/` is runtime scratch and is gitignored. Python bytecode is never written
 by the tools.
@@ -48,6 +52,8 @@ optional-tool checks; a code or test change needs both gates.
 ```text
 AGENTS.md          the checkout-run workspace contract
 config.toml        host, root command, ids, tool enablement
+workspace           POSIX root command wrapper
+workspace.cmd       Windows root command wrapper
 docs/              explanation, reference, how-to, decisions
 .agents/state/     records of what is true now
 .agents/sessions.md  workspace-wide session ledger
@@ -66,9 +72,10 @@ run `state fold` and `identity fold`.
 ## Status
 
 The foundation is usable and checked. A real DSH instance runs on the base host
-through its session-environment binding, and the timestamp and ID standards are
-settled. The launcher install and the first end-to-end test are the next
-concrete gaps. See [docs/roadmap.md](docs/roadmap.md).
+through its session-environment binding, the root wrappers ship with the
+checkout, and the timestamp and ID standards are settled. The first end-to-end
+test and a second host are the next concrete gaps. See
+[docs/roadmap.md](docs/roadmap.md).
 
 ## License
 

@@ -12,6 +12,8 @@ agent-workspace/
 ├── AGENTS.md                the checkout-run workspace contract
 ├── README.md                what the workbench is and how to run it
 ├── config.toml              host, root command, ids, tool enablement/settings
+├── workspace                POSIX root command wrapper
+├── workspace.cmd            Windows root command wrapper
 ├── docs/                    explanation, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
 │   ├── sessions.md          workspace session ledger
@@ -27,8 +29,7 @@ agent-workspace/
 │   ├── tmp/                 scratch and cache tool
 │   ├── handbook/            optional local knowledge tool
 │   ├── identity/            optional identity tool
-│   ├── memory/              optional memory tool
-│   └── launcher/            command templates for specialized instances
+│   └── memory/              optional memory tool
 ├── tests/                   reference behavior suite: unit, integration, e2e
 ├── pytest.ini               test configuration; caches under tmp/cache
 └── tmp/                     runtime scratch, gitignored, never backed up
@@ -42,7 +43,7 @@ created only when their tool is enabled; the public template does not seed them.
 ```text
 host            filesystem, clock, environment, session (+ advisory lock)
 lib / kernel    shared record helpers, discovery, manifest validation, dispatch
-tools           host, check, state, tmp, handbook, identity, memory, launcher
+tools           host, check, state, tmp, handbook, identity, memory
 areas           .agents/state, .agents/identity, .agents/memory, .agents/handbook, tmp
 ```
 
@@ -58,7 +59,7 @@ links, STM declarations and skill packages.
 The canonical tool order is:
 
 ```text
-host, check, state, tmp, handbook, identity, memory, launcher
+host, check, state, tmp, handbook, identity, memory
 ```
 
 Required tools come first, optional tools next, and each group is ordered by tool name.
@@ -80,7 +81,6 @@ branch. The first instance of that pattern is [ADR 0003](../decisions/0003-adapt
 | handbook | Optional self-registering local knowledge | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | Optional persistent session identity and lease | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory | [tools/memory/README.md](../../tools/memory/README.md) |
-| launcher | Command templates for specialized instances | [tools/launcher/README.md](../../tools/launcher/README.md) |
 
 The kernel and shared helpers have no tool manifest; their source is
 [tools/tools.py](../../tools/tools.py) and [tools/lib.py](../../tools/lib.py).

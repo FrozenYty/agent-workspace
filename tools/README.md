@@ -15,9 +15,6 @@ tools/<name>/
 └── README.md      the tool's contract
 ```
 
-`tools/launcher/` holds the command templates used by specialized instances. See its
-[README.md](launcher/README.md).
-
 The entry is whatever `tool.toml` names. A helper module is named `<tool>_<role>.py` — for
 example `identity_views.py` or `memory_entry.py` — so that the tool's top-level imports cannot
 collide with another tool's helper. A package directory is its own namespace; modules inside it,
@@ -82,7 +79,7 @@ the printed surface.
 ## Caches
 
 - Python bytecode is never written: every tool sets `sys.dont_write_bytecode` before importing
-  its own modules, and the launchers set `PYTHONDONTWRITEBYTECODE=1`.
+  its own modules, and the root wrappers set `PYTHONDONTWRITEBYTECODE=1`.
 - A `__pycache__` or `.pyc` outside `tmp/` is a check failure, not an ignore rule.
 - Other caches live under `tmp/cache/<tool>/`. Tools default to no cache; an opt-in cache
   belongs there, never beside the source.

@@ -12,7 +12,6 @@ import lib
 ARCHITECTURE = lib.ROOT / "docs" / "reference" / "architecture.md"
 TOOLS = lib.ROOT / "tools"
 BASE = ("host", "check")
-SPECIAL = ("launcher",)
 
 
 def _documented() -> list[str]:
@@ -63,8 +62,7 @@ def problems() -> list[str]:
     base = [name for name in BASE if name in found]
     required = sorted(name for name, optional in found.items() if not optional and name not in base)
     optional = sorted(name for name, optional in found.items() if optional)
-    special = [name for name in SPECIAL if (TOOLS / name).is_dir()]
-    expected = base + required + optional + special
+    expected = base + required + optional
 
     if documented != expected:
         missing = [name for name in expected if name not in documented]

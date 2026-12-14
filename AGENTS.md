@@ -6,8 +6,8 @@ description of it, including this page, and **done means a check that can fail**
 ## Start
 
 1. Read `README.md`, this page and `docs/reference/architecture.md`.
-2. Run `python tools/tools.py state read` (or `workspace state read` when the launcher is
-   installed). Read the current view and any hand-off before writing.
+2. Run `python tools/tools.py state read` (or `workspace state read` from the checkout root; in
+   PowerShell use `.\workspace state read`). Read the current view and any hand-off before writing.
 3. Run `python tools/tools.py spec` to see the commands enabled in this instance. Run
    `python tools/tools.py check` before you change anything, so a pre-existing failure is not
    attributed to your work.

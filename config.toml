@@ -4,7 +4,7 @@
 name = "generic"
 session_env = "WORKSPACE_SESSION_ID"
 
-# The command this repository installs.
+# The root command this checkout carries.
 [repo]
 command = "workspace"
 
