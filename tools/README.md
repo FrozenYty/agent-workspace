@@ -51,9 +51,28 @@ mutates = false
 requires_session = false
 ```
 
-`description`, `optional` and command params are optional. The kernel validates the manifest,
-builds the command tree and refuses a command with no handler. `python tools/tools.py spec` renders the same
-surface a caller sees; do not maintain a second command list.
+`description`, `optional`, `base_order` and command params are optional. `optional = true` marks
+an optional tool; absent means required. `base_order` is a unique positive integer for foundation
+tools only. The kernel validates the manifest, builds the command tree and refuses a command with
+no handler.
+`python tools/tools.py spec` renders the same surface a caller sees; do not maintain a second
+command list.
+
+## Tool order
+
+Canonical order is derived from the manifests; there is no order field for ordinary tools:
+
+1. foundation tools (`base_order` present), ascending by `base_order`;
+2. other required tools (`optional` absent/false), ascending by name;
+3. optional tools (`optional = true`), ascending by name.
+
+`base_order` is a unique positive integer used only by foundation tools. New required or optional
+tools insert by name with no kernel or check change; a new foundation tool declares `base_order`.
+`optional` controls enablement only. `ARCH-1` checks the `## Tools` tables in architecture,
+README and roles (membership, order and required/optional claims), `ARCH-2` checks every tool's
+owner `README.md`, and `ARCH-3` checks the order of `[tools.<name>]` and `[ids.prefixes]` in
+`config.toml`. The policy is recorded in
+[ADR 0031](../docs/decisions/0031-tool-order-derives-from-base-order-and-names.md).
 
 ## Protocol posture
 

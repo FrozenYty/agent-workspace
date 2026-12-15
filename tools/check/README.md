@@ -11,6 +11,7 @@ tools/check/
 ├── tool.toml
 ├── check.py          aggregate runner
 ├── checks/
+│   ├── architecture.py  tool tables, owner docs and order surfaces
 │   ├── cache.py      bytecode and cache placement
 │   ├── docs.py       docs layout and ADRs
 │   ├── links.py      authored relative links
@@ -33,6 +34,10 @@ tools/check/
 - `.agents/skills/`: directory, frontmatter, body sections, resources and
   self-containment rules;
 - authored relative Markdown links: target exists and stays inside the repository.
+- the tool order contract: `ARCH-1` checks the `## Tools` tables in architecture, README and
+  roles (membership, canonical order, required/optional claims); `ARCH-2` checks every tool has
+  an owner `README.md`; `ARCH-3` checks `[tools.<name>]` and `[ids.prefixes]` in `config.toml`
+  (known names and canonical order).
 
 A broken tool check is reported as `CHECK-1` or `CHECK-2`; it does not hide the
 remaining checks. The ownership decision is recorded in

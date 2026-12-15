@@ -54,19 +54,28 @@ optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/
 aggregates every tool's checks and also checks the docs layout, caches, relative
 links, protocol/STM pairs and skill packages.
 
-The canonical tool order is:
+The canonical tool order is derived from the tool manifests:
 
 ```text
 host, check, state, tmp, handbook, identity, memory
 ```
 
-Base tools (`host`, `check`) come first, then the other required tools (`state`, `tmp`)
-alphabetically, then optional tools (`handbook`, `identity`, `memory`) alphabetically. The same
-order is used by this table, the `## Tools` tables in README and [roles.md](roles.md), `spec`,
-`--help`, and any tool menu or setup choice; where a surface lists only some tools, their relative
-canonical order is preserved. `[ids.prefixes]` and `[tools.<name>]` in `config.toml` follow the
-same rule; `memory` has no ID prefix, so it is skipped there. `ARCH-1` checks the order of the
-three documented tool tables.
+1. **Foundation tools** declare `base_order`; they come first, ascending by `base_order`
+   (`host` = 10, `check` = 20).
+2. **Other required tools** (`optional` false/absent, no `base_order`) follow alphabetically
+   (`state`, `tmp`).
+3. **Optional tools** (`optional = true`) follow alphabetically (`handbook`, `identity`,
+   `memory`).
+
+`base_order` is a unique positive integer reserved for foundation tools; ordinary tools never
+declare it, so they insert automatically by name. `optional` controls enablement, not ordering.
+The same derived order is used by this table, the `## Tools` tables in README and
+[roles.md](roles.md), `spec`, `--help`, and any tool menu or setup choice; where a surface lists
+only some tools, their relative canonical order is preserved. `[ids.prefixes]` and
+`[tools.<name>]` in `config.toml` follow the same rule; `memory` has no ID prefix, so it is
+skipped there. `ARCH-1` checks tool table membership, order and required/optional claims;
+`ARCH-2` checks every tool's owner `README.md`; `ARCH-3` checks config table and prefix-group
+names and order.
 
 A tool may be a fixed engine plus discovered adapters. The adapter manifest is the extension
 point: state protocols, memory kinds and sources, and tmp kinds add capability without a kernel

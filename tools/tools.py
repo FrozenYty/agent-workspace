@@ -92,6 +92,8 @@ def _command_from(raw: dict, handler: Callable, where: str) -> Command:
 
 def discover(config: dict) -> dict[str, Tool]:
     tools: dict[str, Tool] = {}
+    order_metadata: dict[str, tuple[int | None, bool]] = {}
+    base_orders: dict[int, str] = {}
     for manifest_path in sorted(TOOLS_DIR.glob("*/tool.toml")):
         with manifest_path.open("rb") as handle:
             data = tomllib.load(handle)
@@ -104,6 +106,17 @@ def discover(config: dict) -> dict[str, Tool]:
         if name in tools:
             raise lib.UsageError(f"{where}: duplicate tool {name!r}")
         optional = bool(data.get("optional", False))
+        base_order = data.get("base_order")
+        if base_order is not None:
+            if isinstance(base_order, bool) or not isinstance(base_order, int) or base_order <= 0:
+                raise lib.UsageError(f"{where}: base_order must be a positive integer")
+            if optional:
+                raise lib.UsageError(f"{where}: base_order is only for required tools")
+            if base_order in base_orders:
+                raise lib.UsageError(
+                    f"{where}: base_order {base_order} is already used by {base_orders[base_order]}"
+                )
+            base_orders[base_order] = name
         if optional:
             settings = config.get("tools", {}).get(name, {})
             if not settings.get("enabled", False):
@@ -141,9 +154,10 @@ def discover(config: dict) -> dict[str, Tool]:
             commands=commands,
             optional=optional,
         )
+        order_metadata[name] = (base_order, optional)
     if not tools:
         raise lib.UsageError("tools: no tool manifests found")
-    order = lib.canonical_tool_order({name: tool.optional for name, tool in tools.items()})
+    order = lib.canonical_tool_order(order_metadata)
     return {name: tools[name] for name in order}
 
 

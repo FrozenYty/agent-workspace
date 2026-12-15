@@ -7,8 +7,10 @@ in each protocol's reference or tool README.
 ## Tools
 
 Tools are listed in the canonical order defined by
-[architecture.md](architecture.md): base tools (`host`, `check`), then other required tools
-(`state`, `tmp`), then optional tools (`handbook`, `identity`, `memory`).
+[architecture.md](architecture.md): foundation tools declared by `base_order` (`host`, `check`),
+then other required tools (`state`, `tmp`), then optional tools (`handbook`, `identity`,
+`memory`). Required and optional tools insert by name; only foundation tools declare
+`base_order`.
 
 | Tool | Required? | Area | Role | Owner document |
 |---|---|---|---|---|

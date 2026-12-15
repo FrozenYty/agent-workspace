@@ -47,16 +47,16 @@ def test_root_command_requires_repo_command():
 
 
 def test_canonical_tool_order_is_base_then_required_then_optional():
-    optional_by_name = {
-        "memory": True,
-        "state": False,
-        "host": False,
-        "handbook": True,
-        "identity": True,
-        "tmp": False,
-        "check": False,
+    metadata = {
+        "memory": (None, True),
+        "state": (None, False),
+        "host": (10, False),
+        "handbook": (None, True),
+        "identity": (None, True),
+        "tmp": (None, False),
+        "check": (20, False),
     }
-    assert lib.canonical_tool_order(optional_by_name) == [
+    assert lib.canonical_tool_order(metadata) == [
         "host",
         "check",
         "state",
@@ -65,12 +65,19 @@ def test_canonical_tool_order_is_base_then_required_then_optional():
         "identity",
         "memory",
     ]
-    assert lib.canonical_tool_order({"tmp": False, "host": False, "state": False, "check": False}) == [
-        "host",
-        "check",
-        "state",
-        "tmp",
-    ]
+    assert lib.canonical_tool_order(
+        {"tmp": (None, False), "host": (10, False), "state": (None, False), "check": (20, False)}
+    ) == ["host", "check", "state", "tmp"]
+    assert lib.canonical_tool_order(
+        {
+            "host": (10, False),
+            "gate": (15, False),
+            "check": (20, False),
+            "audit": (None, False),
+            "state": (None, False),
+            "aaa": (None, True),
+        }
+    ) == ["host", "gate", "check", "audit", "state", "aaa"]
 
 
 def test_id_timestamp_accepts_a_three_letter_prefix():

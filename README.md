@@ -9,10 +9,11 @@ read it, copy what is useful, and specialize `config.toml` for an instance.
 
 ## Tools
 
-Tools follow one canonical order: base tools first (`host`, `check`), then the other required tools
-alphabetically (`state`, `tmp`), then optional tools alphabetically (`handbook`, `identity`,
-`memory`). The same order is used by `spec`, `--help`, this table and the
-[tools, areas and roles reference](docs/reference/roles.md).
+Tools follow one canonical order derived from their manifests: foundation tools first (declared by
+`base_order`; currently `host`, `check`), then the other required tools alphabetically (`state`,
+`tmp`), then optional tools alphabetically (`handbook`, `identity`, `memory`). New required or
+optional tools insert by name; a new foundation tool declares `base_order`. The same order is
+used by `spec`, `--help`, this table and the [tools, areas and roles reference](docs/reference/roles.md).
 
 | Tool | Required? | Area | What it is for |
 |---|---|---|---|

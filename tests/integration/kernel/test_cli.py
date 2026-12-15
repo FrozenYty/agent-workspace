@@ -15,6 +15,38 @@ def _help_tools(workspace) -> list[str]:
     return names
 
 
+def _add_tool(workspace, name: str, *, optional: bool = False, base_order: int | None = None) -> None:
+    directory = workspace / "tools" / name
+    directory.mkdir()
+    lines = [
+        "schema = 1",
+        f'name = "{name}"',
+        f'summary = "Temporary {name} tool."',
+        f'entry = "{name}.py"',
+        'protocol = "none"',
+    ]
+    if optional:
+        lines.append("optional = true")
+    if base_order is not None:
+        lines.append(f"base_order = {base_order}")
+    lines.extend(
+        [
+            "",
+            "[[commands]]",
+            'path = ["ping"]',
+            'summary = "Answer ping."',
+            "mutates = false",
+            "requires_session = false",
+        ]
+    )
+    directory.joinpath("tool.toml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    directory.joinpath(f"{name}.py").write_text(
+        "def ping(ctx, argv):\n    return 0\n\nHANDLERS = {('ping',): ping}\n",
+        encoding="utf-8",
+    )
+    directory.joinpath("README.md").write_text(f"# {name}\n", encoding="utf-8")
+
+
 def test_version_is_printed_without_loading_tools(workspace):
     result = run_ws(workspace, "--version", session=None)
     assert result.ok, result.stderr
@@ -54,6 +86,37 @@ def test_spec_and_help_use_canonical_tool_order(workspace):
     spec = json.loads(run_ws(workspace, "spec", session=None).stdout)
     assert [tool["name"] for tool in spec["tools"]] == expected
     assert _help_tools(workspace) == expected
+
+
+def test_new_tools_insert_by_foundation_order_and_name(workspace):
+    for tool in ("handbook", "identity", "memory"):
+        enable(workspace, tool)
+    _add_tool(workspace, "audit", optional=False)
+    _add_tool(workspace, "aaa", optional=True)
+    _add_tool(workspace, "gate", base_order=15, optional=False)
+    config = workspace / "config.toml"
+    config.write_text(
+        config.read_text(encoding="utf-8") + "\n[tools.aaa]\nenabled = true\n",
+        encoding="utf-8",
+    )
+    expected = ["host", "gate", "check", "audit", "state", "tmp", "aaa", "handbook", "identity", "memory"]
+    spec = json.loads(run_ws(workspace, "spec", session=None).stdout)
+    assert [tool["name"] for tool in spec["tools"]] == expected
+    assert _help_tools(workspace) == expected
+
+
+def test_base_order_is_only_for_required_foundation_tools(workspace):
+    _add_tool(workspace, "bad-base", optional=True, base_order=15)
+    result = run_ws(workspace, "spec", session=None)
+    assert result.returncode == 2
+    assert "base_order is only for required tools" in result.stderr
+
+
+def test_duplicate_base_order_is_rejected(workspace):
+    _add_tool(workspace, "second-base", base_order=10)
+    result = run_ws(workspace, "spec", session=None)
+    assert result.returncode == 2
+    assert "base_order 10 is already used by host" in result.stderr
 
 
 def test_unknown_tool_is_a_usage_error(workspace):

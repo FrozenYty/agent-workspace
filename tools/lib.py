@@ -25,7 +25,6 @@ ID_SUFFIX_RE = re.compile(r"^[A-Z0-9]{3}\d{8}T\d{6}Z([0-9A-Z]{4})$")
 SUFFIX_BASE = len(ALPHABET)
 SUFFIX_MAX = SUFFIX_BASE**4 - 1
 SUFFIX_WINDOW = 4096
-TOOL_BASE = ("host", "check")
 
 
 class WorkspaceError(Exception):
@@ -56,14 +55,18 @@ def root_command(config: dict) -> str:
         raise UsageError("config.toml: [repo].command is required") from exc
 
 
-def canonical_tool_order(optional_by_name: dict[str, bool]) -> list[str]:
-    """Base tools first, then other required tools, then optional tools; each group by name."""
-    base = [name for name in TOOL_BASE if name in optional_by_name]
-    required = sorted(
-        name for name, optional in optional_by_name.items() if not optional and name not in base
+def canonical_tool_order(metadata: dict[str, tuple[int | None, bool]]) -> list[str]:
+    """Foundation tools by base_order, then other required tools by name, then optional tools by name."""
+    base = sorted(
+        (base_order, name)
+        for name, (base_order, optional) in metadata.items()
+        if base_order is not None and not optional
     )
-    optional = sorted(name for name, optional in optional_by_name.items() if optional)
-    return base + required + optional
+    required = sorted(
+        name for name, (base_order, optional) in metadata.items() if base_order is None and not optional
+    )
+    optional = sorted(name for name, (base_order, optional) in metadata.items() if optional)
+    return [name for _, name in base] + required + optional
 
 
 def prefix_registry(config: dict) -> dict[str, str]:
