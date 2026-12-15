@@ -1,7 +1,7 @@
 # Memory protocol standard
 
 Memory is the second protocol surface: one single protocol, `memory-entry`, with registered kind
-and source contracts. It is optional and disabled in the public mold; when enabled it owns
+and source contracts. It is optional and disabled in the public template; when enabled it owns
 `.agents/memory/` (entries, citation ledger, session recall checklists, generated index and
 retired views). The general protocol rules are in [protocol.md](protocol.md); this page owns the
 memory-specific record, contracts, entry body, commands and checks.

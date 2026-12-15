@@ -1,6 +1,56 @@
 import re
 
-from tests.support import create_identity, run_ws
+from tests.support import create_identity, enable, fill_succession, run_ws
+
+
+def test_identity_enablement_requires_no_persona(workspace):
+    enable(workspace, "identity")
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    fold = run_ws(workspace, "identity", "fold", session=None)
+    assert fold.ok, fold.stderr
+    assert (workspace / ".agents" / "identity" / "current.md").is_file()
+
+    current = run_ws(workspace, "identity", "read", "current", session=None)
+    assert current.ok
+    assert "- Active: 0" in current.stdout
+    assert "- Dormant: 0" in current.stdout
+    listed = run_ws(workspace, "identity", "list", session=None)
+    assert listed.ok
+    assert "identity: no identities" in listed.stdout
+
+    for command in (("state", "check"), ("identity", "check"), ("check",)):
+        result = run_ws(workspace, *command, session=None)
+        assert result.ok, result.stdout + result.stderr
+
+
+def test_disabling_identity_with_succession_leaves_state_invalid(workspace):
+    identity = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", identity, session="session-a").ok
+    created = run_ws(
+        workspace,
+        "state",
+        "succession",
+        "new",
+        identity,
+        "--title",
+        "Identity relay",
+        session="session-a",
+    )
+    assert created.ok, created.stderr
+    succession = created.stdout.strip().splitlines()[-1]
+    fill_succession(workspace, succession)
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    assert run_ws(workspace, "state", "check", session=None).ok
+
+    config = workspace / "config.toml"
+    text = config.read_text(encoding="utf-8").replace(
+        "[tools.identity]\nenabled = true\n", "[tools.identity]\nenabled = false\n", 1
+    )
+    config.write_text(text, encoding="utf-8")
+
+    result = run_ws(workspace, "state", "check", session=None)
+    assert result.returncode == 1
+    assert "PARSE-1 unknown protocol 'succession'" in result.stdout
 
 
 def test_identity_views_and_show(workspace):

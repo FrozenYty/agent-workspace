@@ -37,7 +37,10 @@ tools/check/
 - the tool order contract: `ARCH-1` checks the `## Tools` tables in architecture, README and
   roles (membership, canonical order, required/optional claims); `ARCH-2` checks every tool has
   an owner `README.md`; `ARCH-3` checks `[tools.<name>]` and `[ids.prefixes]` in `config.toml`
-  (known names and canonical order).
+  (known names and canonical order); `ARCH-4` checks every optional tool's `## Enablement`
+  contract: the required H3 structure, non-empty sections, paired `[tools.<name>]`/flag blocks,
+  the Markdown policy link, and that non-optional tools do not declare it. `ARCH-4` skips code
+  fences when parsing headings and links.
 
 A broken tool check is reported as `CHECK-1` or `CHECK-2`; it does not hide the
 remaining checks. The ownership decision is recorded in

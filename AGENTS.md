@@ -5,30 +5,33 @@ description of it, including this page, and **done means a check that can fail**
 
 ## Start
 
-1. Read `README.md`, this page and `docs/reference/architecture.md`.
+1. Read `README.md`, this page and `docs/reference/architecture.md`. If the checkout is not
+   specialized yet (template defaults; see `docs/reference/optional-tools.md`), or the owner
+   asks to configure or reconfigure it, follow `docs/how-to/start.md` first; optional-tool
+   policy is `docs/reference/optional-tools.md`.
 2. Run `python tools/tools.py state read`. Read the current view and any hand-off before writing.
 3. Run `python tools/tools.py spec` to see the commands enabled in this instance. Run
    `python tools/tools.py check` before you change anything, so a pre-existing failure is not
    attributed to your work.
 4. Use `.agents/skills/` when a task matches a method. A skill is self-contained; optional
-   capabilities are checked in its `Before you start` section, not assumed.
+   capabilities are checked in its `Before you start` section, not assumed. A skill may check
+   `spec`; it never enables a tool.
 5. Read `docs/reference/host-facts.md` before changing host configuration, and
    `docs/how-to/specialize.md` before making a new instance.
-6. When a local fact or policy is needed and `handbook` is enabled, run
-   `python tools/tools.py handbook list`; the generated catalog is
-   `.agents/handbook/index.md`.
+6. Before using an area, read its owning tool's README and current view; `docs/reference/roles.md`
+   and the table below map owners to areas. Optional tools may be disabled; do not assume one is
+   present, and do not create its area or a substitute.
 
 ## Work
 
 - Read state before acting. State records the current work truth; its views are generated.
 - Declare or claim shared work through the state protocols the instance enables. Do not write over
   another session's record.
-- Put a current local fact or policy in handbook; put an evidence-backed reusable claim in memory;
-  put disposable work and caches in `tmp/`.
-- Identity is a lease, not a knowledge store. When identity is enabled, read its current view before
-  assume, release or takeover.
-- A generated view is read, not edited: state views, memory index, handbook index/routes and lease
-  views. Run the owning command.
+- Put each artifact in the area that owns it (see the table below and `docs/reference/roles.md`);
+  each owner README defines what belongs there. Do not use another tool's area as a substitute.
+- Read a tool's current view before acting on its records. A lease is not a knowledge store; when
+  a tool owns personas or leases, read its current view before assuming, releasing or taking over.
+- A generated view is read, not edited. Run the owning command.
 - One writer per generated file or shared scope. If you cannot separate two writes, sequence them.
 - Use the host for files, time and session identity. Do not read the session environment or replace
   files directly.
@@ -40,7 +43,7 @@ description of it, including this page, and **done means a check that can fail**
 
 ## Where a thing goes
 
-Tool order is canonical: `host`, `check`, `state`, `tmp`, `handbook`, `identity`, `memory`. The
+Tool order is canonical (see `docs/reference/architecture.md` and `docs/reference/roles.md`). The
 tool-owned area rows below follow it; skills and repository directories follow because they are
 not tools.
 
@@ -49,7 +52,7 @@ not tools.
 | `.agents/state/` | current work truth and its generated views | always |
 | `tmp/` | disposable work and regenerable caches | always |
 | `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key | optional |
-| `.agents/identity/` | one durable persona lease; not a knowledge store | optional |
+| `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed; not a knowledge store | optional |
 | `.agents/memory/` | evidence-backed reusable claims with review | optional |
 | `.agents/skills/` | one self-contained method per directory | always |
 | `docs/` | design explanation, reference, how-to and decisions | always |
@@ -69,11 +72,15 @@ Do not leave a stray file at the repository root.
   checks the package contract.
 - No cache beside source. Python bytecode is never written; other caches live under
   `tmp/cache/<tool>/`.
-- Optional tools are absent when disabled: they contribute no commands and no area. Do not create a
-  local substitute or copy their data into state or tmp.
+- Optional tools are off by default and enabled only by the owner's explicit choice; never infer
+  consent from a task, role, silence, or earlier setup. A disabled optional tool contributes no
+  commands and no checks; a tool that was never enabled has no area, and disabling does not delete
+  authored data. Do not create a local substitute or copy an area's data into another area.
+  Follow the owner README's `Disable and roll back`, especially where another tool's records
+  depend on a protocol it registers.
 - English is the language of the artifact and the code. The conversation may speak another
-  language; the repository does not. Handbook user documents may keep their own language; generated
-  handbook files and frontmatter stay English.
+  language; the repository does not. User-owned documents in an area whose owner README allows
+  may keep their own language; generated files and frontmatter stay English.
 
 ## Finish
 
@@ -90,9 +97,10 @@ python -B -m pytest
 ```
 
 `check` is the structural gate over the current tree. `pytest` is the reference implementation's
-behavior gate; a configured workspace that only changed config, state, memory, handbook or skills does
-not need it. Report in three parts: what changed, how it was verified, and what is left.
+behavior gate; a configured workspace that only changed config, records or skills does not need
+it. Report in three parts: what changed, how it was verified, and what is left.
 
 Design reasons live in `docs/explanation/philosophy.md` and
-`docs/explanation/tool-design.md`. The skill package contract is
-`docs/reference/skills.md`. The tool boundary lives in `tools/README.md`.
+`docs/explanation/tool-design.md`. The optional-tool policy is
+`docs/reference/optional-tools.md`; the skill package contract is
+`docs/reference/skills.md`; the tool boundary lives in `tools/README.md`.

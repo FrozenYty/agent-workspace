@@ -1,0 +1,176 @@
+# Optional tools
+
+This page owns the policy and contract for optional workspace tools. The guided procedure
+lives in [start.md](../how-to/start.md); the manual procedure lives in
+[specialize.md](../how-to/specialize.md); each optional tool's owner README owns its own
+effects and steps in `## Enablement`.
+
+## Meaning
+
+A tool is optional when its `tool.toml` declares `optional = true`. Optional tools ship
+disabled, and **whether to enable one is entirely the owner's choice**. There is no use-case
+criterion, ranking, or assistant-side judgment that turns a tool on.
+
+- `optional` controls enablement, not ordering. Order is canonical and derived from manifests;
+  see [architecture.md](architecture.md).
+- A tool that was never enabled contributes no commands, no area and no checks; a disabled tool
+  contributes no commands and no checks while its authored data remains on disk. Nothing
+  substitutes for it or copies its data elsewhere.
+- Enablement is not use. A skill's "when to use" guidance applies only after the owner has
+  enabled the tool; a skill may check `spec`, but never enables a tool, and task context never
+  authorizes enablement.
+- Enabling a tool may run commands that create empty generated areas or views. Those are not
+  authored records: setup creates no task, handoff, persona, lease, page, memory entry, use,
+  recall, or other user record.
+
+## Offer and consent
+
+The assistant offers every optional tool once per setup, in canonical order, one at a time. It
+applies the owner's choices only after the pass ends. Setup is optional and skippable, and no
+persistent setup ledger is written.
+
+Before the first offer, the assistant shows the itemized list of all optional tools (from the
+`## Tools` map), each with a neutral one-line summary of what enabling it changes, and says that
+all are off by default and the owner chooses. It never recommends, ranks, pre-selects, or infers
+consent from the task, role, silence, an ignored prompt, or an earlier setup.
+
+Each optional tool needs its own explicit yes. "Enable all" is accepted only after the itemized
+list has been shown: read back the full list and its material effects, and confirm once if it
+reverses an earlier explicit no.
+
+| Owner reply | Handling |
+|---|---|
+| **yes** | Record yes for this tool; continue to the next; do not apply yet. |
+| **no** | Record off; continue; do not ask "are you sure?". |
+| **later** | Record off for this setup; continue; do not re-ask during this setup. The owner can ask to enable it later. |
+| **default** | Leave every undecided tool off and stop asking; keep any earlier explicit yes. Apply only the explicit yeses. |
+| **all off** | Cancel all optional choices, including earlier yeses; stop; apply no optional tool. |
+| **enable all** | Only after the itemized list has been shown. Read back every tool and its material effects; if it reverses an earlier explicit no, confirm once. Apply all; stop. |
+| **you decide** | Do not choose for the owner; leave the current and undecided tools off and stop asking; keep any earlier explicit yes. The owner can ask to enable later. |
+| **what do you recommend?** | Explain effects and tradeoffs only; make no recommendation and no choice, and treat the question as no consent. The current tool stays off. |
+| **explain** | Give more detail and the owner README link; ask the current tool again. |
+| **finish / no more questions** | Apply the earlier explicit yeses; leave undecided tools off; stop. |
+| **stop / cancel setup** | Apply nothing; stop. |
+| silence or no answer | Not consent; do not enable; wait or stop. |
+
+This table governs optional tools only; the required host facts are still configured as needed
+to make the workspace usable. `stop / cancel setup` cancels the whole setup and applies nothing;
+`finish / no more questions` applies the earlier explicit yeses and the required host facts.
+
+Setup does not re-offer a tool the owner declined, and the workspace does not present setup
+automatically in later sessions. The owner can ask to enable a tool at any time; a request to
+reconfigure changes only what the owner asks for and preserves existing choices and data.
+Setup is workspace-local: do not install Python, packages, launchers or DSH, add a git remote,
+write secrets, or commit/push without the owner's request.
+
+## Setup state
+
+There is no setup ledger. A checkout is **unspecialized** only while it still matches the template
+defaults: `[host].name = "generic"`, `[host].session_env = "WORKSPACE_SESSION_ID"`,
+`[repo].command = "workspace"`, `[ids].prefix_length = 3`, no optional tool is enabled in
+`config.toml`, and no optional area exists. Any other state is **specialized**.
+
+- Unspecialized + an owner request to configure: run the setup pass in
+  [start.md](../how-to/start.md).
+- Specialized + an owner request to configure or reconfigure: change only what the owner asks
+  for (ask if the request names no change); skip the full offer pass and do not re-offer declined
+  tools. The owner can ask to enable a specific tool later.
+- Setup is never presented automatically in later sessions.
+
+If the owner kept every template default, the checkout is indistinguishable from a fresh
+template; an explicit request to run setup again may offer the optional tools again. This is a
+known consequence of having no setup ledger, not silent re-offering.
+
+## Discovery and switch
+
+- The `## Tools` tables in [README](../../README.md), [architecture.md](architecture.md), and
+  [roles.md](roles.md) list every tool in canonical order, enabled or not. `spec` and `--help`
+  list only enabled tools; do not use them to enumerate optional tools.
+- Each optional tool's owner `README.md` has one `## Enablement` section. The guided setup reads
+  that section for Effects, Enable, Verify, and Disable and roll back.
+- The switch is `[tools.<name>].enabled` in `config.toml`; `[tools]` tables keep canonical order
+  (`ARCH-3`). `optional` and the maps are checked (`ARCH-1`, `ARCH-2`, `ARCH-4`).
+- Enabling or disabling is not just a flag edit: follow the owner README's `## Enablement` steps
+  for folds, indexes, and checks. Areas are created by the owning commands, not by editing
+  `config.toml`.
+- Session-bound commands need the host's session binding (`[host].session_env`). `host check`
+  prints a `session.id` row; resolve a warning or report the limitation honestly. Never verify the
+  binding by creating a synthetic state record.
+- A desired setup is not complete until the owner README's `Verify` commands and aggregate
+  `check` pass; a command exiting 0 alone is not proof.
+
+## Enablement contract
+
+An optional tool's owner README has one `## Enablement` section, outside fenced code blocks,
+with these H3 subsections in order:
+
+| Order | Heading | What belongs there | What must not appear |
+|---|---|---|---|
+| 1 | `### Effects` | Concrete change before/after: paths/area, commands, generated views, cross-tool registrations (such as a state protocol), initial empty state, persistent data, check coverage, factual limits, and what disabling leaves behind. | Benefits, recommendations, "when to enable", or the global default-off/owner-choice policy. |
+| 2 | `### Enable` | Exact `[tools.<name>]` table with `enabled = true` and ordered steps: config edit, required folds/indexes, checks. Do not create user records. | Criteria, advice, alternatives, or a full command catalogue. |
+| 3 | `### Verify` | Copy-paste commands and the observable result that proves the state (for example `spec`, generated views, check exit codes) plus a failure signal. | "Run the checks" without an observable result, or proof based only on command success. |
+| 4 | `### Disable and roll back` | Exact `enabled = false` steps, post-disable folds and checks, what disappears, what remains or is ignored, disable versus deliberate data deletion, and partial or irreversible effects. | "Disabling deletes data", automatic cleanup, or a generic rollback promise. |
+| 5 | `### When disabled` (optional, last) | Only tool-specific off consequences not already covered above, such as another tool losing a registered protocol. | Global absent/off policy or a repeat of Effects. |
+
+Each optional tool's `## Enablement` links to this page. The policy above is written once, here;
+tool READMEs contain only tool-local facts and steps. Step-by-step prose is reviewed; `ARCH-4`
+checks the machine-checkable contract:
+
+- the tool is an optional top-level `tools/<name>/` tool;
+- exactly one `## Enablement` H2, outside code fences;
+- exactly the required H3s in order, with the optional `When disabled` last; H4 details are
+  allowed, other H3s are not;
+- every subsection has non-empty content;
+- `Enable` contains a `[tools.<name>]` block with `enabled = true`; `Disable and roll back`
+  contains a `[tools.<name>]` block with `enabled = false`;
+- `## Enablement` contains a Markdown link (outside code fences) to
+  `../../docs/reference/optional-tools.md`;
+- non-optional tools must not declare `## Enablement`.
+
+`ARCH-4` does not regex prose. A sentence that recommends enabling is a review failure, not a
+check the tool can prove.
+
+## Disabling and data
+
+Disabling is not deletion. Disabling removes the tool's commands and protocol registration; an
+authored area and its records remain on disk, and data deletion is a separate owner decision.
+Do not auto-clean or remove areas as a side effect of changing `enabled`.
+
+A tool can register protocols or records in another tool. If those records remain, disabling the
+tool can leave them unparseable. For example, enabling identity registers the state succession
+protocol; disabling identity while `SUC…` records remain makes `state check` fail. Follow the
+tool's `Disable and roll back` section: keep it enabled, or make a deliberate data/protocol
+decision with the owner. There is no generic "roll back to the template" path once records
+exist, and setup does not promise one.
+
+## Adding or changing an optional tool
+
+1. Add `tools/<name>/tool.toml` with `optional = true`, the entry module, and `README.md`.
+2. Add `## Enablement` with the H3 contract above, linking this page. Put tool-specific facts in
+   the owner README, not in the onboarding narrative.
+3. Add one row to each `## Tools` map in README, architecture, and roles (`ARCH-1` enforces
+   membership, order, and required/optional claims).
+4. If the tool has settings or ID prefixes, add them to `config.toml` in canonical order
+   (`ARCH-3`). If it owns an area, add a row to the `AGENTS.md` area table (manual today; no
+   `area` manifest field exists).
+5. Add behavior tests when a branch can fail; run `check` and pytest.
+
+The guided setup and the manual procedure do not name current optional tools or their steps; the
+maps and owner READMEs do. Adding an optional tool adds its map rows and owner README, not a
+rewrite of the setup narrative. Required and
+foundation tools add map rows but no `## Enablement`; a new foundation tool also declares
+`base_order` (see [ADR 0031](../decisions/0031-tool-order-derives-from-base-order-and-names.md)).
+
+## Checks and policy
+
+- `ARCH-1` checks the documented tool maps: membership, canonical order, and required/optional
+  claims.
+- `ARCH-2` checks that every tool has an owner `README.md`.
+- `ARCH-3` checks `config.toml` tool and prefix-group names and order.
+- `ARCH-4` checks the optional `## Enablement` contract above.
+- [ADR 0032](../decisions/0032-onboarding-is-generic-and-optional-is-owner-choice.md) records
+  the onboarding policy: the owner chooses, tools own enablement, and maps/manuals/orchestration
+  stay separate.
+
+No setup skill, translated README, generated tool map, or `area` manifest field is part of this
+policy. Those remain deliberate future choices if the evidence changes.

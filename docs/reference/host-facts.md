@@ -12,12 +12,14 @@ runs in, not the records it keeps. The host implementation and its port list liv
 | Session environment | `[host].session_env` | The environment variable that carries the host session id. Unset means commands that require a session refuse. |
 | Root identifier | `[repo].command` | The internal identifier generated views print (`workspace` by default); it is not a command to run. The entry is `python tools/tools.py`. |
 | ID prefix length | `[ids].prefix_length` | Length of the prefixes issued by this instance. Changing it after records exist is a migration, not a setting. |
-| Optional tools | `[tools.<name>].enabled` | Whether the kernel discovers an optional tool. A disabled tool contributes no commands and no area. |
-| Tool history window | `[tools.<name>].history_days` | The bounded window for generated history views where the tool supports it. |
+| Optional tools | `[tools.<name>].enabled` | Whether the kernel discovers an optional tool. A disabled optional tool contributes no commands; a never-enabled tool has no area, and disabling does not delete authored data. |
+| Optional settings | `[tools.<name>].*` | Tool-owned settings such as history windows. Each tool README owns its settings and enablement steps. |
 
-The specialization steps are in [`docs/how-to/specialize.md`](../how-to/specialize.md). Do not copy
-the template facts into an instance without checking the session variable against the harness that
-will run there.
+The guided and manual procedures are in [start.md](../how-to/start.md) and
+[specialize.md](../how-to/specialize.md). Optional enablement is the owner's explicit choice; the
+rules and the `## Enablement` contract live in
+[optional-tools.md](optional-tools.md). Do not copy the template facts into an instance without
+checking the session variable against the harness that will run there.
 
 ## Host ports
 
@@ -29,8 +31,8 @@ will run there.
 | `session` | The session id from `[host].session_env`; absent when the variable is unset. |
 | `lock` | An advisory cross-process exclusive lock. It is an extension: callers opt in; it is not a global write lock. |
 
-The host imports the Python standard library only. It knows no record, identity, memory entry or
-tool. Every other tool reaches the environment through the host, never by reading the session
+The host imports the Python standard library only. It knows no record, persona, entry or tool.
+Every other tool reaches the environment through the host, never by reading the session
 environment itself.
 
 ## Platform facts
@@ -45,12 +47,17 @@ environment itself.
 
 ## Optional capability facts
 
-- `identity` also registers the state `succession` protocol. After enabling it, run `state fold`
-  and `identity fold`, then both checks.
-- `memory` creates its area and views from `memory index`; entries then live under
-  `.agents/memory/entries/`; session recall checklists appear under `.agents/memory/recalls/` with
-  the first `memory search`.
-- With both disabled, `.agents/identity/` and `.agents/memory/` do not exist in the template.
+- Optional tools are off by default, and whether to enable one is entirely the owner's choice.
+  The tool's owner README `## Enablement` owns its effects, exact steps, verification and
+  disabling; this page does not list current optional tools or their steps.
+- Enabling a tool can register a state protocol, add commands, or create an empty area and
+  generated views through its owning commands. It does not create user records.
+- A tool that was never enabled has no commands, no area and no checks. Disabling a tool removes
+  its commands and protocol registration but does not delete existing data; follow its
+  `Disable and roll back` section. A tool that registers a protocol can make disabling unsafe
+  while records for that protocol remain.
+- With no optional tool enabled, no optional area exists in the template. Do not hand-create an
+  optional area or copy its data into another area.
 
 ## Verify the facts
 
@@ -60,5 +67,7 @@ python tools/tools.py spec
 python tools/tools.py check
 ```
 
-`host check` proves the ports the host claims. `spec` shows the commands and adapters the current
-instance actually enabled. `check` proves the tree, not the host's local assumptions.
+`host check` proves the ports the host claims and prints the `session.id` row; read that row, not
+only the exit code. `spec` shows the commands and adapters the current instance actually enabled;
+the `## Tools` maps list every tool and are the source for discovering optional tools. `check`
+proves the tree, not the host's local assumptions.

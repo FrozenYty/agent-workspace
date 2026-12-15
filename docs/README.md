@@ -14,6 +14,8 @@ question a reader has; it is not an index of every page.
 | look up the timestamp format | [reference/time.md](reference/time.md) |
 | look up the ID format and ordering | [reference/ids.md](reference/ids.md) |
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |
+| look up optional-tool policy and the Enablement contract | [reference/optional-tools.md](reference/optional-tools.md) |
+| start a new workspace with an AI assistant | [how-to/start.md](how-to/start.md) |
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
 | keep a specialization in sync with the template | [how-to/sync-with-template.md](how-to/sync-with-template.md) |
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |

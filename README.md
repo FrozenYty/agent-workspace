@@ -1,55 +1,113 @@
 # agent-workspace
 
-A personal, checkout-run workspace for one agent: state records, optional
-session identity, optional semantic memory, disposable scratch, and the checks
-that keep them honest.
+A checkout-run workspace for you and your AI assistant: durable records of current work,
+optional tool-owned areas, disposable scratch, and the checks that keep the tree honest. It is
+a workbench and a record of experience, not a Python package or a service.
 
-This is a workbench and a record of experience, not a Python package. Clone it,
-read it, copy what is useful, and specialize `config.toml` for an instance.
+> **Using an AI assistant?** Read `AGENTS.md`. If this checkout is not specialized yet (template
+> defaults), or you ask to configure or reconfigure it, follow `docs/how-to/start.md`. Optional
+> tools are off by default and only your explicit choice enables them. See the
+> [optional-tool policy](docs/reference/optional-tools.md).
+
+## What this is
+
+This is one workspace instance: a git checkout with a `config.toml`, tool-owned areas under
+`.agents/` and `tmp/`, and a behavior test suite for the reference template. The files are the
+record; there is no server, package install, or launcher.
+
+**Specializing** means choosing this checkout's host facts and optional tools in `config.toml`,
+then running the owning commands and checks. It is not a package installation and it does not
+copy another workspace's records. A human can follow [specialize.md](docs/how-to/specialize.md);
+an AI assistant uses [start.md](docs/how-to/start.md).
+
+The tools and areas are mapped in [roles.md](docs/reference/roles.md); the system map is in
+[architecture.md](docs/reference/architecture.md). Each tool's own README owns its contract,
+commands, and enablement steps.
 
 ## Tools
 
-Tools follow one canonical order derived from their manifests: foundation tools first (declared by
-`base_order`; currently `host`, `check`), then the other required tools alphabetically (`state`,
-`tmp`), then optional tools alphabetically (`handbook`, `identity`, `memory`). New required or
-optional tools insert by name; a new foundation tool declares `base_order`. The same order is
-used by `spec`, `--help`, this table and the [tools, areas and roles reference](docs/reference/roles.md).
+The tools follow one canonical order derived from their manifests: foundation tools first,
+other required tools by name, then optional tools by name. The same order is used by `spec`,
+`--help`, this table, and the other `## Tools` maps; a new required or optional tool inserts by
+name. The table is the map; each owner README is the manual.
 
 | Tool | Required? | Area | What it is for |
 |---|---|---|---|
-| host | required (base) | — | filesystem, clock, session and advisory-lock ports |
-| check | required (base) | — | aggregate check over tools, docs, caches, links, protocols and skills |
+| host | required (foundation) | — | filesystem, clock, session and advisory-lock ports |
+| check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols and skills |
 | state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views |
 | tmp | required | `tmp/` | disposable scratch and regenerable caches |
 | handbook | optional | `.agents/handbook/` | local facts, policies and files, self-registered by key |
-| identity | optional | `.agents/identity/` | one durable persona and its lease |
-| memory | optional | `.agents/memory/` | evidence-backed reusable claims with review and citations |
+| identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |
+| memory | optional | `.agents/memory/` | evidence-backed reusable claims with review, citations and recall checklists |
 
-The five areas are `state`, `tmp`, `handbook`, `identity` and `memory`; `host` and `check` are
-tools without an area.
+The `Area` column identifies the tools that own an area; tools without one are infrastructure.
+Optional tools are off by default. Whether to enable one is entirely the owner's choice; the
+assistant offers each one and never infers, preselects, or decides. The policy, discovery rules,
+and enablement contract are in [optional-tools.md](docs/reference/optional-tools.md).
 
-## Run
+## Start with your AI assistant
 
-Requires Python 3.11+ (`tomllib` is used directly).
+Copy this to your assistant; it does not need you to read the docs first:
 
 ```text
-python tools/tools.py --help
-python tools/tools.py check
-python tools/tools.py spec
+Read AGENTS.md and docs/how-to/start.md, then guide me through specializing this workspace in my language.
+Explain the tools in canonical order. Offer every optional tool one at a time, off by default, and let me choose; I can say all off, enable all, finish, or stop.
+Enable only what I explicitly choose; treat no, later, default, and "you decide" as off for undecided tools; never infer consent from my task, silence, or earlier setup.
+If I ask for advice, explain effects and tradeoffs; do not treat it as a choice.
+Apply only after the offer pass ends; do not re-offer a declined tool or write a setup ledger.
+Do not create any user record as part of setup.
+Run the checks and tell me what is true now. Do not ask me to read the docs first.
 ```
 
-`python tools/tools.py` is the entry; there is no installed command and no launcher to install.
-The examples in this repository use that form. `workspace` is the internal identifier generated
-views print, not a command to run; a user who wants a short name adds a shell alias or function
-outside the repository.
+The assistant checks the checkout, explains the tools and each optional tool's effects, asks for
+your choices one at a time, and applies only what you explicitly choose. It does not enable an
+optional tool from a task description, create sample records or personas, install operating
+system or harness software, add a git remote, write secrets, or commit/push without your request.
+You can skip optional tools or say "default" and enable them later.
 
-`tmp/` is runtime scratch and is gitignored. Python bytecode is never written
-by the tools.
+## Run it manually
 
-## Test the reference checkout
+Requires Python 3.11 or newer (`tomllib` is used directly), and a shell in the checkout root.
+There is no installed command or launcher; use the entry directly:
 
-The behavior suite is for maintainers of `agent-workspace`. It copies the tree and assumes a
-pristine template; it is not part of configuring a working workspace.
+```text
+python tools/tools.py host check
+python tools/tools.py spec
+python tools/tools.py state read
+python tools/tools.py check
+```
+
+`host check` shows the workspace ports and whether the session variable resolves; read its
+`session.id` row, not just the exit code. `spec` lists the tools and commands enabled in this
+instance. `check` is the structural gate. For the manual setup steps (host facts, optional tools,
+verification), follow [specialize.md](docs/how-to/specialize.md). The examples use
+`python tools/tools.py`; `workspace` is an internal identifier generated views print, not a
+command to run. Python bytecode is never written by the tools; runtime scratch lives in `tmp/`.
+
+## What this is not
+
+- Not a Python package, console script, service, or plugin loader; there is nothing to install.
+- Not a multi-user server, a backup product, or an auto-sync/auto-update system.
+- Not a hidden policy engine: optional tools stay off until the owner chooses them; setup creates
+  no sample records or personas to demonstrate itself.
+- Not a substitute for your harness's permissions or the owner's judgment about their own work.
+
+## Read next
+
+- [Tools, areas and roles](docs/reference/roles.md) — the ownership map and boundaries.
+- [Optional-tool policy](docs/reference/optional-tools.md) — owner choice, offer rules, and the
+  `## Enablement` contract.
+- [Start with your AI assistant](docs/how-to/start.md) — the guided setup procedure.
+- [Specialize this checkout](docs/how-to/specialize.md) — the manual procedure.
+- [System map](docs/reference/architecture.md) — layers, tools, and cross-cutting contracts.
+- [Host facts](docs/reference/host-facts.md) — what a specialization fills in.
+- [Workspace contract](AGENTS.md) — the session-facing rules.
+- [Roadmap](docs/roadmap.md) — what is still open.
+
+## For maintainers
+
+The behavior suite belongs to the reference template, not to a configured workspace:
 
 ```text
 python -m pip install -r tests/requirements.txt
@@ -57,36 +115,11 @@ python -B -m pytest
 python -B tools/tools.py check
 ```
 
-`python tools/tools.py check` is the structural gate over the current tree. `pytest` is the
-reference implementation's behavior gate. A configured workspace only needs
-`python tools/tools.py check` and its optional-tool checks; a code or test change needs both gates.
-
-## Layout
-
-```text
-AGENTS.md          the checkout-run workspace contract
-config.toml        host, internal identifier, ids, tool enablement
-docs/              explanation, reference, how-to, decisions
-.agents/state/     records of what is true now
-.agents/sessions.md  workspace-wide session ledger
-.agents/skills/    self-contained method packages
-.agents/handbook/  optional self-registering local knowledge
-tools/             kernel, host, tools and their owner READMEs
-tests/             behavior suite: unit, integration, e2e when present
-pytest.ini         test configuration; caches live under tmp/cache/pytest
-tmp/               runtime scratch, gitignored
-```
-
-`handbook`, `identity` and `memory` are the three optional tools and are disabled in this
-template. Enabling identity also registers the state succession protocol; after enabling, run
-`state fold` and `identity fold`.
-
-## Status
-
-The foundation is usable and checked. A real DSH instance runs on the base host
-through its session-environment binding, the entry is `python tools/tools.py`,
-and the timestamp and ID standards are settled. The first end-to-end test and a
-second host are the next concrete gaps. See [docs/roadmap.md](docs/roadmap.md).
+`check` is the structural gate over the current tree; pytest is the reference implementation's
+behavior gate and assumes a pristine copy. A configured workspace only needs `check` (and the
+owner-README checks named by its optional tools). CI runs both gates on the template. Design
+reasons are in [docs/explanation/philosophy.md](docs/explanation/philosophy.md) and
+[tool-design.md](docs/explanation/tool-design.md); decisions are in [docs/decisions/](docs/decisions/).
 
 ## License
 

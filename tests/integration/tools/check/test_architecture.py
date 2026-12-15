@@ -4,6 +4,7 @@ from pathlib import Path
 from tests.support import run_ws
 
 ARCH = Path("docs/reference/architecture.md")
+HANDBOOK = Path("tools/handbook/README.md")
 
 
 def _check(workspace: Path):
@@ -166,3 +167,216 @@ def test_unknown_config_tool_table_is_rejected(workspace):
 
     assert result.returncode == 1
     assert "config.toml: ARCH-3 [tools] names unknown tools" in result.stdout
+
+
+def test_optional_enablement_contract_requires_section(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace("## Enablement", "## Optional setup", 1)
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/handbook/README.md: ARCH-4 missing `## Enablement` section" in result.stdout
+
+
+def test_optional_enablement_contract_checks_h3_structure(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace("### Verify", "### Check", 1)
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/handbook/README.md: ARCH-4 Enablement H3s" in result.stdout
+
+
+def test_optional_enablement_contract_rejects_extra_h3(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace(
+        "### Effects\n", "### When to enable\n\nPick this tool when useful.\n\n### Effects\n", 1
+    )
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/handbook/README.md: ARCH-4 Enablement H3s" in result.stdout
+
+
+def test_optional_enablement_contract_rejects_empty_section(workspace):
+    path = workspace / HANDBOOK
+    lines = _rows(path)
+    verify = next(index for index, line in enumerate(lines) if line == "### Verify")
+    disable = next(index for index, line in enumerate(lines) if line == "### Disable and roll back")
+    _write(path, lines[: verify + 1] + lines[disable:])
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/handbook/README.md: ARCH-4 section 'Verify' is empty" in result.stdout
+
+
+def test_optional_enablement_contract_requires_config_flags(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace("enabled = true", "enabled = false", 1)
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert (
+        "tools/handbook/README.md: ARCH-4 Enable must contain [tools.handbook] with enabled = true"
+        in result.stdout
+    )
+
+
+def test_optional_enablement_contract_pairs_config_header_and_flag(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace(
+        "[tools.handbook]\nenabled = true", "[tools.other]\nenabled = true", 1
+    )
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert (
+        "tools/handbook/README.md: ARCH-4 Enable must contain [tools.handbook] with enabled = true"
+        in result.stdout
+    )
+
+
+def test_optional_enablement_contract_requires_disable_flag(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace("enabled = false", "enabled = true", 1)
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert (
+        "tools/handbook/README.md: ARCH-4 Disable and roll back must contain [tools.handbook] "
+        "with enabled = false" in result.stdout
+    )
+
+
+def test_optional_enablement_contract_pairs_disable_header_and_flag(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8")
+    head, tail = text.split("### Disable and roll back", 1)
+    tail = tail.replace("[tools.handbook]\nenabled = false", "[tools.other]\nenabled = false", 1)
+    path.write_text(head + "### Disable and roll back" + tail, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert (
+        "tools/handbook/README.md: ARCH-4 Disable and roll back must contain [tools.handbook] "
+        "with enabled = false" in result.stdout
+    )
+
+
+def test_optional_enablement_contract_requires_policy_link(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace(
+        "[optional-tool policy](../../docs/reference/optional-tools.md)",
+        "../../docs/reference/optional-tools.md",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/handbook/README.md: ARCH-4 Enablement must contain a Markdown link" in result.stdout
+
+
+def test_optional_enablement_contract_ignores_fenced_headings(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace(
+        "### Effects\n",
+        "```markdown\n### When to enable\nChoose when useful.\n```\n\n### Effects\n",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.ok, result.stdout + result.stderr
+
+
+def test_optional_enablement_contract_ignores_fenced_h2(workspace):
+    path = workspace / HANDBOOK
+    path.write_text(
+        path.read_text(encoding="utf-8") + "\n```markdown\n## Enablement\n```\n",
+        encoding="utf-8",
+    )
+
+    result = _check(workspace)
+
+    assert result.ok, result.stdout + result.stderr
+
+
+def test_optional_enablement_contract_allows_optional_when_disabled_last(workspace):
+    path = workspace / HANDBOOK
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        + "\n### When disabled\n\nAnother tool loses the registration.\n",
+        encoding="utf-8",
+    )
+
+    result = _check(workspace)
+
+    assert result.ok, result.stdout + result.stderr
+
+
+def test_optional_enablement_contract_requires_when_disabled_last(workspace):
+    path = workspace / HANDBOOK
+    text = path.read_text(encoding="utf-8").replace(
+        "### Disable and roll back",
+        "### When disabled\n\nAnother tool loses the registration.\n\n### Disable and roll back",
+        1,
+    )
+    path.write_text(text, encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/handbook/README.md: ARCH-4 Enablement H3s" in result.stdout
+
+
+def test_optional_enablement_contract_stops_at_next_h2(workspace):
+    path = workspace / HANDBOOK
+    path.write_text(
+        path.read_text(encoding="utf-8")
+        + "\n## Notes\n\n### Verify\n\nThis is outside Enablement.\n",
+        encoding="utf-8",
+    )
+
+    result = _check(workspace)
+
+    assert result.ok, result.stdout + result.stderr
+
+
+def test_optional_enablement_contract_rejects_duplicate_section(workspace):
+    path = workspace / HANDBOOK
+    path.write_text(path.read_text(encoding="utf-8") + "\n## Enablement\n", encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/handbook/README.md: ARCH-4 has 2 `## Enablement` sections" in result.stdout
+
+
+def test_non_optional_tool_must_not_declare_enablement(workspace):
+    path = workspace / "tools" / "host" / "README.md"
+    path.write_text(path.read_text(encoding="utf-8") + "\n## Enablement\n", encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert (
+        "tools/host/README.md: ARCH-4 non-optional tools must not declare `## Enablement`"
+        in result.stdout
+    )

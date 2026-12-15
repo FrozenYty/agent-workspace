@@ -25,5 +25,6 @@ def test_optional_tools_are_absent_by_default(workspace):
 
 
 def test_optional_areas_are_absent_by_default(workspace):
+    assert not (workspace / ".agents" / "handbook").exists()
     assert not (workspace / ".agents" / "identity").exists()
     assert not (workspace / ".agents" / "memory").exists()

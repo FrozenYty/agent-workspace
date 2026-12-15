@@ -71,8 +71,24 @@ tools insert by name with no kernel or check change; a new foundation tool decla
 `optional` controls enablement only. `ARCH-1` checks the `## Tools` tables in architecture,
 README and roles (membership, order and required/optional claims), `ARCH-2` checks every tool's
 owner `README.md`, and `ARCH-3` checks the order of `[tools.<name>]` and `[ids.prefixes]` in
-`config.toml`. The policy is recorded in
+`config.toml`. `ARCH-4` checks the `## Enablement` contract of optional tools. The order policy is
+recorded in
 [ADR 0031](../docs/decisions/0031-tool-order-derives-from-base-order-and-names.md).
+
+## Optional tools
+
+`optional = true` marks a tool as owner-chosen. Optional tools ship disabled; whether to enable
+one is entirely the owner's explicit choice, and no task, skill or assistant inference enables
+it. The offer rules, response handling, and `## Enablement` contract are owned by
+[the optional-tool policy](../docs/reference/optional-tools.md).
+
+Every optional tool's owner README has one `## Enablement` section with these H3 subsections in
+order: `Effects`, `Enable`, `Verify`, `Disable and roll back` (optional `When disabled` last).
+`Effects` states what changes and what remains; `Enable` gives the exact config and steps;
+`Verify` gives observable proof; `Disable and roll back` gives the off steps and data retention.
+The section links the policy as a Markdown link and must not contain enablement criteria;
+`ARCH-4` checks the structure, the paired `[tools.<name>]`/flag blocks, non-empty sections,
+the Markdown policy link, and that non-optional tools do not declare `## Enablement`.
 
 ## Protocol posture
 
@@ -125,7 +141,9 @@ the printed surface.
   `protocol = "none"` must not carry protocol files. See
   [`check/README.md`](check/README.md) for the `PROTO-*` and `STM-*` gates.
 - `optional = true` means the kernel discovers the tool only when
-  `[tools.<name>].enabled` is true. A disabled tool contributes no commands and no area.
+  `[tools.<name>].enabled` is true. A disabled tool contributes no commands; a never-enabled
+  tool has no area. Disabling after use does not delete authored data; follow its `Disable and
+  roll back`. An area is created by the owning command, not by editing config.
 
 ## Caches
 
@@ -145,8 +163,13 @@ the printed surface.
    contracts. A single protocol is implemented by the engine; a multi-protocol surface adds a
    module per protocol.
 4. Add an adapter directory only when the tool's engine is fixed and the domain supplies manifests.
-5. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
-6. Add a behavior test when the new branch can fail.
+5. If the tool is optional, add `## Enablement` to its README using the contract above and link
+   the optional-tool policy; `optional = true` is not enough.
+6. Add the tool to the three `## Tools` maps (README, architecture, roles), and add config/prefix
+   rows in canonical order if it has them. If it owns an area, add a row to the `AGENTS.md` area
+   table (manual today).
+7. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
+8. Add a behavior test when the new branch can fail.
 
 If the tool needs another tool's internals, the boundary is wrong: move the shared help into
 `lib`, or keep the capability in its owner. A one-off task, a document or a second spelling of an

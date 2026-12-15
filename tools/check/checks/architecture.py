@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 sys.dont_write_bytecode = True
+import re
 import tomllib
 from pathlib import Path
 
@@ -18,6 +19,9 @@ DOCUMENTS = (
     ("docs/reference/roles.md", ROLES),
 )
 TOOLS = lib.ROOT / "tools"
+ENABLEMENT_SECTIONS = ("Effects", "Enable", "Verify", "Disable and roll back")
+OPTIONAL_ENABLEMENT_SECTION = "When disabled"
+POLICY_LINK = "../../docs/reference/optional-tools.md"
 
 
 def _documented(path: Path) -> tuple[list[str], dict[str, str]]:
@@ -151,6 +155,127 @@ def _owner_document_problems() -> list[str]:
     return issues
 
 
+def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
+    """Return (line index, level, text) for ATX headings outside fenced code blocks."""
+    headings: list[tuple[int, int, str]] = []
+    fence: tuple[str, int] | None = None
+    for index, line in enumerate(lines):
+        fence_match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence is None:
+            if fence_match:
+                marker = fence_match.group(1)
+                info = fence_match.group(2)
+                if not (marker[0] == "`" and "`" in info):
+                    fence = (marker[0], len(marker))
+                    continue
+        else:
+            if (
+                fence_match
+                and fence_match.group(1)[0] == fence[0]
+                and len(fence_match.group(1)) >= fence[1]
+                and fence_match.group(2).strip() == ""
+            ):
+                fence = None
+            continue
+        heading = re.match(r"^ {0,3}(#{1,6})(?:[ \t]+(.*?))?[ \t]*#*[ \t]*$", line)
+        if heading:
+            headings.append((index, len(heading.group(1)), (heading.group(2) or "").strip()))
+    return headings
+
+
+def _enablement_h2s(lines: list[str]) -> list[int]:
+    return [index for index, level, text in _headings(lines) if level == 2 and text == "Enablement"]
+
+
+def _config_flag(content: str, name: str, value: str) -> bool:
+    header = re.compile(rf"^\s*\[tools\.{re.escape(name)}\]\s*(?:#.*)?$")
+    flag = re.compile(rf"^\s*enabled\s*=\s*{value}\s*(?:#.*)?$")
+    in_block = False
+    for line in content.splitlines():
+        if re.match(r"^\s*\[", line):
+            in_block = bool(header.match(line))
+            continue
+        if in_block and flag.match(line):
+            return True
+    return False
+
+
+def _markdown_link_targets(lines: list[str], start: int, end: int) -> list[str]:
+    targets: list[str] = []
+    fence: tuple[str, int] | None = None
+    for line in lines[start + 1 : end]:
+        fence_match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+        if fence is None:
+            if fence_match:
+                marker = fence_match.group(1)
+                if not (marker[0] == "`" and "`" in fence_match.group(2)):
+                    fence = (marker[0], len(marker))
+                    continue
+        else:
+            if (
+                fence_match
+                and fence_match.group(1)[0] == fence[0]
+                and len(fence_match.group(1)) >= fence[1]
+                and fence_match.group(2).strip() == ""
+            ):
+                fence = None
+            continue
+        clean = re.sub(r"`[^`]*`", "", line)
+        targets.extend(re.findall(r"\]\(([^)\s]+)\)", clean))
+    return targets
+
+
+def _enablement_problems(name: str, path: Path) -> list[str]:
+    relative = f"tools/{name}/README.md"
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError as exc:
+        return [f"{relative}: ARCH-4 unreadable owner README: {exc}"]
+    headings = _headings(lines)
+    enablements = _enablement_h2s(lines)
+    if not enablements:
+        return [f"{relative}: ARCH-4 missing `## Enablement` section"]
+    if len(enablements) > 1:
+        return [f"{relative}: ARCH-4 has {len(enablements)} `## Enablement` sections, expected one"]
+    start = enablements[0]
+    end = next(
+        (index for index, level, _ in headings if index > start and level <= 2),
+        len(lines),
+    )
+    h3 = [(index, text) for index, level, text in headings if start < index < end and level == 3]
+    names = [text for _, text in h3]
+    expected = list(ENABLEMENT_SECTIONS)
+    with_optional = expected + [OPTIONAL_ENABLEMENT_SECTION]
+    issues: list[str] = []
+    if names not in (expected, with_optional):
+        issues.append(
+            f"{relative}: ARCH-4 Enablement H3s are {names!r}, expected {expected!r} "
+            f"with optional {OPTIONAL_ENABLEMENT_SECTION!r} last"
+        )
+    contents: dict[str, str] = {}
+    for position, (line_index, text) in enumerate(h3):
+        next_index = h3[position + 1][0] if position + 1 < len(h3) else end
+        content = "\n".join(lines[line_index + 1 : next_index])
+        contents[text] = content
+        if not content.strip():
+            issues.append(f"{relative}: ARCH-4 section {text!r} is empty")
+    if POLICY_LINK not in _markdown_link_targets(lines, start, end):
+        issues.append(
+            f"{relative}: ARCH-4 Enablement must contain a Markdown link to {POLICY_LINK}"
+        )
+    enable = contents.get("Enable", "")
+    if not _config_flag(enable, name, "true"):
+        issues.append(
+            f"{relative}: ARCH-4 Enable must contain [tools.{name}] with enabled = true"
+        )
+    disable = contents.get("Disable and roll back", "")
+    if not _config_flag(disable, name, "false"):
+        issues.append(
+            f"{relative}: ARCH-4 Disable and roll back must contain [tools.{name}] with enabled = false"
+        )
+    return issues
+
+
 def _config_problems(expected: list[str]) -> list[str]:
     issues: list[str] = []
     config = lib.load_config()
@@ -186,4 +311,19 @@ def problems() -> list[str]:
     issues.extend(_tool_table_problems(found, expected))
     issues.extend(_owner_document_problems())
     issues.extend(_config_problems(expected))
+    for name, (_, optional) in sorted(found.items()):
+        readme = TOOLS / name / "README.md"
+        if not readme.is_file():
+            continue
+        if optional:
+            issues.extend(_enablement_problems(name, readme))
+            continue
+        try:
+            lines = readme.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        if _enablement_h2s(lines):
+            issues.append(
+                f"tools/{name}/README.md: ARCH-4 non-optional tools must not declare `## Enablement`"
+            )
     return issues

@@ -1,35 +1,51 @@
 # Tools, areas and roles
 
-This page maps the workspace's tools to the areas they own and their owner documents. The layers
-and file tree live in [architecture.md](architecture.md); record fields, states and commands live
-in each protocol's reference or tool README.
+This page maps the workspace's tools to the areas they own and their owner documents. The system
+layers and file tree live in [architecture.md](architecture.md); record fields, states and
+commands live in each protocol reference or tool README.
 
 ## Tools
 
-Tools are listed in the canonical order defined by
-[architecture.md](architecture.md): foundation tools declared by `base_order` (`host`, `check`),
-then other required tools (`state`, `tmp`), then optional tools (`handbook`, `identity`,
-`memory`). Required and optional tools insert by name; only foundation tools declare
-`base_order`.
+The table is the current map, in canonical order: foundation tools first, other required tools by
+name, then optional tools by name. Required and optional tools insert by name; only foundation
+tools declare `base_order` (see [architecture.md](architecture.md)). A tool without an Area owns
+no area. The map lists every tool, enabled or not; `spec` lists only enabled tools.
 
 | Tool | Required? | Area | Role | Owner document |
 |---|---|---|---|---|
-| host | required (base) | — | Filesystem, clock, environment, session and advisory-lock ports. | [tools/host/README.md](../../tools/host/README.md) |
-| check | required (base) | — | Aggregates tool checks and the repository contracts; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
+| host | required (foundation) | — | Filesystem, clock, environment, session and advisory-lock ports. | [tools/host/README.md](../../tools/host/README.md) |
+| check | required (foundation) | — | Aggregates tool checks and the repository contracts; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
 | state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views. | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | required | `tmp/` | Disposable scratch entries and regenerable caches; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | handbook | optional | `.agents/handbook/` | User-owned local facts, policies and files, self-registered by key. | [tools/handbook/README.md](../../tools/handbook/README.md) |
-| identity | optional | `.agents/identity/` | One durable persona, its card and lease; not a knowledge store. | [tools/identity/README.md](../../tools/identity/README.md) |
+| identity | optional | `.agents/identity/` | Durable persona cards and their session lease; a session is anonymous until it assumes one. | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | optional | `.agents/memory/` | Evidence-backed reusable claims with review, citations and session recall checklists. | [tools/memory/README.md](../../tools/memory/README.md) |
 
-The five areas are `state`, `tmp`, `handbook`, `identity` and `memory`, in that order. `host` and
-`check` are tools without an area.
+The Role column is a map, not a manual: the owner README and the protocol reference own the exact
+shape, commands and refusals. Optional tools are off by default and are enabled only by the
+owner's explicit choice; see the [optional-tool policy](optional-tools.md).
 
 ## Ownership
 
 - Each tool owns its area, commands and checks; it does not import another tool's internals.
-- `state` and `tmp` always exist. Optional areas are created only when their tool is enabled and
-  stay absent when disabled.
+- `state` and `tmp` always exist. An optional area exists only after its tool is enabled and its
+  owning command creates it; a tool that was never enabled has no area. Disabling a tool removes
+  its commands and protocol registration, but does not delete an already authored area or its
+  records. Data deletion is a separate owner decision; follow the tool README's
+  `Disable and roll back`.
 - Records are authored or appended through their owning tool; generated views are read, never
-  hand-edited.
-- Skills are methods, not tools; `check` is the aggregate gate, and `host` exposes the base ports.
+  hand-edited. Use the host for files, time and session identity.
+- Skills are methods, not tools. The tool map, skill packages and repository directories are
+  separate inventories; adding a skill does not add a tool or an area.
+- `check` is the aggregate gate and `host` exposes the base ports. A tool's owner README is the
+  source for enablement effects, steps, verification and disabling; the
+  [optional-tool policy](optional-tools.md) owns the owner-choice rules.
+
+## Distinctions
+
+- An area is a tool's property, not a generic bucket. Do not copy one tool's data into another
+  area, or create a local substitute for a disabled tool.
+- Current work truth belongs to the state records; other durable records and disposable scratch
+  belong to their owners in the table. Each owner README defines its own record rules.
+- A generated view is a convenience over authored records; when it disagrees with its owner
+  command, run the command rather than editing the view.

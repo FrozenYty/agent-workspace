@@ -157,5 +157,7 @@ ID. A green run reports what `HIST` could not verify from the tree.
 4. Run `python tools/tools.py check` and pytest; `spec` renders the resulting command surface.
 5. Add a behavior test for every new branch that can fail.
 
-A protocol is optional only when its tool is optional; disabling the tool removes its commands,
-area and protocol. A disabled optional tool does not create a substitute or copy its data.
+A protocol is optional only when its tool is optional; disabling the tool removes its commands
+and protocol registration, but leaves an authored area and its records in place. Records that
+refer to a removed protocol may no longer parse; follow the owner README's `Disable and roll
+back`. A disabled optional tool does not create a substitute or copy its data.

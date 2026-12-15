@@ -3,6 +3,8 @@
 A specialization is one configured checkout: its own `config.toml`, optional areas and session
 binding. It is not a package install and it does not copy another workspace's records.
 
+This page is the manual procedure and command reference. If an AI assistant is running the setup,
+it follows [start.md](start.md); both use the [optional-tool policy](../reference/optional-tools.md).
 To take a change that is true for every instance back to the template, see
 [sync a generic change back to the template](sync-with-template.md).
 
@@ -12,10 +14,13 @@ To take a change that is true for every instance back to the template, see
 - A fresh clone of this repository, or a deliberate copy of the template.
 - If copying instead of cloning, exclude `.git`, the root `tmp/`, `__pycache__` and
   `.pytest_cache`; keep `tools/tmp/`.
-- Read [`docs/reference/host-facts.md`](../reference/host-facts.md) first.
+- Read [`host-facts.md`](../reference/host-facts.md) and the
+  [optional-tool policy](../reference/optional-tools.md).
 - Know which harness will provide the session environment variable.
 - Do not install `tests/requirements.txt`: the behavior suite belongs to maintainers, not to a
   configured workspace.
+- Do not create records, personas, pages or entries to "test" the setup. Read-only verification
+  is enough; an empty state is valid.
 
 ## Choose the workspace facts
 
@@ -27,46 +32,41 @@ name = "<workspace label>"
 session_env = "<the harness variable>"
 
 [repo]
-command = "<the command this checkout installs>"
+command = "workspace"
 ```
 
 - `host.name` is a label, not a dispatcher.
 - `session_env` must be the exact variable the harness sets. If it is wrong, every
-  `requires_session` command refuses.
+  `requires_session` command refuses. `host check` reports a `session.id` row; a warning there
+  means the binding is unresolved.
 - `repo.command` is the internal identifier generated views print (`workspace` by default); it is
-  not a command to run. The entry is `python tools/tools.py`; a short name is the user's own shell
-  alias or function, outside the repository.
-
-Do not add a `[features]` table. Each tool owns its own settings under `[tools.<name>]`.
+  not a command to run. The entry is `python tools/tools.py`; a short name is the owner's own
+  shell alias or function, outside the repository.
+- Leave `[ids].prefix_length` and tool history windows at their current values unless the owner
+  asks to change them. Do not add a `[features]` table; each tool owns its settings under
+  `[tools.<name>]`.
 
 ## Decide the optional tools
 
-The template ships with the three optional tools disabled, in canonical optional order
-(`handbook`, `identity`, `memory`):
+The `## Tools` table in [README](../../README.md) is the map: rows marked `optional` are the
+optional tools, in canonical order. Whether to enable one is entirely the owner's choice. There
+is no use-case criterion, no required rationale and no assistant-side selection:
 
-```toml
-[tools.handbook]
-enabled = false
-
-[tools.identity]
-enabled = false
-
-[tools.memory]
-enabled = false
-```
-
-Enable one only when the workspace has a real use for it, and offer or decide them in canonical
-order: `handbook`, `identity`, `memory`. When enabling:
-
-- handbook: run `python tools/tools.py handbook index` once, then author pages under
-  `.agents/handbook/entries/`; the tool README owns the page shape and commands;
-- identity: run `python tools/tools.py state fold`, then
-  `python tools/tools.py identity fold`, then both checks;
-- memory: run `python tools/tools.py memory index`, then
-  `python tools/tools.py memory check`.
-
-The exact effects are in [`docs/reference/architecture.md`](../reference/architecture.md) and the
-tool's own README. A disabled optional tool must leave no area behind.
+- The owner may enable, skip, postpone, or enable all after seeing the itemized list; `spec`
+  lists only enabled tools, so read the map rather than `spec` to discover options.
+- For a manual setup, decide only the tools the owner chooses. For an assistant-led setup, follow
+  [start.md](start.md) and the reply rules in
+  [optional-tools.md](../reference/optional-tools.md).
+- A tool that was never chosen stays off and has no commands or area. Do not create its area,
+  generated views or placeholders by hand, and do not copy its data elsewhere.
+- For each chosen tool, follow its owner README's `## Enablement`: the exact config switch, folds,
+  indexes and checks, plus its `Verify` and `Disable and roll back` sections. Areas and views are
+  created by those owning commands, not by editing `config.toml`.
+- Enabling does not create user records. Empty generated areas/views are allowed.
+- Disabling is not deletion. Disabling a tool removes its commands and protocol registration;
+  authored data remains unless the owner deliberately removes it. Some tools have cross-tool
+  records that make a simple disable unsafe; follow their `Disable and roll back` instructions
+  rather than assuming a clean rollback to the template.
 
 ## Verify the host
 
@@ -74,52 +74,42 @@ tool's own README. A disabled optional tool must leave no area behind.
 python tools/tools.py host check
 ```
 
-Every base port should be `ok`. A session warning is acceptable only if the harness genuinely has
-no session id for this run.
+Every base port should be `ok`. Read the `session.id` row, not only the exit code:
+
+- `ok` with a session id means the binding resolves for this run.
+- `warn` means the harness variable is unset or misnamed. Resolve `[host].session_env` with the
+  owner, or report the limitation honestly; do not create a synthetic record to prove the
+  binding and do not require a `requires_session` write command for setup.
 
 ## Verify the workspace
 
 ```text
+python tools/tools.py spec
+python tools/tools.py state read
 python tools/tools.py check
 ```
 
-`check` proves the layout, contracts and enabled tools. A green check is necessary, not sufficient;
-the smoke step below still matters.
-
-Do not run pytest here. The behavior suite is for a clean reference checkout and assumes a pristine
-template; a configured workspace is verified by `check`, the optional-tool checks and the smoke
-step.
-
-## Smoke the workspace
-
-```text
-python tools/tools.py spec
-python tools/tools.py state read
-```
-
-`spec` should list only the tools and commands enabled in this workspace. `state read` should print
-the current view; an empty state is valid at the start.
-
-Make one real state record and one hand-off through the enabled state protocol, then run `check`
-again. This proves the session binding, not just the file layout.
+- `spec` must list exactly the tools and commands enabled in this workspace.
+- `state read` prints the current view; an empty state is valid at the start.
+- Run the `Verify` commands in each enabled tool's `## Enablement` and read their observable
+  result.
+- `check` proves the layout, contracts and enabled tools; it must exit 0. It is necessary, not a
+  substitute for the owner README checks. Do not edit generated views to make it pass.
+- Do not run pytest for a configuration-only specialization. The behavior suite is for a clean
+  reference checkout and assumes a pristine template; a configured workspace is verified by
+  read-only checks and the enabled tools' `Verify` steps. If code or tests changed, AGENTS.md
+  requires pytest.
 
 ## Done when
 
-- `host check` has no base failure;
-- `check` exits 0;
-- `spec` reflects exactly the chosen optional tools;
-- the session id resolves for a `requires_session` command;
-- no optional area exists for a disabled tool;
-- the workspace facts are committed in `config.toml`, not only in a conversation.
-
-## Roll back to the template
-
-To return to the template:
-
-1. disable the optional tools in `config.toml`;
-2. keep or remove their authored areas deliberately, never as a side effect of the config change;
-3. run `check` again;
-4. do not import another workspace's generated views.
-
-The template's value is that a fresh checkout is already coherent; a specialization is a set of
-explicit choices, not a pile of local edits.
+- [ ] The host facts and chosen optional tool switches are in `config.toml`, in canonical order.
+- [ ] `host check` has no base failure, and its `session.id` row is `ok` or the limitation is
+      explicitly reported.
+- [ ] `spec` reflects exactly the chosen optional tools; no disabled optional tool appears.
+- [ ] Each enabled tool's `Verify` passes and `check` exits 0.
+- [ ] No optional area exists for a tool that was never enabled.
+- [ ] No user record of any kind was created to prove the setup; empty generated views are the
+      only new empty artifacts.
+- [ ] The owner knows what is enabled, what remains empty, and how to disable each enabled tool.
+- [ ] Changes are in `config.toml` and the working tree; commit only when the owner asks, and do
+      not add a remote, install software, or write secrets.

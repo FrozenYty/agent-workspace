@@ -3,6 +3,9 @@
 Identity gives a session one persistent, named identity and records which
 session currently holds it. It is not state, memory or tmp.
 
+Identity is optional. Enabling it does not require or create a persona; a
+session is anonymous until it assumes one.
+
 ## Model
 
 ```text
@@ -18,8 +21,9 @@ entries and generated views only.
 
 ## Area
 
-The area is created when the tool is enabled; the public template does not seed
-it.
+The public template does not seed this area. When identity is enabled,
+`identity fold` creates the area and its generated views; `identity new` writes
+the first card.
 
 ```text
 .agents/identity/
@@ -155,12 +159,90 @@ new session:
 
 ## Enablement
 
+See the [optional-tool policy](../../docs/reference/optional-tools.md).
+
+### Effects
+
+- Adds the `identity` commands and the owner of `.agents/identity/`.
+- Registers the state `succession` protocol: the state tool gains its commands,
+  records and views. Applying or removing that registration changes the state
+  views; run `state fold` when it changes and `state check` after.
+- `identity fold` creates `.agents/identity/` and its generated `current.md` and
+  `history.md`; `identity new` writes the first persona card. Enabling creates no
+  persona and no lease, requires no existing persona, and leaves the session
+  anonymous.
+- Persona cards and lease entries are authored data. `history_days` bounds the
+  generated history window.
+- Disabling removes the commands and the state `succession` registration, but
+  leaves cards, lease entries and the area on disk. If `.agents/state/entries/`
+  contains any `SUC…` succession record, that record refers to a protocol that
+  is no longer registered and `state check` fails until the owner resolves it;
+  do not disable in that state without a deliberate decision.
+
+### Enable
+
+After the owner explicitly chooses to enable it, set:
+
 ```toml
 [tools.identity]
 enabled = true
 history_days = 30
 ```
 
-The public default is disabled. Enabling identity also registers the state
-succession protocol. After enabling, run `state fold` (the protocol set changed),
-then `identity fold`; run both checks before use.
+Then run, in order:
+
+```text
+python tools/tools.py state fold
+python tools/tools.py identity fold
+python tools/tools.py state check
+python tools/tools.py identity check
+python tools/tools.py check
+```
+
+Enabling does not create a persona or lease: do not run `identity new` or
+`identity assume` as part of enablement.
+
+After enabling, creating or assuming a persona is governed by the
+[identity-lifecycle skill](../../.agents/skills/identity-lifecycle/SKILL.md);
+it is not part of enablement and is used only when the owner asks.
+
+### Verify
+
+- `python tools/tools.py spec` lists the identity commands and the state
+  succession commands.
+- `.agents/identity/current.md` and `.agents/identity/history.md` exist;
+  `python tools/tools.py identity read current` shows no active lease (the
+  session is anonymous); with no cards, `python tools/tools.py identity list`
+  prints `identity: no identities`.
+- `python tools/tools.py identity check`, `python tools/tools.py state check` and
+  `python tools/tools.py check` exit 0.
+- Before a later `identity assume`, confirm the session binding with
+  `python tools/tools.py host check` and read its `session.id` row; do not create
+  a synthetic record to prove it.
+- A failure signal is a missing view, a check problem, or identity/succession
+  absent from `spec` after the config edit and folds.
+
+### Disable and roll back
+
+First check whether `.agents/state/entries/` contains any `SUC…` succession
+records:
+
+- If it does, do not simply disable identity: the succession records would refer
+  to a protocol that is no longer registered and `state check` would fail. Keep
+  identity enabled, or make a deliberate data/protocol decision with the owner;
+  there is no automatic migration or cleanup.
+- If it does not, set `enabled = false` under `[tools.identity]` (keeping the
+  other settings), then run `state fold`, `state check` and `check`:
+
+  ```toml
+  [tools.identity]
+  enabled = false
+  ```
+
+  The commands and succession registration are removed; cards, lease entries and
+  the area remain on disk unless the owner deliberately removes them. Disabling
+  never deletes them.
+
+Re-enabling follows the **Enable** steps again. If any lease is active or any
+card matters for continuity, use the identity-lifecycle skill to release or
+transfer deliberately; treat disabling as an ownership decision, not a rollback.

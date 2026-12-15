@@ -10,7 +10,7 @@ This page explains why the tool layer is shaped the way it is; the local contrac
 host       standard-library ports: files, clock, environment, session, lock
 kernel     discovery, manifest validation, command tree, dispatch
 tools      programs that own commands and checks
-areas      state, identity, memory, tmp
+areas      state, tmp, and optional tool-owned areas
 ```
 
 The host knows no record, identity or tool. The kernel knows no domain rule. A tool may use the host
@@ -81,12 +81,17 @@ in [`tools/README.md`](../../tools/README.md).
 
 ## Optional capabilities
 
-A tool may declare `optional = true` and be enabled in `config.toml`. A disabled optional tool
-contributes no commands and no area. The absence is real: another tool must not create its files,
-copy its data into state, or pretend the capability exists.
+A tool may declare `optional = true` and be enabled in `config.toml` by the owner's explicit
+choice. A disabled optional tool contributes no commands and no checks; a never-enabled tool has
+no area, and disabling does not delete an existing area. The absence of a never-enabled capability
+is real: another tool must not create its files, copy its data into state, or pretend the
+capability exists.
 
-Optionality is visible through `python tools/tools.py spec` and the tool's own help. It is not encoded in a
-record's name, a skill's name or a fallback directory.
+The `## Tools` maps list every tool, enabled or not; `spec` and `--help` list only enabled
+tools. Optionality is not encoded in a record's name, a skill's name or a fallback directory.
+Each optional tool's owner README owns its effects, steps and disabling; the policy and
+`## Enablement` contract are in
+[`optional-tools.md`](../reference/optional-tools.md).
 
 ## What does not belong here
 
