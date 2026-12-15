@@ -33,7 +33,7 @@ agent-workspace/
 └── tmp/                     runtime scratch, gitignored, never backed up
 ```
 
-Optional areas (`.agents/identity/`, `.agents/memory/`, `.agents/handbook/`) are
+Optional areas (`.agents/handbook/`, `.agents/identity/`, `.agents/memory/`) are
 created only when their tool is enabled; the public template does not seed them.
 
 ## Layers
@@ -42,7 +42,7 @@ created only when their tool is enabled; the public template does not seed them.
 host            filesystem, clock, environment, session (+ advisory lock)
 lib / kernel    shared record helpers, discovery, manifest validation, dispatch
 tools           host, check, state, tmp, handbook, identity, memory
-areas           .agents/state, .agents/identity, .agents/memory, .agents/handbook, tmp
+areas           .agents/state, tmp, .agents/handbook, .agents/identity, .agents/memory
 ```
 
 `host` imports the standard library only and knows no workspace record, identity
@@ -60,9 +60,13 @@ The canonical tool order is:
 host, check, state, tmp, handbook, identity, memory
 ```
 
-Required tools come first, optional tools next, and each group is ordered by tool name.
-The same order is used by this table, the `tools/` tree, `[ids.prefixes]` and
-`[tools.<name>]` in `config.toml`. `memory` has no ID prefix, so it is skipped there.
+Base tools (`host`, `check`) come first, then the other required tools (`state`, `tmp`)
+alphabetically, then optional tools (`handbook`, `identity`, `memory`) alphabetically. The same
+order is used by this table, the `## Tools` tables in README and [roles.md](roles.md), `spec`,
+`--help`, and any tool menu or setup choice; where a surface lists only some tools, their relative
+canonical order is preserved. `[ids.prefixes]` and `[tools.<name>]` in `config.toml` follow the
+same rule; `memory` has no ID prefix, so it is skipped there. `ARCH-1` checks the order of the
+three documented tool tables.
 
 A tool may be a fixed engine plus discovered adapters. The adapter manifest is the extension
 point: state protocols, memory kinds and sources, and tmp kinds add capability without a kernel

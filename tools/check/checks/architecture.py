@@ -1,4 +1,4 @@
-"""Architecture tool table: completeness and canonical order."""
+"""Tool tables: completeness and canonical order across architecture, README and roles."""
 
 from __future__ import annotations
 
@@ -10,14 +10,20 @@ from pathlib import Path
 import lib
 
 ARCHITECTURE = lib.ROOT / "docs" / "reference" / "architecture.md"
+README = lib.ROOT / "README.md"
+ROLES = lib.ROOT / "docs" / "reference" / "roles.md"
+DOCUMENTS = (
+    ("docs/reference/architecture.md", ARCHITECTURE),
+    ("README.md", README),
+    ("docs/reference/roles.md", ROLES),
+)
 TOOLS = lib.ROOT / "tools"
-BASE = ("host", "check")
 
 
-def _documented() -> list[str]:
-    if not ARCHITECTURE.exists():
+def _documented(path: Path) -> list[str]:
+    if not path.exists():
         return []
-    lines = ARCHITECTURE.read_text(encoding="utf-8").splitlines()
+    lines = path.read_text(encoding="utf-8").splitlines()
     names: list[str] = []
     in_tools = False
     for line in lines:
@@ -55,24 +61,21 @@ def _manifests() -> tuple[dict[str, bool], list[str]]:
 
 def problems() -> list[str]:
     found, issues = _manifests()
-    documented = _documented()
-    if not documented:
-        return issues + ["docs/reference/architecture.md: ARCH-1 Tools table is missing"]
+    expected = lib.canonical_tool_order(found)
 
-    base = [name for name in BASE if name in found]
-    required = sorted(name for name, optional in found.items() if not optional and name not in base)
-    optional = sorted(name for name, optional in found.items() if optional)
-    expected = base + required + optional
-
-    if documented != expected:
-        missing = [name for name in expected if name not in documented]
-        extra = [name for name in documented if name not in expected]
-        issues.append(
-            "docs/reference/architecture.md: ARCH-1 tool table order is "
-            f"{documented!r}, expected {expected!r}"
-            + (f"; missing {missing!r}" if missing else "")
-            + (f"; extra {extra!r}" if extra else "")
-        )
-    if len(set(documented)) != len(documented):
-        issues.append("docs/reference/architecture.md: ARCH-1 tool table repeats a tool")
+    for relative, path in DOCUMENTS:
+        documented = _documented(path)
+        if not documented:
+            issues.append(f"{relative}: ARCH-1 Tools table is missing")
+            continue
+        if documented != expected:
+            missing = [name for name in expected if name not in documented]
+            extra = [name for name in documented if name not in expected]
+            issues.append(
+                f"{relative}: ARCH-1 tool table order is {documented!r}, expected {expected!r}"
+                + (f"; missing {missing!r}" if missing else "")
+                + (f"; extra {extra!r}" if extra else "")
+            )
+        if len(set(documented)) != len(documented):
+            issues.append(f"{relative}: ARCH-1 tool table repeats a tool")
     return issues

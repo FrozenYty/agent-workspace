@@ -40,14 +40,18 @@ description of it, including this page, and **done means a check that can fail**
 
 ## Where a thing goes
 
+Tool order is canonical: `host`, `check`, `state`, `tmp`, `handbook`, `identity`, `memory`. The
+tool-owned area rows below follow it; skills and repository directories follow because they are
+not tools.
+
 | Area | Holds | Availability |
 |---|---|---|
 | `.agents/state/` | current work truth and its generated views | always |
-| `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key | optional |
-| `.agents/memory/` | evidence-backed reusable claims with review | optional |
-| `.agents/identity/` | one durable persona lease; not a knowledge store | optional |
-| `.agents/skills/` | one self-contained method per directory | always |
 | `tmp/` | disposable work and regenerable caches | always |
+| `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key | optional |
+| `.agents/identity/` | one durable persona lease; not a knowledge store | optional |
+| `.agents/memory/` | evidence-backed reusable claims with review | optional |
+| `.agents/skills/` | one self-contained method per directory | always |
 | `docs/` | design explanation, reference, how-to and decisions | always |
 | `tools/` | programs, source only | always |
 | `tests/` | behavior suite: unit, integration, e2e when present | always |

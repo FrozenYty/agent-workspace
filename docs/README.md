@@ -10,6 +10,7 @@ question a reader has; it is not an index of every page.
 | see what is still open | [roadmap.md](roadmap.md) |
 | understand why a past choice changed | [decisions/](decisions/) |
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
+| look up the tools, areas and owner documents | [reference/roles.md](reference/roles.md) |
 | look up the timestamp format | [reference/time.md](reference/time.md) |
 | look up the ID format and ordering | [reference/ids.md](reference/ids.md) |
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |

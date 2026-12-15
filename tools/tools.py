@@ -35,6 +35,7 @@ class Tool:
     summary: str
     module: object
     commands: dict[tuple[str, ...], Command]
+    optional: bool = False
 
 
 class Context:
@@ -133,10 +134,17 @@ def discover(config: dict) -> dict[str, Tool]:
                 commands[path] = _command_from(raw, handler, where)
         if not commands:
             raise lib.UsageError(f"{where}: a tool needs at least one command")
-        tools[name] = Tool(name=name, summary=data.get("summary", ""), module=module, commands=commands)
+        tools[name] = Tool(
+            name=name,
+            summary=data.get("summary", ""),
+            module=module,
+            commands=commands,
+            optional=optional,
+        )
     if not tools:
         raise lib.UsageError("tools: no tool manifests found")
-    return tools
+    order = lib.canonical_tool_order({name: tool.optional for name, tool in tools.items()})
+    return {name: tools[name] for name in order}
 
 
 def spec(config: dict, tools: dict[str, Tool], only: str | None = None) -> dict:

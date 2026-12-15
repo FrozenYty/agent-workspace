@@ -41,18 +41,25 @@ Do not add a `[features]` table. Each tool owns its own settings under `[tools.<
 
 ## Decide the optional tools
 
-The template ships with both optional tools disabled:
+The template ships with the three optional tools disabled, in canonical optional order
+(`handbook`, `identity`, `memory`):
 
 ```toml
-[tools.memory]
+[tools.handbook]
 enabled = false
 
 [tools.identity]
 enabled = false
+
+[tools.memory]
+enabled = false
 ```
 
-Enable one only when the workspace has a real use for it. When enabling:
+Enable one only when the workspace has a real use for it, and offer or decide them in canonical
+order: `handbook`, `identity`, `memory`. When enabling:
 
+- handbook: run `python tools/tools.py handbook index` once, then author pages under
+  `.agents/handbook/entries/`; the tool README owns the page shape and commands;
 - identity: run `python tools/tools.py state fold`, then
   `python tools/tools.py identity fold`, then both checks;
 - memory: run `python tools/tools.py memory index`, then
@@ -60,10 +67,6 @@ Enable one only when the workspace has a real use for it. When enabling:
 
 The exact effects are in [`docs/reference/architecture.md`](../reference/architecture.md) and the
 tool's own README. A disabled optional tool must leave no area behind.
-
-The `handbook` tool is also optional. When enabled, run
-`python tools/tools.py handbook index` once, then author pages under
-`.agents/handbook/entries/`; the tool README owns the page shape and commands.
 
 ## Verify the host
 

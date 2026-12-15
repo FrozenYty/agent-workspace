@@ -46,6 +46,33 @@ def test_root_command_requires_repo_command():
         lib.root_command({})
 
 
+def test_canonical_tool_order_is_base_then_required_then_optional():
+    optional_by_name = {
+        "memory": True,
+        "state": False,
+        "host": False,
+        "handbook": True,
+        "identity": True,
+        "tmp": False,
+        "check": False,
+    }
+    assert lib.canonical_tool_order(optional_by_name) == [
+        "host",
+        "check",
+        "state",
+        "tmp",
+        "handbook",
+        "identity",
+        "memory",
+    ]
+    assert lib.canonical_tool_order({"tmp": False, "host": False, "state": False, "check": False}) == [
+        "host",
+        "check",
+        "state",
+        "tmp",
+    ]
+
+
 def test_id_timestamp_accepts_a_three_letter_prefix():
     assert lib.id_timestamp("TSK20261211T123456ZAAAA") == "20261211T123456Z"
     assert lib.id_timestamp("not-an-id") is None

@@ -7,6 +7,26 @@ that keep them honest.
 This is a workbench and a record of experience, not a Python package. Clone it,
 read it, copy what is useful, and specialize `config.toml` for an instance.
 
+## Tools
+
+Tools follow one canonical order: base tools first (`host`, `check`), then the other required tools
+alphabetically (`state`, `tmp`), then optional tools alphabetically (`handbook`, `identity`,
+`memory`). The same order is used by `spec`, `--help`, this table and the
+[tools, areas and roles reference](docs/reference/roles.md).
+
+| Tool | Required? | Area | What it is for |
+|---|---|---|---|
+| host | required (base) | — | filesystem, clock, session and advisory-lock ports |
+| check | required (base) | — | aggregate check over tools, docs, caches, links, protocols and skills |
+| state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views |
+| tmp | required | `tmp/` | disposable scratch and regenerable caches |
+| handbook | optional | `.agents/handbook/` | local facts, policies and files, self-registered by key |
+| identity | optional | `.agents/identity/` | one durable persona and its lease |
+| memory | optional | `.agents/memory/` | evidence-backed reusable claims with review and citations |
+
+The five areas are `state`, `tmp`, `handbook`, `identity` and `memory`; `host` and `check` are
+tools without an area.
+
 ## Run
 
 Requires Python 3.11+ (`tomllib` is used directly).
@@ -56,9 +76,9 @@ pytest.ini         test configuration; caches live under tmp/cache/pytest
 tmp/               runtime scratch, gitignored
 ```
 
-`identity`, `memory` and `handbook` are optional and disabled in this template.
-Enabling identity also registers the state succession protocol; after enabling,
-run `state fold` and `identity fold`.
+`handbook`, `identity` and `memory` are the three optional tools and are disabled in this
+template. Enabling identity also registers the state succession protocol; after enabling, run
+`state fold` and `identity fold`.
 
 ## Status
 
