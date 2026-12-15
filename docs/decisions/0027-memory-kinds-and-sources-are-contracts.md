@@ -1,9 +1,9 @@
 # 0027 — Memory kinds and sources register through contracts
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-15
 - **Supersedes:** 0009, 0025
-- **Superseded by:** —
+- **Superseded by:** 0028
 
 ## Context
 

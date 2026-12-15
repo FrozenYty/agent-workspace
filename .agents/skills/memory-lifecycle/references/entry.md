@@ -7,6 +7,7 @@ evidence sections.
 ```markdown
 ---
 kinds: warning
+primary_kind: warning
 status: candidate
 source: agent
 triggers: test | lifecycle
@@ -42,9 +43,11 @@ Optional correction line, after the last section:
 Rules:
 
 - one subject per file; the H1 carries the claim and the date;
+- `kinds` lists every kind in strict kind order; `primary_kind` is required, must be one of `kinds`,
+  and owns the body and evidence sections; the other kinds in `kinds` are tags only and are not validated by
+  their adapters;
 - `Prevents` is a record-level line after the H1; it is the admission gate;
-- the H2 sections are exactly the primary kind's sections, in order, all non-empty; the first
-  `kinds` value is primary, later values are tags;
+- the H2 sections are exactly the primary kind's sections, in order, all non-empty;
 - no optional content sections; H3 headings, lists, tables and code blocks are allowed inside a
   section;
 - no `Evidence` section: the source checks the kind's declared `evidence_sections`, and the

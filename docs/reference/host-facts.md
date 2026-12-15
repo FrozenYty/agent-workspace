@@ -48,7 +48,8 @@ environment itself.
 - `identity` also registers the state `succession` protocol. After enabling it, run `state fold`
   and `identity fold`, then both checks.
 - `memory` creates its area and views from `memory index`; entries then live under
-  `.agents/memory/entries/`.
+  `.agents/memory/entries/`; session recall checklists appear under `.agents/memory/recalls/` with
+  the first `memory search`.
 - With both disabled, `.agents/identity/` and `.agents/memory/` do not exist in the template.
 
 ## Verify the facts

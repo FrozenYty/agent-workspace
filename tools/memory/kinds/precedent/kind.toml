@@ -3,7 +3,6 @@ surface = "memory"
 surface_api = 1
 kind_contract = 1
 kind = "precedent"
-tag = "precedent"
 order = 30
 summary = "A choice already made, and why it beats the alternatives."
 description = "A decision with its context, considered options, consequences and revisit condition."

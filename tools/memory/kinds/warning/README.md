@@ -37,3 +37,6 @@ sections above.
 ```
 
 Keep the body prose in English; trigger words and verbatim quotes keep their source language.
+
+When this kind owns the body, set `primary_kind: warning` and list `kinds` in strict kind order;
+other kinds in `kinds` are tags only.

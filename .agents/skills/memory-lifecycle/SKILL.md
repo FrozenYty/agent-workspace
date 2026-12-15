@@ -1,6 +1,6 @@
 ---
 name: memory-lifecycle
-description: "Optional capability. Use before re-deriving a recurring failure or after a correction — search evidence-backed notes, verify the evidence, and write one reusable claim."
+description: "Optional capability. Use before re-deriving a recurring failure or after a correction — search evidence-backed notes, verify the evidence, write one reusable claim, and review citations before stopping."
 ---
 
 # Memory lifecycle
@@ -30,23 +30,25 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 
 ## Method
 
-1. Search before deriving. Use the error text, the symptom, or the words you would say when stuck.
-2. Open the entry, not only its index line. Re-run its evidence; if the evidence no longer reproduces, treat the claim as a hypothesis.
+1. Search before deriving. Use the error text, the symptom, or the words you would say when stuck. `memory search` requires a session and records each hit in this session's recall checklist; a search line is a locator, not evidence.
+2. Open the full entry, not only its index line or the search snippet. Re-run its evidence; if the evidence no longer reproduces, treat the claim as a hypothesis.
 3. Pass the admission gate: name one wrong decision this entry prevents. If you cannot name it, do not write the entry.
-4. Write one subject per file. Choose the primary kind and source honestly, use the kind's sections and `evidence_sections` from `tools/memory/kinds/<kind>/README.md`, and state one claim that is usable on its own.
+4. Write one subject per file. Set `primary_kind` explicitly, list all `kinds` in strict kind order, and choose the primary kind and source honestly; use the primary kind's sections and `evidence_sections` from `tools/memory/kinds/<kind>/README.md`. Secondary kinds are tags only. State one claim that is usable on its own.
 5. Verify only by re-running the evidence. `python tools/tools.py memory verify` updates the verified date; reading an entry is not verification.
 6. Correct an existing entry in place. Put the refuted belief on a `Former claim:` line, then `python tools/tools.py memory revise` and `python tools/tools.py memory reverify` as appropriate.
-7. Record `python tools/tools.py memory use <entry> --decision ... --evidence ...` only when the entry actually changed a decision. A search hit is discovery, not use.
+7. Record `python tools/tools.py memory use <entry> --decision ... --evidence ...` only when the entry actually changed a decision. A search hit is discovery, not use; `use` also ticks the matching recall line in this session's checklist.
 8. Retire a claim that no longer holds, with a reason; do not delete it. End a review pass with `python tools/tools.py memory index` and `python tools/tools.py memory check`.
-9. If the memory check fails, fix the entry or its generated view through the owning command; do not hand-edit the view.
+9. Before stopping, run `python tools/tools.py memory check` and review every pending recall it lists. Open each listed entry in full; if it changed a decision, run `memory use`; if it did not, tick its `[x]` line in `.agents/memory/recalls/<session>.md`. Ticked entries need no further review. Never cite from a search snippet.
+10. If the memory check fails, fix the entry, ledger or generated view through the owning command; do not hand-edit a generated view.
 
 ## Done when
 
-- `python tools/tools.py memory check` exits 0.
+- `python tools/tools.py memory check` exits 0 and lists no pending recalls for this session (each recalled entry is either cited or ticked).
 - `python tools/tools.py memory index` has regenerated the index and retired view.
 - The new entry is verified, or it is explicitly a candidate with a re-runnable next step.
 - A corrected entry has one live claim, with the old belief only under `Former claim:`; the primary kind's sections are the whole body.
 - A use is recorded only where the entry changed a decision.
+- No recalled entry is left pending without a tick or a citation.
 
 ## Failure modes
 
@@ -55,13 +57,16 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 - The admission gate has no answer → do not write; use a task, scratch note, or hand-off instead.
 - The subject already has an entry → revise in place; do not open a second version.
 - Evidence was pasted into a non-evidence section → move it into an `evidence_sections` section; a source check cannot see it elsewhere.
+- Search snippet used as evidence → open and read the full entry; the search line only locates it.
+- A recalled entry was read but not used → tick its line; do not record a use, and do not leave it pending.
+- A secondary kind needs content rules → only `primary_kind` owns sections and validation; secondary kinds are tags.
 - A new kind is needed → register it with a `kind.toml`, `adapter.py` and `README.md`; do not add a one-off section to another kind.
 - An entry is past its review date → verify it or retire it; do not ignore the review.
 - `python tools/tools.py memory check` fails → fix the entry or run the owning index command; do not edit a generated view.
 
 ## Example
 
-A check returns an empty list where a missing row and a refused read look identical. Before writing a probe, search the error text; an existing entry already distinguishes the two cases. Re-run its evidence; it still fails for the refused case, so the entry stays current. Use it to change the report from "no rows" to "the table was not readable", then record one use.
+A check returns an empty list where a missing row and a refused read look identical. Before writing a probe, search the error text; an existing entry already distinguishes the two cases. Re-run its evidence; it still fails for the refused case, so the entry stays current. Read the full entry, use it to change the report from "no rows" to "the table was not readable", then record one use. Before stopping, `memory check` lists any recalled entry not yet cited; read it and either cite it or tick the checklist line.
 
 ## Resources
 

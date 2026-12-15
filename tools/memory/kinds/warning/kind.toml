@@ -3,7 +3,6 @@ surface = "memory"
 surface_api = 1
 kind_contract = 1
 kind = "warning"
-tag = "warning"
 order = 10
 summary = "A silent failure and how to recognize it."
 description = "A failure mode with observable symptoms, a mechanism and a specific response."

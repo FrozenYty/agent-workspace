@@ -1,9 +1,9 @@
 # 0007 — View order is owned by the view
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-09
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0029
 
 ## Context
 

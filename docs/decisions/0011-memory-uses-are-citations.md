@@ -1,9 +1,9 @@
 # 0011 — Memory uses are citations
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-09
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0029
 
 ## Context
 

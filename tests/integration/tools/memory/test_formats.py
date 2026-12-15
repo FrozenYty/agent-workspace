@@ -7,7 +7,15 @@ def _reindex(workspace) -> None:
     assert run_ws(workspace, "memory", "index", session=None).ok
 
 
-def _entry(root, name: str, body: str, *, kinds: str = "warning", source: str = "agent") -> None:
+def _entry(
+    root,
+    name: str,
+    body: str,
+    *,
+    kinds: str = "warning",
+    primary_kind: str | None = None,
+    source: str = "agent",
+) -> None:
     entries = root / ".agents" / "memory" / "entries"
     entries.mkdir(parents=True, exist_ok=True)
     today = date.today().isoformat()
@@ -15,6 +23,7 @@ def _entry(root, name: str, body: str, *, kinds: str = "warning", source: str = 
         [
             "---",
             f"kinds: {kinds}",
+            f"primary_kind: {primary_kind or kinds.split(',')[0].strip()}",
             "status: candidate",
             f"source: {source}",
             "triggers: test | format",
@@ -62,6 +71,71 @@ def test_structured_warning_passes_and_primary_kind_owns_sections(workspace):
     result = run_ws(workspace, "memory", "check", session=None)
     assert result.ok, result.stdout + result.stderr
     assert run_ws(workspace, "memory", "verify", "warning-entry", session="session-a").ok
+
+
+def test_primary_kind_is_explicit_and_secondary_kinds_are_tags_only(workspace):
+    enable(workspace, "memory")
+    assert run_ws(workspace, "memory", "index", session=None).ok
+    concept_body = "\n".join(
+        [
+            "**Prevents:** using an unverified concept as proof.",
+            "",
+            "## Mechanism",
+            "The claim is explicit.",
+            "",
+            "## Examples",
+            "An entry names its primary kind.",
+            "",
+            "## Failure modes",
+            "The body follows the wrong kind.",
+            "",
+            "## Limits",
+            "The kind contract is local.",
+        ]
+    )
+    _entry(
+        workspace,
+        "concept-primary",
+        concept_body,
+        kinds="warning, concept",
+        primary_kind="concept",
+    )
+    _reindex(workspace)
+    result = run_ws(workspace, "memory", "check", session=None)
+    assert result.ok, result.stdout + result.stderr
+    assert run_ws(workspace, "memory", "verify", "concept-primary", session="session-a").ok
+
+    _entry(workspace, "bad-primary", _warning_body(), kinds="warning", primary_kind="concept")
+    _reindex(workspace)
+    result = run_ws(workspace, "memory", "check", session=None)
+    assert result.returncode == 1
+    assert "must also be in kinds" in result.stdout
+    (workspace / ".agents" / "memory" / "entries" / "bad-primary.md").unlink()
+
+    _entry(workspace, "unknown-primary", _warning_body(), kinds="warning", primary_kind="no-such-kind")
+    _reindex(workspace)
+    result = run_ws(workspace, "memory", "check", session=None)
+    assert result.returncode == 1
+    assert "unknown primary_kind" in result.stdout
+    (workspace / ".agents" / "memory" / "entries" / "unknown-primary.md").unlink()
+
+    _entry(workspace, "unsorted-kinds", _warning_body(), kinds="concept, warning", primary_kind="warning")
+    _reindex(workspace)
+    result = run_ws(workspace, "memory", "check", session=None)
+    assert result.returncode == 1
+    assert "kinds must follow kind order" in result.stdout
+    (workspace / ".agents" / "memory" / "entries" / "unsorted-kinds.md").unlink()
+
+    _entry(workspace, "missing-primary", _warning_body(), kinds="warning", primary_kind="warning")
+    path = workspace / ".agents" / "memory" / "entries" / "missing-primary.md"
+    path.write_text(
+        path.read_text(encoding="utf-8").replace("primary_kind: warning\n", ""),
+        encoding="utf-8",
+    )
+    _reindex(workspace)
+    result = run_ws(workspace, "memory", "check", session=None)
+    assert result.returncode == 1
+    assert "primary_kind is required" in result.stdout
 
 
 def test_old_list_shape_is_rejected(workspace):

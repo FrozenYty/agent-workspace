@@ -13,11 +13,13 @@ import lib
 AREA = lib.ROOT / ".agents" / "memory"
 ENTRIES = AREA / "entries"
 USES = AREA / "uses.md"
+RECALLS = AREA / "recalls"
 INDEX = AREA / "index.md"
 RETIRED_VIEW = AREA / "retired.md"
 
 FIELDS = (
     "kinds",
+    "primary_kind",
     "status",
     "source",
     "triggers",
@@ -200,10 +202,10 @@ def section(body: str, label: str) -> str:
 
 def evidence_text(entry: dict, engine) -> str:
     parts = body_parts(entry["body"])
-    kinds = parse_kinds(entry["fm"].get("kinds"))
-    if not kinds:
+    primary = entry["fm"].get("primary_kind")
+    if not isinstance(primary, str):
         return ""
-    kind = engine.kind_map.get(kinds[0])
+    kind = engine.kind_map.get(primary)
     if kind is None:
         return ""
     chunks = [parts["section_map"].get(name, "") for name in kind.evidence_sections]
@@ -317,6 +319,15 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
     if len(set(kinds)) != len(kinds):
         problems.append(f"{where}: SHAPE-1 kinds must not repeat")
 
+    primary_value = fm.get("primary_kind")
+    primary = primary_value if isinstance(primary_value, str) else None
+    if not primary:
+        problems.append(f"{where}: SHAPE-1 primary_kind is required")
+    elif primary not in engine.kind_names:
+        problems.append(f"{where}: SHAPE-1 unknown primary_kind {primary!r}")
+    elif primary not in kinds:
+        problems.append(f"{where}: SHAPE-1 primary_kind {primary!r} must also be in kinds")
+
     status = fm.get("status")
     if status not in STATUSES:
         problems.append(f"{where}: SHAPE-1 status must be one of {list(STATUSES)}")
@@ -372,7 +383,6 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
     if parts["former_claim"] is not None and not parts["former_claim"]:
         problems.append(f"{where}: SHAPE-3 Former claim line must not be empty")
 
-    primary = kinds[0] if kinds else None
     if primary and primary in engine.kind_map:
         kind = engine.kind_map[primary]
         actual = [item["name"] for item in parts["sections"]]

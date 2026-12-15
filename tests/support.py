@@ -154,6 +154,7 @@ def write_memory_entry(root: Path, name: str, title: str, status: str = "candida
         [
             "---",
             "kinds: warning",
+            "primary_kind: warning",
             f"status: {status}",
             "source: agent",
             "triggers: test | lifecycle",

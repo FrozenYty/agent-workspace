@@ -2,9 +2,9 @@
 
 Memory is the second protocol surface: one single protocol, `memory-entry`, with registered kind
 and source contracts. It is optional and disabled in the public mold; when enabled it owns
-`.agents/memory/` (entries, citation ledger, generated index and retired views). The general
-protocol rules are in [protocol.md](protocol.md); this page owns the memory-specific record,
-contracts, entry body, commands and checks.
+`.agents/memory/` (entries, citation ledger, session recall checklists, generated index and
+retired views). The general protocol rules are in [protocol.md](protocol.md); this page owns the
+memory-specific record, contracts, entry body, commands and checks.
 
 ## Files and posture
 
@@ -16,6 +16,7 @@ tools/memory/
   memory.py              fixed engine
   memory_entry.py        record fields and structured body
   memory_views.py        generated views, search, citations
+  memory_recalls.py      session recall checklists and review state
   kinds/<kind>/
     kind.toml            kind contract
     adapter.py           validate(entry, engine)
@@ -27,20 +28,42 @@ tools/memory/
 `protocol = "memory-entry"` and `stm = "stm.md"`. The protocol has no prefix: the entry filename
 stem is its identity (`identity = "name"`). Kinds and sources are registered adapter contracts;
 they are not protocols and carry no STM. A kind that needs its own states or transitions would be a
-protocol instead.
+protocol instead. Custom kinds register under the one root `tools/memory/kinds/`; the engine is
+fixed, and the four core kinds are the template's set.
+
+The memory area contains:
+
+```text
+.agents/memory/
+  entries/<name>.md          memory records
+  uses.md                    append-only citation ledger
+  recalls/<session>.md       per-session recall checklists
+  index.md                   generated active view
+  retired.md                 generated retired view
+```
+
+`recalls/<session>.md` is keyed directly by the session id, not by a second allocated id: the
+session is already a durable identity in the session ledger and in `uses.md`. It is a session
+working checklist, not a generated view and not an append-only ledger; `uses.md` remains the
+append-only record of citations.
 
 ## Frontmatter
 
-The eight fields are unchanged; no memory protocol field is added:
+The frontmatter has exactly nine fields, with `primary_kind` after `kinds`:
 
 ```text
-kinds, status, source, triggers, verified_on, verified_by, retired_on, retired_reason
+kinds, primary_kind, status, source, triggers, verified_on, verified_by, retired_on, retired_reason
 ```
 
-`kinds` is ordered; the first value is the primary kind and owns the body sections, later values are
-tags. `status` is `candidate`, `verified` or `retired`; `verified_by` and citation sessions resolve
-through the state session ledger; `retired_on` is the terminal time. There is no `review_by`:
-the due date is derived from `verified_on` (or the H1 date) plus `review_days`.
+- `kinds` is a non-empty list of registered kinds in strict kind order, without repeats.
+- `primary_kind` is required, registered, and one of `kinds`. It owns the body sections, the
+  `evidence_sections` and the kind adapter.
+- Every other value in `kinds` is a tag only: it is displayed in `[kinds]` and is not validated by
+  that kind's adapter. There is no `tag` field on a kind.
+- `status` is `candidate`, `verified` or `retired`; `verified_by` and citation sessions resolve
+  through the state session ledger. `retired_on` is the terminal time.
+- There is no `review_by`: the due date is derived from `verified_on` (or the H1 date) plus
+  `review_days`.
 
 ## Body
 
@@ -105,21 +128,30 @@ events: verify, reverify, revise, retire, revive
 transition; it is allowed only while verified. `revise` requires a `Former claim` line and clears
 verification. `retire` needs a reason. The review clock is a check invariant, not a transition.
 
-Engine commands (`tool.toml`): `list`, `index`, `check`, `sources`, `search`.
-Protocol commands (`protocol.toml`): `use`, `verify`, `reverify`, `revise`, `retire`, `revive`.
-The protocol commands are single-protocol commands and are exposed unprefixed through
-`extra_commands()`.
+`search` records recalled entries in `recalls/<session>.md`, and `use` ticks the matching recall
+line; neither is a memory-entry state transition. Recall review state (`[ ]` / `[x]`) belongs to
+the session checklist and is not part of the STM matrix. The matrix is unchanged because the
+lifecycle states and events are unchanged; its guards and invariants describe the citation and
+recall side effects.
+
+Engine commands (`tool.toml`): `list`, `index`, `check`, `sources`, `search`. `search` requires a
+session, mutates the current session's recall checklist, and never writes `uses.md`. Protocol
+commands (`protocol.toml`): `use`, `verify`, `reverify`, `revise`, `retire`, `revive`. The protocol
+commands are single-protocol commands and are exposed unprefixed through `extra_commands()`.
 
 ## Kind contract
 
 A kind registers only when `kind.toml` declares `schema = 2`, `surface = "memory"`,
-`surface_api = 1`, `kind_contract = 1`, identity/tag/order/summary/description/use_when,
+`surface_api = 1`, `kind_contract = 1`, identity/order/summary/description/use_when,
 `entry = "adapter.py"`, non-empty unique `sections`, non-empty `evidence_sections` that is a subset
 of the sections, no reserved section names, an existing `adapter.py` with `validate(entry, engine)`,
-and a `README.md` policy. Registration is a load-time failure if any requirement is missing.
+and a `README.md` policy. There is no `tag` field. Registration is a load-time failure if any
+requirement is missing.
 
 `precedent` validates that `Options` lists at least two considered options. Other kinds may add
 checks through their adapter; the engine owns the common body shape, evidence and source checks.
+Secondary kinds in `kinds` are tags and do not run their adapters; only `primary_kind` owns the
+body and validator.
 
 ## Source contract
 
@@ -129,14 +161,52 @@ compilable `evidence_checks`; an optional `adapter.py` exposes `validate(entry, 
 on the primary kind's evidence sections; check never executes commands or fetches URLs. A source
 exists only when it has its own re-verification protocol; `native` is an import origin, not a source.
 
-## Views, ledger and history
+## Views, ledgers and history
 
-- `index.md` is generated from active entries (names + kinds, ranked by citations, then
-  `verified_on`, then name); `retired.md` is generated from retired entries.
+- **Rank order** is shared by `index.md`, `retired.md`, `memory search` and pending recall notes:
+  citation count descending, then status (`verified`, `candidate`, `retired`), then last citation
+  date descending, then name ascending. `verified_on` is the review clock and does not sort.
+- `index.md` lists active entries (`candidate` and `verified`) with names + kinds in rank order; it
+  does not display citation counts. `retired.md` lists retired entries by `retired_on` descending,
+  then rank order. Both views keep the kind legend.
 - `uses.md` is an append-only citation ledger: `date | entry | session | decision | evidence`.
-  `memory use` appends one row; sessions resolve through the state session ledger.
+  `memory use` appends one trimmed row; sessions resolve through the state session ledger. A use is
+  allowed only for a structurally valid verified entry; blank values and literal pipes are refused.
+  `memory check` rejects malformed rows, empty fields, invalid or future dates and missing
+  references.
+- `recalls/<session>.md` is the session's recall checklist:
+
+  ```markdown
+  # Recalls — session-...
+
+  Session recall checklist; one line per entry shown by `memory search`.
+  `[ ]` unreviewed; `[x]` reviewed (cited or judged unused). Read the full entry before ticking.
+
+  - [ ] 2026-12-15 — a-fact-copied-by-hand-drifts
+  - [x] 2026-12-15 — a-capability-belongs-in-files-and-verbs
+  ```
+
+  One row per session-entry, with the first recall date and the entry name; no query, source, rank
+  or citation count is stored. `memory search` appends unticked rows for new hits and ticks a new
+  row immediately when the session already cited the entry. `memory use` ticks the matching row.
+  The agent ticks a row after reading the full entry and finding that it did not change a decision.
+  Ticked rows are never pending again; rows are not deleted. The file is a persistent working
+  checklist, not an append-only audit ledger. `memory check` validates every recall file: session
+  id filename and ledger membership, H1, row shape, real non-future date, existing entry, no
+  duplicate, and no unknown files.
+- `memory check` prints a note, not a failure, for the current session's unticked recalled entries
+  that are verified and not yet cited by that session, in rank order with names and kinds. Ticked
+  entries and entries cited by the session are excluded. Without a session id, the pending note is
+  skipped; area validation still runs.
+- `memory search` output is a locator: `name [kinds][ [retired]] [cited N] — <line>`, where the
+  line prefers a body line containing every query word, then the first body line containing any
+  query word, then the H1 title. `[cited N]` is always shown, including `0`. There are no line
+  numbers, limits or match totals; the entry must be read in full. No match prints
+  `search: nothing matched — a search that finds nothing is a failed probe, not an empty success`
+  and exits 1 without recording a recall.
 - Entries are revised in place with `Former claim`; retired entries are kept. Git is the history
-  evidence. `memory check` reports what `HIST` could not verify.
+  evidence for entries and uses. `memory check` reports what `HIST` could not verify; recall
+  checklists are session working state and are not claimed append-only.
 
 ## Checks and rule IDs
 
@@ -145,16 +215,29 @@ Memory check cites the shared families; the protocol/STM pair is also covered by
 
 | Family | Examples |
 |---|---|
-| PLACE | entry filename/name, entries directory, views/ledger |
-| SHAPE | eight fields, H1/date, Prevents/Former claim lines, kind sections, evidence sections, source patterns, size, inline links |
-| REF | registered kind/source, section references, sessions, links |
+| PLACE | entry filename/name, entries directory, recall filenames, views/ledger |
+| SHAPE | nine fields, H1/date, Prevents/Former claim lines, kind sections, evidence sections, source patterns, size, inline links, recall row shape and ticks, uses row shape |
+| REF | registered kind/source, `primary_kind` membership, section references, sessions, links, recall/use entries |
 | GEN | generated index/retired match a fresh run |
-| BEHAVE | lifecycle field invariants, review due, citations only while verified |
+| BEHAVE | lifecycle field invariants, review due, citations only while verified, `primary_kind` ownership |
 | OPTION | precedent options count |
 | HIST | uses ledger append-only; entries not deleted or renamed |
 
 The kind and source contracts are also load-time checks. A green `memory check` reports
-never-cited verified entries and unverified `HIST` rules as notes, not failures.
+never-cited verified entries, pending recalled entries for the current session and unverified
+`HIST` rules as notes, not failures. The aggregate `python tools/tools.py check` includes memory
+area problems (including malformed recall/uses rows) but never prints session-scoped pending notes.
+
+## Optionality and ownership
+
+Memory is optional. Its rules live only in memory-owned surfaces: this reference, the memory tool
+and its README, the memory-lifecycle skill and its entry reference, and memory command output.
+Other skills and `AGENTS.md` do not require memory; the aggregate check does not print recall
+notes. Therefore a review reminder appears only when an agent uses memory's own method or command:
+the memory-lifecycle skill tells the agent to run `memory check` before stopping, and
+`memory check` lists pending recalls. There is no workspace-wide enforcement; stronger reminder or
+automation would be a harness extension outside the template. Memory never adds itself to an
+unrelated workflow.
 
 ## Size
 
@@ -165,7 +248,7 @@ ownership differs, not because of a number.
 ## Adding a kind or source
 
 1. Add `kinds/<kind>/kind.toml`, `adapter.py` and `README.md`; declare sections and
-   `evidence_sections`, write the template and evidence rules.
+   `evidence_sections`, write the template and evidence rules. Do not add a `tag` field.
 2. Or add `sources/<source>/source.toml` with its re-verification checks; add an adapter only if the
    checks need code.
 3. Run `python tools/tools.py memory index`, `memory check`, `python tools/tools.py check` and

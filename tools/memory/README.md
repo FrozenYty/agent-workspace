@@ -1,8 +1,8 @@
 # memory — tool, optional portable semantic memory
 
-Memory owns `.agents/memory/`: entries, the citation ledger, and the generated index and retired
-views. It is an optional single-protocol tool, gated by `[tools.memory].enabled`; when disabled the
-kernel does not discover it.
+Memory owns `.agents/memory/`: entries, the citation ledger, session recall checklists, and the
+generated index and retired views. It is an optional single-protocol tool, gated by
+`[tools.memory].enabled`; when disabled the kernel does not discover it.
 
 The protocol manifest is [protocol.toml](protocol.toml), its companion matrix is
 [stm.md](stm.md), and the general contract is
@@ -19,6 +19,7 @@ tools/memory/
   memory.py           fixed engine: protocol, kind/source registries, commands, check
   memory_entry.py     fields, structured body, lifecycle, validation
   memory_views.py     index, retired, search, citations
+  memory_recalls.py   session recall checklists and review state
   README.md
   kinds/<kind>/
     kind.toml         kind contract: sections, evidence_sections
@@ -29,7 +30,8 @@ tools/memory/
 
 The engine is fixed; kinds own the content sections, sources own the evidence shape. A kind or
 source variant that does not satisfy its contract is a load-time failure: only compliant adapters
-register.
+register. Kinds are registered under this one root; an instance may add a kind without changing the
+engine.
 
 ## Commands
 
@@ -42,6 +44,9 @@ memory check [--all]
 memory sources
 memory search <word>...
 ```
+
+`memory search` requires a session and is a mutating command: the hits are recorded in the current
+session's recall checklist. It never writes `uses.md`.
 
 Protocol commands (`protocol.toml`):
 
@@ -57,17 +62,30 @@ memory revive <entry>
 - `list` reads the generated view; `index` regenerates both views.
 - `sources` prints the generated source selection tree.
 - `use` appends a citation to a verified active entry; the session must resolve through the session
-  ledger.
+  ledger. It also ticks the matching recall line in the current session's checklist, if the entry
+  was recalled.
 - verify/reverify/revise/retire/revive change lifecycle status; mutating commands regenerate the
   views. The lifecycle is owned by [stm.md](stm.md).
-- `search` searches names, triggers and bodies of all entries; retired results are marked.
-- `memory check` reports problems, never-cited verified entries, and what `HIST` could not verify.
+- `search` searches names, triggers and bodies of all entries; it reports matches in the shared
+  rank order with `[kinds]`, `[retired]` when applicable, and `[cited N]`. The displayed line
+  prefers a body line containing every query word, then the first body line containing any query
+  word, then the H1 title. An empty search exits 1 with a failed-probe message. The search line is
+  a locator, not evidence: always read the full entry.
+- `memory check` reports problems, never-cited verified entries, pending recalled entries for the
+  current session, and what `HIST` could not verify.
 
 ## Entry format
 
-Each entry is `entries/<kebab-name>.md`. The YAML frontmatter keeps exactly the eight fields
-`kinds`, `status`, `source`, `triggers`, `verified_on`, `verified_by`, `retired_on` and
-`retired_reason`; it did not change.
+Each entry is `entries/<kebab-name>.md`. The YAML frontmatter has exactly nine fields:
+
+```text
+kinds, primary_kind, status, source, triggers, verified_on, verified_by, retired_on, retired_reason
+```
+
+`kinds` are all registered kinds, strictly in kind order; `primary_kind` is required, must be
+registered, and must also be one of `kinds`. The primary kind owns the body sections, the evidence
+sections and the kind adapter; every other value in `kinds` is a tag only and is not validated by
+that kind's adapter. There is no `tag` field on a kind.
 
 The body is:
 
@@ -105,13 +123,45 @@ The four registered kinds:
 | precedent | Context / Options / Decision / Consequences / Revisit when | Context, Consequences |
 | preference | Rule / Scope / Why / Exceptions | Why |
 
-`kinds` is ordered: the first kind is primary and owns the body; later kinds are tags. Each kind's
-policy and template live in `kinds/<kind>/README.md`. The authoring reference is
+Each kind's policy and template live in `kinds/<kind>/README.md`. The authoring reference is
 `.agents/skills/memory-lifecycle/references/entry.md`.
 
 The older single-line `Prevents/When/Why/Do` + `Evidence:` body is no longer accepted; migrate an
 entry by moving its four answers into the primary kind's sections and its evidence into the
 evidence sections.
+
+## Recall checklists
+
+`memory search` records each hit in `.agents/memory/recalls/<session>.md`, named directly by the
+session id. Each file is a session checklist, not a generated view and not an append-only ledger:
+
+```markdown
+# Recalls — session-...
+
+Session recall checklist; one line per entry shown by `memory search`.
+`[ ]` unreviewed; `[x]` reviewed (cited or judged unused). Read the full entry before ticking.
+
+- [ ] 2026-12-15 — a-fact-copied-by-hand-drifts
+- [x] 2026-12-15 — a-capability-belongs-in-files-and-verbs
+```
+
+- One line per session-entry; the date is the first recall date. Query, source, rank and citation
+  count are not stored.
+- `memory search` appends unticked lines for entries not already listed; if the current session
+  already cited an entry, its new line is ticked immediately. A repeated search adds no duplicate.
+- `memory use` ticks the matching line. After reading a full entry that did not change a decision,
+  tick its line. Ticked entries are never listed as pending again.
+- `memory check` lists unticked, verified recalled entries that the current session has not cited,
+  in shared rank order with names and kinds. This is a note, not a failure; a session without a
+  session id skips the pending note. The memory-lifecycle skill owns the method: run `memory check`
+  before stopping and review every pending entry.
+- Recalls are not uses and never affect ranking, index views or citation counts. The checklist is
+  session working state; `uses.md` remains the append-only record of citations. Review state is
+  editable in place (`[ ]` -> `[x]`); rows are not deleted.
+
+The checklist is keyed by session and kept out of one shared file on purpose: every session's
+search and review writes only its own file, so concurrent sessions cannot overwrite each other's
+recall state. `uses.md` remains global because citation counts rank entries across sessions.
 
 ## Kind contract
 
@@ -123,7 +173,6 @@ surface = "memory"
 surface_api = 1
 kind_contract = 1
 kind = "warning"
-tag = "warning"
 order = 10
 summary = "A silent failure and how to recognize it."
 description = "A failure mode with observable symptoms, a specific response and proof."
@@ -136,8 +185,10 @@ evidence_sections = ["Symptoms", "Mechanism", "What to do"]
 
 A kind registers only when: its manifest is valid; `sections` are non-empty, unique and free of
 reserved names; `evidence_sections` is a non-empty subset; `adapter.py` exists and exposes
-`validate(entry, engine)`; `README.md` exists; order and tag are unique. Kinds are the content
-axis; a kind with its own lifecycle would be a protocol, not a kind.
+`validate(entry, engine)`; `README.md` exists; order is unique. There is no `tag` field. Custom
+kinds live under `tools/memory/kinds/<kind>/` and are discovered by the fixed engine; the four
+core kinds cover the template. A kind is the content axis; a kind with its own lifecycle would be
+a protocol, not a kind.
 
 ## Source contract
 
@@ -165,13 +216,28 @@ evidence_checks = [
 - A source exists only if it has its own re-verification protocol. `native` is not a source:
   import must map back to user / agent / repo / doc / web.
 
+## Views and citations
+
+- `index.md` lists active entries (`candidate` and `verified`) with names and kinds, in the shared
+  rank order: citation count descending, then status (`verified`, `candidate`, `retired`), then
+  last citation date descending, then name ascending. `verified_on` is a review clock, not a sort
+  key. The index does not display citation counts.
+- `retired.md` lists retired entries: `retired_on` descending, then the same rank order.
+- `search` uses the same rank order across all statuses; retired hits carry `[retired]`.
+- `uses.md` is an append-only citation ledger: `date | entry | session | decision | evidence`.
+  `memory use` appends one trimmed row; sessions resolve through the state session ledger. `memory
+  check` rejects malformed rows, empty fields, invalid or future dates and missing references.
+  `memory check` reports verified entries with zero citations as a note.
+
 ## Checks
 
 `python tools/tools.py memory check` validates the protocol, kinds, sources, entries, kind/source
-contracts, lifecycle fields, review due dates, source evidence patterns, inline links, sessions and
-the generated views. Rule families follow the workspace invariant convention; check cites the
-family and number. The tool declares `protocol = "protocol.toml"`, so the repository
-`PROTO-*`/`STM-*` gates also cover the protocol/STM pair.
+contracts, lifecycle fields, review due dates, source evidence patterns, inline links, sessions,
+uses rows, recall checklists and the generated views. Rule families follow the workspace invariant
+convention; check cites the family and number. The tool declares `protocol = "protocol.toml"`, so
+the repository `PROTO-*`/`STM-*` gates also cover the protocol/STM pair. The aggregate
+`python tools/tools.py check` includes memory area problems; pending recall notes are printed only
+by `memory check`, never by the aggregate check.
 
 ## Configuration
 
@@ -183,8 +249,12 @@ max_entry_bytes = 8192
 ```
 
 - When enabled, `memory index` creates the area, the generated views and the empty citation
-  ledger; entries are then authored under `.agents/memory/entries/`.
+  ledger; entries are then authored under `.agents/memory/entries/`. The recall directory appears
+  with the first recorded search.
 - The public mold ships with `memory = false`; a specialization enables it and creates its own
   entries.
 - Size is a safety bound, not a routing rule: a detailed warning or precedent uses the budget; a
   longer artifact belongs in docs or a skill because its ownership differs.
+- Memory rules are owned by the memory-lifecycle skill and this tool; other skills and the
+  workspace contract do not require memory. If memory is disabled, no command or area exists and
+  nothing else changes.

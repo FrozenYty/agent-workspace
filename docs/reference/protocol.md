@@ -123,7 +123,8 @@ not a protocol: use `protocol = "none"`.
 A protocol declares the generated views it contributes; the engine renders them and no hand edit is
 accepted. Append-only ledgers (state sessions, memory uses) are core tables, not generated views;
 their `HIST` rules are reported as unverified by the run that cannot prove them from the tree.
-Generated views and ledgers are English.
+Memory's session recall checklists are working state, not append-only ledgers and not generated
+views; memory owns and validates them. Generated views and ledgers are English.
 
 ## Checks and rule IDs
 

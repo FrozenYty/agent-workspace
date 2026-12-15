@@ -16,19 +16,19 @@ if str(MEMORY_DIR) not in sys.path:
 
 import lib
 import memory_entry as entry_mod
+import memory_recalls as recalls
 import memory_views as views
 
 KINDS_DIR = Path(__file__).resolve().parent / "kinds"
 SOURCES_DIR = Path(__file__).resolve().parent / "sources"
 PROTOCOL_FILE = Path(__file__).resolve().parent / "protocol.toml"
 RESERVED_SECTIONS = ("Prevents", "Former claim", "Evidence", "Related")
-KIND_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+KIND_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 
 
 @dataclass
 class Kind:
     name: str
-    tag: str
     order: int
     summary: str
     description: str
@@ -86,7 +86,6 @@ def load_protocol() -> dict:
 
 def load_kinds() -> list[Kind]:
     kinds: dict[str, Kind] = {}
-    tags: set[str] = set()
     orders: set[int] = set()
     for manifest in sorted(KINDS_DIR.glob("*/kind.toml")):
         with manifest.open("rb") as handle:
@@ -101,13 +100,10 @@ def load_kinds() -> list[Kind]:
         name = data.get("kind")
         if not name or name != manifest.parent.name or not KIND_NAME_RE.match(name):
             raise lib.UsageError(f"{where}: kind must match the folder")
-        tag = data.get("tag")
         order = data.get("order")
         summary = data.get("summary")
         description = data.get("description")
         use_when = data.get("use_when")
-        if not tag or tag in tags:
-            raise lib.UsageError(f"{where}: tag is required and unique")
         if not isinstance(order, int) or order in orders:
             raise lib.UsageError(f"{where}: order must be a unique integer")
         if not summary or not description or not use_when:
@@ -141,11 +137,9 @@ def load_kinds() -> list[Kind]:
         module = _load_module(f"memory_kind_{name}", module_path)
         if module is None or not callable(getattr(module, "validate", None)):
             raise lib.UsageError(f"{where}: adapter.py must expose validate(entry, engine)")
-        tags.add(tag)
         orders.add(order)
         kinds[name] = Kind(
             name=name,
-            tag=tag,
             order=order,
             summary=summary,
             description=description,
@@ -269,6 +263,7 @@ class Engine:
             if self.fs.read_text(entry_mod.RETIRED_VIEW) != views.render_retired(self, entries):
                 problems.append("memory/retired.md: GEN-1 the view does not match a fresh run")
         problems.extend(views.uses_problems(self, entries))
+        problems.extend(recalls.problems(entries))
         return problems
 
 
@@ -320,6 +315,13 @@ def cmd_check(ctx, argv: list[str]) -> int:
         print(problem)
     entries, _ = entry_mod.scan_all()
     print(f"memory: never cited {views.never_cited(entries)} verified entries")
+    if ctx.session:
+        pending = recalls.pending(entries, ctx.session)
+        if pending:
+            print(f"memory: recalled this session without a citation: {len(pending)}")
+            for item in pending:
+                kinds = views.tags(engine, entry_mod.parse_kinds(item["fm"].get("kinds")))
+                print(f"  - {item['name']} [{kinds}]")
     print("unverified this run: HIST-1 uses ledger append-only, HIST-2 entries not deleted or renamed (git history is the evidence)")
     print(f"memory check: {len(problems)} problem(s)")
     return 1 if problems else 0
@@ -333,13 +335,18 @@ def cmd_sources(ctx, argv: list[str]) -> int:
 
 
 def cmd_search(ctx, argv: list[str]) -> int:
-    if not argv:
+    if not argv or not any(word.strip() for word in argv):
         raise lib.UsageError("memory search: provide at least one word")
+    session = require_session(ctx)
     engine = Engine(ctx.config)
-    results = views.search(engine, argv)
-    for line in results:
-        print(line)
-    return 0 if results else 1
+    hits, counts = views.search(engine, argv)
+    if not hits:
+        print("search: nothing matched — a search that finds nothing is a failed probe, not an empty success")
+        return 1
+    recalls.record(session, [hit["item"]["name"] for hit in hits], views.cited_by_session(session))
+    for hit in hits:
+        print(views.render_search_hit(engine, hit, counts))
+    return 0
 
 
 def _entry(ctx, name: str) -> tuple[Engine, dict]:
@@ -374,12 +381,18 @@ def cmd_use(ctx, argv: list[str]) -> int:
         index += 2
     if "decision" not in values or "evidence" not in values:
         raise lib.UsageError("memory use: --decision and --evidence are required")
+    decision = values["decision"].strip()
+    evidence = values["evidence"].strip()
+    if not decision or not evidence:
+        raise lib.UsageError("memory use: --decision and --evidence must be non-empty")
     session = require_session(ctx)
     engine, item = _entry(ctx, name)
     _guard_status(item, ("verified",), "use")
-    if "|" in values["decision"] or "|" in values["evidence"]:
+    _structural(engine, item)
+    if "|" in decision or "|" in evidence:
         raise lib.UsageError("memory use: values must not contain a literal pipe")
-    views.append_citation(entry_mod.today().isoformat(), name, session, values["decision"], values["evidence"])
+    views.append_citation(entry_mod.today().isoformat(), name, session, decision, evidence)
+    recalls.tick(session, name)
     write_after(engine)
     print(f"memory: cited {name}")
     return 0
@@ -498,7 +511,6 @@ def spec(config: dict) -> dict:
         "kinds": [
             {
                 "kind": kind.name,
-                "tag": kind.tag,
                 "order": kind.order,
                 "summary": kind.summary,
                 "description": kind.description,

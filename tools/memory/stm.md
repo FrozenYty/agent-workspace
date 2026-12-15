@@ -17,7 +17,9 @@ initial: candidate
 - `retire` — a candidate or verified entry is retired with a reason.
 - `revive` — a retired entry returns to candidate.
 
-`use` is a citation; it does not change state.
+`use` is a citation; it does not change state. `search` requires a session and records recalled
+entries in that session's `recalls/<session>.md` checklist; ticking a recall line is session
+working state, not a memory-entry transition, and never changes `status`.
 
 ## Matrix
 
@@ -32,11 +34,15 @@ initial: candidate
 - `candidate/verify`, `verified/reverify` — a session is present.
 - `verified/revise` — the body contains a Former claim line.
 - `candidate/retire`, `verified/retire` — a non-empty reason.
-- `use` is allowed only while verified.
+- `use` is allowed only while verified; it ticks the matching recall line when the current session
+  recalled the entry.
 
 ## Invariants
 
 - `revise` clears `verified_on` and `verified_by`.
 - `revive` clears retirement and verification, returning a candidate.
 - retirement keeps the history of verification.
-- `use` appends a citation to `uses.md`; it is not a state transition.
+- `use` appends a citation to `uses.md` and ticks the matching recall line in the current session's
+  checklist; it is not a state transition.
+- `search` records recall lines only; a recall line's review state (`[ ]` / `[x]`) is not a memory
+  entry state and is not part of this matrix.

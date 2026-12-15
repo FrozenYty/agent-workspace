@@ -36,3 +36,6 @@ choice. Put the force in the rule wording: `Never`, `Always`, `Prefer` or `Defau
 ```
 
 Keep the body prose in English; trigger words and verbatim quotes keep their source language.
+
+When this kind owns the body, set `primary_kind: preference` and list `kinds` in strict kind order;
+other kinds in `kinds` are tags only.

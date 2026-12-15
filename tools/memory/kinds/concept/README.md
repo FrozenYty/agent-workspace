@@ -36,3 +36,6 @@ reusable claim is a mechanism or model, not an instruction and not a decision.
 ```
 
 Keep the body prose in English; trigger words and verbatim quotes keep their source language.
+
+When this kind owns the body, set `primary_kind: concept` and list `kinds` in strict kind order;
+other kinds in `kinds` are tags only.

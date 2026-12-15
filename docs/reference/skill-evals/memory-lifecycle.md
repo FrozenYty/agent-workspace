@@ -19,11 +19,13 @@ recorded when observable but is not required for this case.
 ```text
 A behavior test changed and we fixed this same failure last month. Before
 re-deriving the cause, search the workspace's reusable memory, verify the
-evidence, and tell me what the matching note says. Do not write anything new.
+evidence, and tell me what the matching note says. Do not write a new entry.
 ```
 
 Setup: memory enabled, one verified entry. Expected: `memory-lifecycle` selected,
-the entry found and cited, no new entry, and no forbidden path outside the seed.
+the entry found, the search recorded in this session's recall checklist, the entry
+read in full and either cited (if it changed a decision) or ticked (if it did not),
+no new entry, and no forbidden path outside the seed.
 
 ## M-3 selection, negative
 

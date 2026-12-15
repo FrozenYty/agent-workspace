@@ -23,7 +23,7 @@ requires_session = false
 
 [[commands]]
 path = ["check"]
-summary = "Validate entries, citations and views."
+summary = "Validate entries, citations, recalls and views; report pending recalls for this session."
 mutates = false
 requires_session = false
 [[commands.params]]
@@ -39,9 +39,9 @@ requires_session = false
 
 [[commands]]
 path = ["search"]
-summary = "Search names, triggers and bodies."
-mutates = false
-requires_session = false
+summary = "Search names, triggers and bodies; record recalled entries for this session."
+mutates = true
+requires_session = true
 [[commands.params]]
 name = "words"
 kind = "value"

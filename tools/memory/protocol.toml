@@ -30,7 +30,13 @@ summary = "The claim no longer stands; it is kept with a reason."
 name = "kinds"
 type = "kind-list"
 required = true
-summary = "Registered kinds, primary first; the primary kind owns the body sections."
+summary = "Registered kinds in kind order; secondary kinds are tags only."
+
+[[fields]]
+name = "primary_kind"
+type = "kind"
+required = true
+summary = "The registered kind that owns the body sections, evidence sections and adapter; it must also be in kinds."
 
 [[fields]]
 name = "status"
@@ -141,7 +147,7 @@ required = true
 
 [[commands]]
 name = "use"
-summary = "Cite one verified entry for a decision."
+summary = "Cite one verified entry for a decision; tick its recall line."
 mutates = true
 requires_session = true
 [[commands.params]]

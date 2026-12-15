@@ -31,4 +31,4 @@ def test_memory_lifecycle(workspace):
     assert run_ws(workspace, "memory", "check", "--all", session=None).ok
     assert NAME in run_ws(workspace, "memory", "list", session=None).stdout
     assert "agent" in run_ws(workspace, "memory", "sources", session=None).stdout
-    assert NAME in run_ws(workspace, "memory", "search", "silent", session=None).stdout
+    assert NAME in run_ws(workspace, "memory", "search", "silent", session="session-a").stdout
