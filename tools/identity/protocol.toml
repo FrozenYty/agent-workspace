@@ -1,0 +1,117 @@
+schema = 1
+surface = "identity"
+surface_api = 1
+protocol = "lease"
+prefix = "LSE"
+summary = "One transfer of an identity between sessions."
+description = "Lease entries are append-only; the current holder and state are derived from them."
+stm = "stm.md"
+
+initial = "dormant"
+terminal = []
+
+[[states]]
+name = "dormant"
+summary = "No session holds the identity."
+
+[[states]]
+name = "active"
+summary = "Exactly one session holds the identity."
+
+[[fields]]
+name = "id"
+type = "lease-id"
+required = true
+summary = "The lease ID; it equals the file name."
+
+[[fields]]
+name = "at"
+type = "timestamp"
+required = true
+summary = "Local ISO time with an offset; it orders same-second transfers."
+
+[[fields]]
+name = "identity"
+type = "identity"
+required = true
+summary = "The PER identity this transfer belongs to."
+
+[[fields]]
+name = "from"
+type = "session"
+required = false
+summary = "The old holder, or null."
+
+[[fields]]
+name = "to"
+type = "session"
+required = false
+summary = "The new holder, or null."
+
+[[fields]]
+name = "succession"
+type = "succession"
+required = false
+summary = "The SUC ID this transfer points to, or null."
+
+[[fields]]
+name = "reason"
+type = "text"
+required = false
+summary = "The takeover reason, or null."
+
+[[sections]]
+view = "current"
+title = "Current"
+order = 10
+
+[[sections]]
+view = "history"
+title = "History"
+order = 20
+
+[[commands]]
+name = "assume"
+summary = "Take a dormant identity for the current session."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "succession"
+kind = "flag"
+required = false
+
+[[commands]]
+name = "release"
+summary = "Release the current session's identity with a succession."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "succession"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "takeover"
+summary = "Replace another session's active identity with a reason."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true
+[[commands.params]]
+name = "succession"
+kind = "flag"
+required = false

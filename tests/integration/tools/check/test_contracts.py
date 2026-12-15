@@ -14,6 +14,7 @@ def test_stm_files_start_with_a_matrix_header(workspace):
         "tools/state/protocols/succession/stm.md",
         "tools/memory/stm.md",
         "tools/identity/stm.md",
+        "tools/handbook/stm.md",
     ]
     for name in headers:
         assert (workspace / name).read_text(encoding="utf-8").startswith("# matrix: "), name

@@ -72,8 +72,12 @@ first section.
 
 ## Lease entry
 
-The fields are declared in [lease.toml](lease.toml); the engine does not
-hardcode the field set.
+The fields are declared in [protocol.toml](protocol.toml); the engine does not
+hardcode the field set. `protocol.toml` is the `lease` protocol manifest;
+[stm.md](stm.md) is its companion matrix, and `tool.toml` declares
+`protocol = "protocol.toml"`. The lease state is derived from append-only lease
+entries: `dormant` means no active lease, `active` means exactly one holder, so
+there is no `status` field.
 
 ```markdown
 ---

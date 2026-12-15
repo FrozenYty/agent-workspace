@@ -66,6 +66,32 @@ def prefix_registry(config: dict) -> dict[str, str]:
     return registry
 
 
+def protocol_commands(manifest_path: Path, handlers: dict[tuple[str, ...], object]) -> list[dict]:
+    """Build dynamic command declarations from one single-protocol manifest."""
+    with manifest_path.open("rb") as handle:
+        data = tomllib.load(handle)
+    commands: list[dict] = []
+    for raw in data.get("commands", []):
+        verb = raw.get("name")
+        if not verb:
+            raise UsageError(f"{manifest_path}: protocol command needs a name")
+        path = (str(verb),)
+        handler = handlers.get(path)
+        if handler is None:
+            raise UsageError(f"{manifest_path}: no handler for protocol command {' '.join(path)}")
+        commands.append(
+            {
+                "path": path,
+                "summary": raw.get("summary", ""),
+                "params": raw.get("params", []),
+                "mutates": bool(raw.get("mutates", False)),
+                "requires_session": bool(raw.get("requires_session", False)),
+                "handler": handler,
+            }
+        )
+    return commands
+
+
 SESSIONS = ROOT / ".agents" / "sessions.md"
 
 

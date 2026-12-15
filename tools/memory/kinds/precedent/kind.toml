@@ -1,5 +1,14 @@
-schema = 1
+schema = 2
+surface = "memory"
+surface_api = 1
+kind_contract = 1
 kind = "precedent"
 tag = "precedent"
 order = 30
 summary = "A choice already made, and why it beats the alternatives."
+description = "A decision with its context, considered options, consequences and revisit condition."
+use_when = "A settled choice should not be re-litigated or reversed without new evidence."
+entry = "adapter.py"
+
+sections = ["Context", "Options", "Decision", "Consequences", "Revisit when"]
+evidence_sections = ["Context", "Consequences"]

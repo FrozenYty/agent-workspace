@@ -3,7 +3,7 @@ name = "memory"
 summary = "Optional portable semantic memory with evidence."
 entry = "memory.py"
 optional = true
-stm = "stm.md"
+protocol = "protocol.toml"
 
 [[commands]]
 path = ["list"]
@@ -44,77 +44,5 @@ mutates = false
 requires_session = false
 [[commands.params]]
 name = "words"
-kind = "value"
-required = true
-
-[[commands]]
-path = ["use"]
-summary = "Cite one verified entry for a decision."
-mutates = true
-requires_session = true
-[[commands.params]]
-name = "entry"
-kind = "value"
-required = true
-[[commands.params]]
-name = "decision"
-kind = "flag"
-required = true
-[[commands.params]]
-name = "evidence"
-kind = "flag"
-required = true
-
-[[commands]]
-path = ["verify"]
-summary = "Move a candidate to verified."
-mutates = true
-requires_session = true
-[[commands.params]]
-name = "entry"
-kind = "value"
-required = true
-
-[[commands]]
-path = ["reverify"]
-summary = "Re-run evidence and reset the review clock."
-mutates = true
-requires_session = true
-[[commands.params]]
-name = "entry"
-kind = "value"
-required = true
-
-[[commands]]
-path = ["revise"]
-summary = "Move a verified entry back to candidate."
-mutates = true
-requires_session = true
-[[commands.params]]
-name = "entry"
-kind = "value"
-required = true
-
-[[commands]]
-path = ["retire"]
-summary = "Move an entry into the retired view."
-mutates = true
-requires_session = true
-[[commands.params]]
-name = "entry"
-kind = "value"
-required = true
-[[commands.params]]
-name = "reason"
-kind = "flag"
-required = true
-
-[[commands]]
-path = ["revive"]
-summary = "Move a retired entry back to candidate."
-mutates = true
-requires_session = true
-[[commands.params]]
-name = "entry"
 kind = "value"
 required = true

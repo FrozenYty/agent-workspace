@@ -52,7 +52,7 @@ no tool imports another tool's internals.
 Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
 optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
 aggregates every tool's checks and also checks the docs layout, caches, relative
-links, STM declarations and skill packages.
+links, protocol/STM pairs and skill packages.
 
 The canonical tool order is:
 
@@ -68,17 +68,23 @@ A tool may be a fixed engine plus discovered adapters. The adapter manifest is t
 point: state protocols, memory kinds and sources, and tmp kinds add capability without a kernel
 branch. The first instance of that pattern is [ADR 0003](../decisions/0003-adapter-architecture.md).
 
+State is the first protocol surface; memory is the second. Every tool declares a protocol posture
+in `tool.toml` (`protocol = "none" | "protocol.toml" | "protocols"`). A protocol is a stateful
+record contract with a paired `stm.md`; kinds, sources and field contracts are adapter contracts,
+not protocols. The general rules are in [protocol.md](protocol.md); the surface-specific rules are
+in [state-protocol.md](state-protocol.md) and [memory-protocol.md](memory-protocol.md).
+
 ## Tools
 
 | Tool | Responsibility | Owner document |
 |---|---|---|
 | host | Base ports: filesystem, clock, environment, session, advisory lock | [tools/host/README.md](../../tools/host/README.md) |
-| check | Aggregate check; docs, cache, STM and skill contracts | [tools/check/README.md](../../tools/check/README.md) |
+| check | Aggregate check; docs, cache, protocol/STM and skill contracts | [tools/check/README.md](../../tools/check/README.md) |
 | state | State records, session ledger, protocol adapters and views | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Disposable scratch and regenerable caches | [tools/tmp/README.md](../../tools/tmp/README.md) |
-| handbook | Optional self-registering local knowledge | [tools/handbook/README.md](../../tools/handbook/README.md) |
-| identity | Optional persistent session identity and lease | [tools/identity/README.md](../../tools/identity/README.md) |
-| memory | Optional portable semantic memory | [tools/memory/README.md](../../tools/memory/README.md) |
+| handbook | Optional self-registering local knowledge; single `handbook-page` protocol | [tools/handbook/README.md](../../tools/handbook/README.md) |
+| identity | Optional persistent session identity and lease; single `lease` protocol | [tools/identity/README.md](../../tools/identity/README.md) |
+| memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 
 The kernel and shared helpers have no tool manifest; their source is
 [tools/tools.py](../../tools/tools.py) and [tools/lib.py](../../tools/lib.py).

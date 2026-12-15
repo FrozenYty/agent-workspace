@@ -60,5 +60,8 @@ user file types.
 
 ## State
 
-`stm.md` owns the small `active` ↔ `archived` transition. There is no review clock, evidence field,
-candidate state or automatic expiry.
+[protocol.toml](protocol.toml) is the `handbook-page` protocol manifest: it declares the page
+fields, states, commands and views. [stm.md](stm.md) is its companion matrix and owns the small
+`active` ↔ `archived` transition; `tool.toml` declares `protocol = "protocol.toml"`. There is no
+review clock, evidence field, candidate state or automatic expiry. `new`, `archive` and `restore`
+are protocol commands; `list`, `check` and `index` are engine commands.

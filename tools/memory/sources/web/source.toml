@@ -1,8 +1,12 @@
-schema = 1
+schema = 2
+surface = "memory"
+surface_api = 1
+source_contract = 1
 source = "web"
 order = 50
 when = "it is a live page, not archived in a repo or document"
 summary = "A live web page; the URL may change or vanish."
+description = "A live web page located by URL, quoted verbatim and accessed on a recorded date."
 evidence_checks = [
   { name = "url", pattern = 'https?://\S+', message = "web evidence needs a URL" },
   { name = "quote", pattern = '"[^"]+"', message = "web evidence needs a verbatim quote" },

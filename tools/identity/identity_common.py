@@ -13,7 +13,7 @@ LEASES = IDENTITY_DIR / "leases"
 CURRENT = IDENTITY_DIR / "current.md"
 HISTORY = IDENTITY_DIR / "history.md"
 KINDS_DIR = Path(__file__).resolve().parent / "kinds"
-LEASE_SCHEMA = Path(__file__).resolve().parent / "lease.toml"
+LEASE_SCHEMA = Path(__file__).resolve().parent / "protocol.toml"
 
 ID_RE = re.compile(r"^(?P<prefix>[A-Z]{3})(?P<stamp>\d{8}T\d{6}Z)(?P<suffix>[0-9A-Z]{4})$")
 LEASE_RE = re.compile(r"^LSE\d{8}T\d{6}Z[0-9A-Z]{4}$")

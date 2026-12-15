@@ -28,21 +28,21 @@ def load_schema() -> list[LeaseField]:
     with LEASE_SCHEMA.open("rb") as handle:
         data = tomllib.load(handle)
     if data.get("schema") != 1:
-        raise lib.UsageError("identity/lease.toml: schema must be 1")
+        raise lib.UsageError("identity/protocol.toml: schema must be 1")
     raw_fields = data.get("fields")
     if not isinstance(raw_fields, list) or not raw_fields:
-        raise lib.UsageError("identity/lease.toml: fields must be a non-empty list")
+        raise lib.UsageError("identity/protocol.toml: fields must be a non-empty list")
     fields: list[LeaseField] = []
     names: set[str] = set()
     for entry in raw_fields:
         name = entry.get("name")
         field_type = entry.get("type")
         if not name or name in names:
-            raise lib.UsageError("identity/lease.toml: field names must be non-empty and unique")
+            raise lib.UsageError("identity/protocol.toml: field names must be non-empty and unique")
         if field_type not in LEASE_TYPES:
-            raise lib.UsageError(f"identity/lease.toml: field {name} has an unknown type")
+            raise lib.UsageError(f"identity/protocol.toml: field {name} has an unknown type")
         if not entry.get("summary"):
-            raise lib.UsageError(f"identity/lease.toml: field {name} needs a summary")
+            raise lib.UsageError(f"identity/protocol.toml: field {name} needs a summary")
         names.add(name)
         fields.append(
             LeaseField(
@@ -138,7 +138,7 @@ def create(identity: str, from_session: str | None, to_session: str | None, succ
     fields: dict[str, object] = {}
     for field in load_schema():
         if field.name not in values:
-            raise lib.UsageError(f"identity/lease.toml: field {field.name!r} has no writer")
+            raise lib.UsageError(f"identity/protocol.toml: field {field.name!r} has no writer")
         fields[field.name] = values[field.name]
     body = f"# Lease — {identity}\n"
     lib.host().fs.write_text_atomic(LEASES / f"{value}.md", lib.render_markdown(fields, body))

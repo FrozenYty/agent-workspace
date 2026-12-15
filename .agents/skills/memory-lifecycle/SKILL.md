@@ -24,7 +24,7 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 ## Before you start
 
 - Run `python tools/tools.py spec` and confirm the optional `memory` tool is enabled. If it is absent, stop; do not create `.agents/memory/` by hand.
-- If `.agents/memory/INDEX.md` is absent, run `python tools/tools.py memory index` once.
+- If `.agents/memory/index.md` is absent, run `python tools/tools.py memory index` once.
 - Read the index before writing; open only the entries whose names match the work.
 - Read `references/entry.md` before authoring a new file or changing an existing one.
 
@@ -33,7 +33,7 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 1. Search before deriving. Use the error text, the symptom, or the words you would say when stuck.
 2. Open the entry, not only its index line. Re-run its evidence; if the evidence no longer reproduces, treat the claim as a hypothesis.
 3. Pass the admission gate: name one wrong decision this entry prevents. If you cannot name it, do not write the entry.
-4. Write one subject per file. Choose the kind and source honestly, use the entry shape in `references/entry.md`, and state one claim that is usable on its own.
+4. Write one subject per file. Choose the primary kind and source honestly, use the kind's sections and `evidence_sections` from `tools/memory/kinds/<kind>/README.md`, and state one claim that is usable on its own.
 5. Verify only by re-running the evidence. `python tools/tools.py memory verify` updates the verified date; reading an entry is not verification.
 6. Correct an existing entry in place. Put the refuted belief on a `Former claim:` line, then `python tools/tools.py memory revise` and `python tools/tools.py memory reverify` as appropriate.
 7. Record `python tools/tools.py memory use <entry> --decision ... --evidence ...` only when the entry actually changed a decision. A search hit is discovery, not use.
@@ -45,7 +45,7 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 - `python tools/tools.py memory check` exits 0.
 - `python tools/tools.py memory index` has regenerated the index and retired view.
 - The new entry is verified, or it is explicitly a candidate with a re-runnable next step.
-- A corrected entry has one live claim, with the old belief only under `Former claim:`.
+- A corrected entry has one live claim, with the old belief only under `Former claim:`; the primary kind's sections are the whole body.
 - A use is recorded only where the entry changed a decision.
 
 ## Failure modes
@@ -54,6 +54,8 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 - Evidence cannot be re-run → leave the entry as a candidate; do not call it verified.
 - The admission gate has no answer → do not write; use a task, scratch note, or hand-off instead.
 - The subject already has an entry → revise in place; do not open a second version.
+- Evidence was pasted into a non-evidence section → move it into an `evidence_sections` section; a source check cannot see it elsewhere.
+- A new kind is needed → register it with a `kind.toml`, `adapter.py` and `README.md`; do not add a one-off section to another kind.
 - An entry is past its review date → verify it or retire it; do not ignore the review.
 - `python tools/tools.py memory check` fails → fix the entry or run the owning index command; do not edit a generated view.
 

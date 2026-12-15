@@ -158,3 +158,7 @@ HANDLERS = {
     ("archive",): cmd_archive,
     ("restore",): cmd_restore,
 }
+
+
+def extra_commands() -> list[dict]:
+    return lib.protocol_commands(Path(__file__).resolve().parent / "protocol.toml", HANDLERS)

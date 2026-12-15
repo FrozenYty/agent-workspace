@@ -13,7 +13,7 @@ def write_tool(root: Path, name: str, body: str) -> None:
                 f'name = "{name}"',
                 'summary = "A test tool."',
                 f'entry = "{name}.py"',
-                'stm = "none"',
+                'protocol = "none"',
                 "",
                 "[[commands]]",
                 "path = []",

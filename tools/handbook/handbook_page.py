@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import sys
 sys.dont_write_bytecode = True
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,8 +14,17 @@ import lib
 HANDBOOK = lib.ROOT / ".agents" / "handbook"
 ENTRIES = HANDBOOK / "entries"
 PAGE_NAME = "page.md"
-STATUSES = {"active", "archived"}
-FIELDS = {"status", "key", "when"}
+PROTOCOL = Path(__file__).resolve().parent / "protocol.toml"
+with PROTOCOL.open("rb") as _handle:
+    _PROTOCOL_DATA = tomllib.load(_handle)
+_PROTOCOL_FIELDS = [field for field in _PROTOCOL_DATA.get("fields", []) if isinstance(field, dict)]
+STATUSES = {
+    str(value)
+    for field in _PROTOCOL_FIELDS
+    if field.get("name") == "status"
+    for value in field.get("values", [])
+}
+FIELDS = {str(field.get("name")) for field in _PROTOCOL_FIELDS}
 KEY_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 ID_RE = re.compile(r"^HBK\d{8}T\d{6}Z[0-9A-Z]{4}$")
 LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")

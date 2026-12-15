@@ -68,9 +68,11 @@ stable commands, validation and invariants. An adapter is a directory with a man
 the engine discovers it and validates it. Adding an adapter edits no engine code and no kernel
 branch.
 
-State protocols, memory kinds and memory sources, and tmp kinds are instances of this pattern. The
-same principle applies to the tool layer itself: a new tool is discovered from its manifest, not
-listed in `tools/tools.py`. There is no central catalog to keep in sync.
+State protocols, memory kinds and sources, and tmp kinds are instances of this pattern. Protocols
+and their companion STMs are one unit: a protocol owns a record lifecycle, kinds and sources own
+content and evidence contracts. The same principle applies to the tool layer itself: a new tool is
+discovered from its manifest, not listed in `tools/tools.py`. There is no central catalog to keep
+in sync.
 
 This is a ports-and-adapters shape, not a plugin system: the adapter is a declared extension of an
 engine that already exists, not arbitrary code injected into the kernel. The first instance of the

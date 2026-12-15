@@ -322,3 +322,7 @@ HANDLERS = {
     ("read",): cmd_read,
     ("check",): cmd_check,
 }
+
+
+def extra_commands() -> list[dict]:
+    return lib.protocol_commands(Path(__file__).resolve().parent / "protocol.toml", HANDLERS)

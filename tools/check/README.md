@@ -14,19 +14,22 @@ tools/check/
 │   ├── cache.py      bytecode and cache placement
 │   ├── docs.py       docs layout and ADRs
 │   ├── links.py      authored relative links
+│   ├── protocols.py  tool protocol posture and protocol manifests
 │   ├── skills.py     self-contained skill packages
-│   └── stm.py        STM declarations and structure
+│   └── stm.py        protocol STMs: structure and manifest agreement
 └── README.md
 ```
 
-`tool.toml` declares `stm = "none"`: check has no persistent state or lifecycle.
+`tool.toml` declares `protocol = "none"`: check has no persistent state or lifecycle.
 
 ## What it checks
 
 - every discovered tool's exported `check(ctx)` result;
 - the docs layout, page H1s, ADR numbering and supersession links;
 - Python bytecode and tool caches outside `tmp/`;
-- every tool's STM declaration and matrix structure;
+- every tool's `protocol` posture: `none`, one root protocol, or `protocols/`;
+- protocol manifests and their paired STMs: names, states, initial/terminal, events and commands;
+- no orphan protocol manifest or STM, and no STM without a protocol;
 - `.agents/skills/`: directory, frontmatter, body sections, resources and
   self-containment rules;
 - authored relative Markdown links: target exists and stays inside the repository.
@@ -49,6 +52,10 @@ No arguments. Exit code:
 Some history rules cannot be proved from the tree (append-only, no deletion and
 no renaming). The output names what the current run did not verify and points at
 git history as the evidence; a green result never claims more than it proved.
+
+The protocol checks use the `PROTO-*` and `STM-*` families. `STM-1` (the old
+tool-level `stm` declaration) is retired; `PROTO-1` owns the tool posture.
+The general contract is [`docs/reference/protocol.md`](../../docs/reference/protocol.md).
 
 ## Extending
 

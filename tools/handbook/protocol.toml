@@ -1,0 +1,87 @@
+schema = 1
+surface = "handbook"
+surface_api = 1
+protocol = "handbook-page"
+prefix = "HBK"
+summary = "A self-registering page with a status, optional key and when."
+description = "Pages stay in place; archive and restore change only their status."
+stm = "stm.md"
+
+initial = "active"
+terminal = []
+status_field = "status"
+
+[[states]]
+name = "active"
+summary = "Current page, visible in the catalog and routable when it has a key."
+
+[[states]]
+name = "archived"
+summary = "Kept page, visible only in the Archived catalog and never routed."
+
+[[fields]]
+name = "status"
+type = "enum"
+values = ["active", "archived"]
+required = true
+summary = "The page lifecycle state."
+
+[[fields]]
+name = "key"
+type = "key"
+required = false
+summary = "A lowercase-hyphenated route key; present with when."
+
+[[fields]]
+name = "when"
+type = "text"
+required = false
+summary = "One sentence describing when the page applies; present with key."
+
+[[sections]]
+view = "index"
+title = "Catalog"
+order = 10
+
+[[sections]]
+view = "routes"
+title = "Routes"
+order = 20
+
+[[commands]]
+name = "new"
+summary = "Create a page package."
+mutates = true
+requires_session = false
+[[commands.params]]
+name = "title"
+kind = "option"
+required = true
+[[commands.params]]
+name = "key"
+kind = "option"
+required = false
+[[commands.params]]
+name = "when"
+kind = "option"
+required = false
+
+[[commands]]
+name = "archive"
+summary = "Mark a page archived; it leaves the route registry."
+mutates = true
+requires_session = false
+[[commands.params]]
+name = "id"
+kind = "positional"
+required = true
+
+[[commands]]
+name = "restore"
+summary = "Mark a page active; a keyed page registers again."
+mutates = true
+requires_session = false
+[[commands.params]]
+name = "id"
+kind = "positional"
+required = true

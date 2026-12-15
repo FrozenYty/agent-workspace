@@ -1,6 +1,8 @@
 # Memory entry shape
 
-Use this shape when authoring a new memory entry or correcting an existing one. The memory tool owns the exact field set; this is the minimal working form.
+Use this shape when authoring a new memory entry or correcting an existing one. The memory tool
+owns the exact field set and the kind contracts; the kind's own `README.md` owns its sections and
+evidence sections.
 
 ```markdown
 ---
@@ -16,31 +18,56 @@ retired_reason: null
 
 # A short title — YYYY-MM-DD
 
-- **Prevents:** the wrong decision this entry exists to prevent.
-- **When:** the trigger that should make a reader open it.
-- **Why:** the reason the claim is true.
-- **Do:** the action the reader should take.
+**Prevents:** the wrong decision this entry exists to prevent.
 
-**Evidence:** <command or observation> -> <result>
+## When it applies
+...
+
+## Symptoms
+...
+
+## Mechanism
+...
+
+## What to do
+...
 ```
 
-Optional correction line, after `Do` and before the evidence:
+Optional correction line, after the last section:
 
 ```text
-- **Former claim:** the belief this entry replaces.
+**Former claim:** the belief this entry replaces.
 ```
 
 Rules:
 
-- one subject per file;
-- the H1 carries the title and the date;
-- the four labels are list items, one line each; keep a blank line before the evidence;
-- `Evidence` is the last single line, with a bold label;
-- evidence must be re-runnable, not a summary of what happened;
-- a corrected entry keeps the old belief only on `Former claim:`;
+- one subject per file; the H1 carries the claim and the date;
+- `Prevents` is a record-level line after the H1; it is the admission gate;
+- the H2 sections are exactly the primary kind's sections, in order, all non-empty; the first
+  `kinds` value is primary, later values are tags;
+- no optional content sections; H3 headings, lists, tables and code blocks are allowed inside a
+  section;
+- no `Evidence` section: the source checks the kind's declared `evidence_sections`, and the
+  reviewer re-runs the proof there;
+- related entries are inline relative Markdown links in the kind sections; check validates them;
+- a corrected entry keeps the old belief only on `Former claim:`; `memory revise` requires it;
 - status is `candidate`, `verified`, or `retired`;
 - a retired entry needs `retired_on` and `retired_reason`.
 
-The parser also accepts the earlier plain shape (`**Prevents:**` lines without list markers and
-`Evidence: ...` without bold), so existing entries need no rewrite. Use the list shape for new
-entries because it renders as four readable items instead of one paragraph.
+The body prose is English; trigger words, code and verbatim evidence quotes keep their source
+language. The older `- **Prevents:** ... - **When:** ...` and `**Evidence:** ...` body is not
+accepted; move its answers into the primary kind's sections and its proof into the evidence
+sections.
+
+## Kinds at a glance
+
+| Kind | Sections | Evidence sections |
+|---|---|---|
+| warning | When it applies / Symptoms / Mechanism / What to do | Symptoms, Mechanism, What to do |
+| concept | Mechanism / Examples / Failure modes / Limits | Examples, Failure modes |
+| precedent | Context / Options / Decision / Consequences / Revisit when | Context, Consequences |
+| preference | Rule / Scope / Why / Exceptions | Why |
+
+`precedent` must list at least two options. `preference` must state its exceptions explicitly
+(`None` when there are none). Each kind's full policy lives in
+`tools/memory/kinds/<kind>/README.md`.

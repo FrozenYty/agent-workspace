@@ -10,7 +10,7 @@ Each tool is a directory with a manifest, an entry module and an owner page:
 
 ```text
 tools/<name>/
-├── tool.toml      schema, name, summary, entry, commands, STM declaration
+├── tool.toml      schema, name, summary, entry, commands, protocol posture
 ├── <name>.py      HANDLERS, extra_commands(), check(ctx)
 └── README.md      the tool's contract
 ```
@@ -28,7 +28,10 @@ module. Adding an adapter changes no engine code and no kernel branch.
 
 State protocols, memory kinds and sources, and tmp kinds are instances of this pattern. The tool
 manifest and the adapter manifests are the extension points; the kernel only discovers and
-validates them. A skill is not an adapter: it has no engine and is loaded by the harness.
+validates them. A protocol is a record-lifecycle contract: `protocol.toml` declares it and a
+companion `stm.md` owns its state-transition matrix. Kinds, sources and field contracts are not
+protocols and carry no STM. A skill is not an adapter: it has no engine and is loaded by the
+harness.
 
 ## Manifest
 
@@ -39,7 +42,7 @@ schema = 1
 name = "<name>"           # matches the directory
 summary = "<one line>"    # shown by the command surface
 entry = "<name>.py"       # imported by the kernel
-stm = "none" | "stm.md" | "protocols"
+protocol = "none" | "protocol.toml" | "protocols"
 
 [[commands]]
 path = ["..."]
@@ -51,6 +54,32 @@ requires_session = false
 `description`, `optional` and command params are optional. The kernel validates the manifest,
 builds the command tree and refuses a command with no handler. `python tools/tools.py spec` renders the same
 surface a caller sees; do not maintain a second command list.
+
+## Protocol posture
+
+`protocol` declares where the tool's record protocol lives; `stm` never appears in `tool.toml`.
+`stm` is only the companion matrix declared by a protocol manifest (`stm = "stm.md"`).
+
+```text
+protocol = "none"           no record protocol, no protocol.toml and no stm.md
+protocol = "protocol.toml"  one protocol: root protocol.toml + stm.md
+protocol = "protocols"      several protocols: protocols/<name>/protocol.toml + stm.md each
+```
+
+- Every protocol has exactly one STM; the manifest names `stm = "stm.md"` and the matrix header
+  names the protocol. There is no STM without a protocol and no protocol without an STM.
+- A protocol is a stateful record contract. A tool without a record lifecycle uses
+  `protocol = "none"`; a kind, source or field contract does not become a protocol unless it owns
+  states, guards and transitions.
+- Single-protocol tools need no per-protocol module: their engine implements the protocol.
+  Multi-protocol surfaces use `protocols/<name>/<name>.py` modules.
+- Engine commands live in `tool.toml`; protocol commands live in `protocol.toml` and are exposed
+  by the engine's `extra_commands()`. For a single-protocol tool the commands are unprefixed;
+  a multi-protocol surface namespaces them under the protocol.
+- The general standard is [`docs/reference/protocol.md`](../docs/reference/protocol.md); state and
+  memory add their surface-specific rules in
+  [`state-protocol.md`](../docs/reference/state-protocol.md) and
+  [`memory-protocol.md`](../docs/reference/memory-protocol.md).
 
 ## Entry contract
 
@@ -73,6 +102,9 @@ the printed surface.
   `tools/check/checks/`, not in a tool and not in `check.py`.
 - A tool that needs a new record type or evidence source adds an adapter directory with a manifest;
   the engine and kernel stay fixed.
+- A tool with a record lifecycle declares `protocol.toml` and its paired `stm.md`; a tool with
+  `protocol = "none"` must not carry protocol files. See
+  [`check/README.md`](check/README.md) for the `PROTO-*` and `STM-*` gates.
 - `optional = true` means the kernel discovers the tool only when
   `[tools.<name>].enabled` is true. A disabled tool contributes no commands and no area.
 
@@ -89,9 +121,13 @@ the printed surface.
 
 1. Create the directory, manifest, entry module and README.
 2. Add one handler per static command and `check(ctx)` if the tool owns area rules.
-3. Add an adapter directory only when the tool's engine is fixed and the domain supplies manifests.
-4. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
-5. Add a behavior test when the new branch can fail.
+3. Declare `protocol = "none"` when the tool owns no record lifecycle; otherwise add
+   `protocol.toml` + `stm.md` (or `protocols/` for several protocols) and declare its commands and
+   contracts. A single protocol is implemented by the engine; a multi-protocol surface adds a
+   module per protocol.
+4. Add an adapter directory only when the tool's engine is fixed and the domain supplies manifests.
+5. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
+6. Add a behavior test when the new branch can fail.
 
 If the tool needs another tool's internals, the boundary is wrong: move the shared help into
 `lib`, or keep the capability in its owner. A one-off task, a document or a second spelling of an

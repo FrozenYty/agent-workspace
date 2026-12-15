@@ -1,0 +1,158 @@
+schema = 1
+surface = "memory"
+surface_api = 1
+protocol = "memory-entry"
+summary = "A durable, evidence-backed claim with a review clock."
+description = "Memory entries outlive sessions; they are verified, revised and retired."
+stm = "stm.md"
+
+identity = "name"
+kind_contract = 1
+source_contract = 1
+
+initial = "candidate"
+terminal = []
+status_field = "status"
+
+[[states]]
+name = "candidate"
+summary = "The claim is written but not yet verified."
+
+[[states]]
+name = "verified"
+summary = "The evidence was re-run and accepted; the review clock is running."
+
+[[states]]
+name = "retired"
+summary = "The claim no longer stands; it is kept with a reason."
+
+[[fields]]
+name = "kinds"
+type = "kind-list"
+required = true
+summary = "Registered kinds, primary first; the primary kind owns the body sections."
+
+[[fields]]
+name = "status"
+type = "enum"
+values = ["candidate", "verified", "retired"]
+required = true
+summary = "The lifecycle state."
+
+[[fields]]
+name = "source"
+type = "source"
+required = true
+summary = "The registered evidence source."
+
+[[fields]]
+name = "triggers"
+type = "list"
+required = true
+summary = "Recall phrases joined by pipes."
+
+[[fields]]
+name = "verified_on"
+type = "date"
+required = false
+summary = "The date evidence was last re-run; null before verification."
+
+[[fields]]
+name = "verified_by"
+type = "session"
+required = false
+summary = "The session that last verified the evidence; null before verification."
+
+[[fields]]
+name = "retired_on"
+type = "date"
+required = false
+summary = "The date a retired entry left active use; null otherwise."
+
+[[fields]]
+name = "retired_reason"
+type = "text"
+required = false
+summary = "Why a retired entry left active use; null otherwise."
+
+[[sections]]
+view = "index"
+title = "Memory index"
+order = 10
+
+[[sections]]
+view = "retired"
+title = "Retired"
+order = 10
+
+[[commands]]
+name = "verify"
+summary = "Move a candidate to verified."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "entry"
+kind = "value"
+required = true
+
+[[commands]]
+name = "reverify"
+summary = "Re-run evidence and reset the review clock."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "entry"
+kind = "value"
+required = true
+
+[[commands]]
+name = "revise"
+summary = "Move a verified entry back to candidate."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "entry"
+kind = "value"
+required = true
+
+[[commands]]
+name = "retire"
+summary = "Move an entry into the retired view."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "entry"
+kind = "value"
+required = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true
+
+[[commands]]
+name = "revive"
+summary = "Move a retired entry back to candidate."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "entry"
+kind = "value"
+required = true
+
+[[commands]]
+name = "use"
+summary = "Cite one verified entry for a decision."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "entry"
+kind = "value"
+required = true
+[[commands.params]]
+name = "decision"
+kind = "flag"
+required = true
+[[commands.params]]
+name = "evidence"
+kind = "flag"
+required = true

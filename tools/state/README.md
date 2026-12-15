@@ -7,7 +7,7 @@ and are never deleted; git is the audit trail; every tracked file is English.
 ## Shape
 
     tools/state/
-      tool.toml           the tool's static commands
+      tool.toml           protocol = "protocols"; the tool's static commands
       state.py            HANDLERS, extra_commands(), check()
       protocols/<protocol>/       one directory per record protocol
         protocol.toml         manifest: fields, sections, commands, events
@@ -15,7 +15,9 @@ and are never deleted; git is the audit trail; every tracked file is English.
         <protocol>.py         load / view / problems / handlers
         README.md         the protocol's own policy
 
-The engine is fixed. Protocols are discovered; the engine never names one.
+The engine is fixed. Protocols are discovered; the engine never names one. State is the first
+protocol surface; the general protocol/STM pairing rules are in
+[`docs/reference/protocol.md`](../../docs/reference/protocol.md).
 
 ## Ledger
 
@@ -26,8 +28,9 @@ host's authoritative value, used verbatim. There is no assistant column.
 
 ## Protocols — the contract
 
-A protocol is a directory under `protocols/` with a manifest, a module and an
-`stm.md` matrix. The matrix method and format are owned by the
+A protocol is a directory under `protocols/` with a manifest, a module and its companion
+`stm.md` matrix. `protocol.toml` declares `stm = "stm.md"`; `stm.md` is the matrix, not a synonym
+for the protocol. The matrix method and format are owned by the
 [state-transition-matrix skill](../../.agents/skills/state-transition-matrix/SKILL.md):
 the header carries only the matrix name and initial state; states, events, guards
 and invariants are explained around the table. The engine enforces one contract

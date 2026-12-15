@@ -1,8 +1,11 @@
 # State protocol standard
 
-State is the workspace's authoritative record surface. It owns the command
-namespace, the session table, the generated views and the protocols that define
-record types. A tool that uses a state protocol is a client, not a provider.
+State is the workspace's first protocol surface (the multi-protocol one). It owns
+the command namespace, the session table, the generated views and the protocols
+that define record types. A tool that uses a state protocol is a client, not a
+provider. The general protocol contract (tool posture, manifest/STM pairing,
+single vs multi surfaces, rule IDs) lives in [protocol.md](protocol.md); this page
+owns the state-specific rules.
 
 ## Protocol directory
 
@@ -36,6 +39,11 @@ underscore or dot is used in the protocol name.
 The manifest and the directory must agree. The state engine rejects a protocol
 whose `protocol` value does not match its directory, or whose `surface` is not
 `state`.
+
+`tools/state/tool.toml` declares `protocol = "protocols"`; `stm` is not a tool
+field. Every state protocol has exactly one companion `stm.md`, and the protocol
+manifest names it. `stm.md` is the protocol's matrix, not a synonym for the
+protocol.
 
 ## STM
 

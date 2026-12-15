@@ -1,9 +1,9 @@
 # 0019 — Handbook is a self-registering local knowledge tool
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-12
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0026
 
 ## Context
 

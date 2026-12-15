@@ -11,7 +11,7 @@ if str(CHECK_DIR) not in sys.path:
     sys.path.insert(0, str(CHECK_DIR))
 
 import lib  # noqa: E402
-from checks import architecture, cache, docs, links, skills, stm  # noqa: E402
+from checks import architecture, cache, docs, links, protocols, skills, stm  # noqa: E402
 
 
 def run(ctx, argv: list[str]) -> int:
@@ -21,6 +21,7 @@ def run(ctx, argv: list[str]) -> int:
     problems.extend(architecture.problems())
     problems.extend(docs.problems())
     problems.extend(cache.problems())
+    problems.extend(protocols.problems())
     problems.extend(stm.problems())
     problems.extend(skills.problems())
     problems.extend(links.problems())

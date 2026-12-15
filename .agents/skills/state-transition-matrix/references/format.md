@@ -85,20 +85,22 @@ A cell stays on one line. No blank cells. Every non-terminal state has an exit. 
 ## Placement in a workspace
 
 ```text
-tools/<tool>/stm.md
-tools/<tool>/kinds/<kind>/stm.md
-tools/state/protocols/<protocol>/stm.md
+tools/<tool>/protocol.toml + stm.md                 # one protocol
+tools/<tool>/protocols/<protocol>/protocol.toml + stm.md   # several protocols
 ```
 
-A tool declares its matrix in `tool.toml`:
+`tool.toml` declares the tool's protocol posture, not the matrix:
 
 ```toml
-stm = "stm.md"       # one tool-level matrix
-stm = "protocols"    # each protocol has stm.md
-stm = "none"         # no persistent state
+protocol = "protocol.toml"  # one protocol: root protocol.toml + stm.md
+protocol = "protocols"      # several protocols: each has protocol.toml + stm.md
+protocol = "none"           # no record protocol, no STM
 ```
 
-A kind or protocol that has its own state may declare `stm = "stm.md"`.
+The protocol manifest declares its companion matrix with `stm = "stm.md"`. Every protocol has
+exactly one STM; there is no STM without a protocol. Kinds, sources and field contracts are not
+protocols and carry no STM. A kind that needs its own states, commands and transitions is promoted
+to a protocol.
 
 ## Review checklist
 

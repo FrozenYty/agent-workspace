@@ -1,5 +1,14 @@
-schema = 1
+schema = 2
+surface = "memory"
+surface_api = 1
+kind_contract = 1
 kind = "concept"
 tag = "concept"
 order = 20
 summary = "How something works, enough to predict its failures."
+description = "A mechanism with examples, failure modes and limits."
+use_when = "A model of how something works should guide predictions and decisions."
+entry = "adapter.py"
+
+sections = ["Mechanism", "Examples", "Failure modes", "Limits"]
+evidence_sections = ["Examples", "Failure modes"]

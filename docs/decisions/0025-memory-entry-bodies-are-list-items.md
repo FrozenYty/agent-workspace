@@ -1,9 +1,9 @@
 # 0025 — Memory entry bodies are list items
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-15
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0027
 
 ## Context
 

@@ -1,4 +1,4 @@
-"""Memory entry model: fields, body, lifecycle, validation."""
+"""Memory entry model: fields, structured body, lifecycle, validation."""
 
 from __future__ import annotations
 
@@ -27,13 +27,15 @@ FIELDS = (
     "retired_reason",
 )
 STATUSES = ("candidate", "verified", "retired")
-LABELS = ("Prevents", "When", "Why", "Do")
+RESERVED_SECTIONS = ("Prevents", "Former claim", "Evidence", "Related")
 NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 H1_RE = re.compile(r"^# (.+) — (\d{4}-\d{2}-\d{2})$")
 SESSION_RE = re.compile(r"^session-[A-Za-z0-9][A-Za-z0-9._-]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-LIST_MARKER = re.compile(r"^[-*+]\s+")
-EVIDENCE_RE = re.compile(r"^(?:\*\*)?Evidence:(?:\*\*)?\s+(.+)$")
+PREVENTS_RE = re.compile(r"^(?:\*\*)?Prevents:(?:\*\*)?\s*(.*)$")
+FORMER_RE = re.compile(r"^(?:\*\*)?Former claim:(?:\*\*)?\s*(.*)$")
+LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
 def today() -> date:
@@ -107,6 +109,144 @@ def h1_parts(entry: dict) -> tuple[str, str | None]:
     return (match.group(1), match.group(2)) if match else ("", None)
 
 
+def body_parts(body: str) -> dict:
+    """Split a memory body into Prevents, ordered H2 sections, and Former claim."""
+    lines = body.splitlines()
+    h1 = ""
+    prevents = None
+    former_claim = None
+    sections: list[dict] = []
+    loose: list[str] = []
+    current: dict | None = None
+    fence: str | None = None
+    in_footer = False
+    first_content = True
+    for line in lines:
+        match = FENCE_RE.match(line)
+        if match:
+            marker = match.group(1)
+            if fence is None:
+                fence = marker[0] * len(marker)
+            elif line.strip().startswith(fence):
+                fence = None
+            if current is not None and not in_footer:
+                current["lines"].append(line)
+            elif not in_footer and first_content:
+                loose.append(line)
+            first_content = False
+            continue
+        if fence is not None:
+            if current is not None and not in_footer:
+                current["lines"].append(line)
+            continue
+        stripped = line.strip()
+        if not stripped:
+            if current is not None and not in_footer:
+                current["lines"].append("")
+            continue
+        if first_content and line.startswith("# "):
+            h1 = line[2:].strip()
+            first_content = False
+            continue
+        first_content = False
+        if line.startswith("## "):
+            if in_footer:
+                loose.append(line)
+                continue
+            name = line[3:].strip()
+            current = {"name": name, "lines": []}
+            sections.append(current)
+            in_footer = False
+            continue
+        if stripped.startswith("#"):
+            loose.append(line)
+            continue
+        if in_footer:
+            loose.append(line)
+            continue
+        if current is None:
+            prevents_match = PREVENTS_RE.match(stripped)
+            if prevents_match is not None and prevents is None:
+                prevents = prevents_match.group(1).strip()
+                continue
+            loose.append(line)
+            continue
+        former_match = FORMER_RE.match(stripped)
+        if former_match is not None and former_claim is None:
+            former_claim = former_match.group(1).strip()
+            in_footer = True
+            continue
+        current["lines"].append(line)
+    section_map: dict[str, str] = {}
+    for item in sections:
+        section_map.setdefault(item["name"], "\n".join(item["lines"]).strip())
+    return {
+        "h1": h1,
+        "prevents": prevents,
+        "former_claim": former_claim,
+        "sections": sections,
+        "section_map": section_map,
+        "loose": loose,
+    }
+
+
+def former_claim_of(body: str) -> str | None:
+    return body_parts(body)["former_claim"]
+
+
+def section(body: str, label: str) -> str:
+    return body_parts(body)["section_map"].get(label, "")
+
+
+def evidence_text(entry: dict, engine) -> str:
+    parts = body_parts(entry["body"])
+    kinds = parse_kinds(entry["fm"].get("kinds"))
+    if not kinds:
+        return ""
+    kind = engine.kind_map.get(kinds[0])
+    if kind is None:
+        return ""
+    chunks = [parts["section_map"].get(name, "") for name in kind.evidence_sections]
+    return "\n\n".join(chunk for chunk in chunks if chunk)
+
+
+def _link_problems(entry: dict) -> list[str]:
+    problems: list[str] = []
+    where = entry["path"].name
+    fence: str | None = None
+    for line in entry["body"].splitlines():
+        match = FENCE_RE.match(line)
+        if match:
+            marker = match.group(1)
+            if fence is None:
+                fence = marker[0] * len(marker)
+            elif line.strip().startswith(fence):
+                fence = None
+            continue
+        if fence is not None:
+            continue
+        plain = re.sub(r"`[^`]*`", "", line)
+        for target in LINK_RE.findall(plain):
+            target = target.strip().strip("<>")
+            if not target or target.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            raw = target.split("#", 1)[0]
+            if not raw:
+                continue
+            if raw.startswith(("/", "\\")):
+                problems.append(f"{where}: REF-2 absolute link {target!r} is not allowed")
+                continue
+            candidate = (entry["path"].parent / raw).resolve()
+            try:
+                candidate.relative_to(lib.ROOT.resolve())
+            except ValueError:
+                problems.append(f"{where}: REF-2 link escapes the repository: {target}")
+                continue
+            if not candidate.exists():
+                problems.append(f"{where}: REF-2 link target is missing: {target}")
+    return problems
+
+
 def save(entry: dict) -> None:
     entry["body"] = entry["body"].rstrip() + "\n"
     entry["title"] = h1_of(entry)
@@ -118,62 +258,6 @@ def find(name: str) -> dict:
         if entry["name"] == name:
             return entry
     raise lib.UsageError(f"memory: no entry {name!r}")
-
-
-def section(body: str, label: str) -> str:
-    found = lib.sections(body)
-    return found.get(label, "")
-
-
-def _plain_line(line: str) -> str:
-    """Strip an optional Markdown list marker from one line."""
-    return LIST_MARKER.sub("", line.lstrip(), count=1)
-
-
-def _ends_labeled_block(plain: str) -> bool:
-    return plain.startswith(("Former claim:", "**Former claim:**", "Evidence:", "**Evidence:**"))
-
-
-def labels(body: str) -> dict[str, str]:
-    found: dict[str, str] = {}
-    current: str | None = None
-    buffer: list[str] = []
-    for line in body.splitlines():
-        plain = _plain_line(line)
-        matched = None
-        for label in LABELS:
-            prefix = f"**{label}:**"
-            if plain.startswith(prefix):
-                matched = (label, prefix)
-                break
-        if matched is not None:
-            label, prefix = matched
-            if current is not None:
-                found[current] = "\n".join(buffer).strip()
-            current = label
-            buffer = [plain[len(prefix) :].strip()]
-        elif _ends_labeled_block(plain):
-            if current is not None:
-                found[current] = "\n".join(buffer).strip()
-            current = None
-            buffer = []
-        elif current is not None:
-            buffer.append(line)
-    if current is not None:
-        found[current] = "\n".join(buffer).strip()
-    return found
-
-
-def evidence_of(body: str) -> str | None:
-    lines = [line for line in body.splitlines() if line.strip()]
-    if not lines:
-        return None
-    last = _plain_line(lines[-1]).strip()
-    match = EVIDENCE_RE.match(last)
-    if not match:
-        return None
-    value = match.group(1).strip()
-    return value or None
 
 
 def set_verified(entry: dict, value: date, session: str) -> None:
@@ -220,7 +304,7 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
             if parse_date(date_value) > today():
                 problems.append(f"{where}: SHAPE-2 H1 date is in the future")
         except lib.UsageError:
-            problems.append(f"{where}: SHAPE-2 H1 date must be YYYY-MM-DD")
+            problems.append(f"{where}: SHAPE-3 H1 date must be YYYY-MM-DD")
 
     kinds = parse_kinds(fm.get("kinds"))
     if not kinds:
@@ -232,10 +316,6 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
         problems.append(f"{where}: SHAPE-1 kinds must follow kind order")
     if len(set(kinds)) != len(kinds):
         problems.append(f"{where}: SHAPE-1 kinds must not repeat")
-    for kind_name in kinds:
-        adapter = engine.kind_map.get(kind_name)
-        if adapter is not None and adapter.module is not None and hasattr(adapter.module, "validate"):
-            problems.extend(adapter.module.validate(entry, engine) or [])
 
     status = fm.get("status")
     if status not in STATUSES:
@@ -278,11 +358,39 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
                 problems.append(f"{where}: SHAPE-1 {field} must be a valid date")
     if verified_by is not None and not SESSION_RE.match(str(verified_by)):
         problems.append(f"{where}: SHAPE-1 verified_by must be session-...")
+    elif verified_by is not None and str(verified_by) not in lib.read_session_ledger(lib.host()):
+        problems.append(f"{where}: REF-1 verified_by {verified_by!r} is not in the session ledger")
 
-    evidence = evidence_of(body)
-    if evidence is None:
-        problems.append(f"{where}: SHAPE-3 Evidence must be the last single line")
-    else:
+    parts = body_parts(body)
+    if not parts["h1"] or parts["loose"]:
+        if parts["loose"]:
+            problems.append(f"{where}: SHAPE-3 body has text outside kind sections")
+    if parts["prevents"] is None:
+        problems.append(f"{where}: SHAPE-3 a Prevents line is required after the H1")
+    elif not parts["prevents"]:
+        problems.append(f"{where}: SHAPE-3 Prevents line must not be empty")
+    if parts["former_claim"] is not None and not parts["former_claim"]:
+        problems.append(f"{where}: SHAPE-3 Former claim line must not be empty")
+
+    primary = kinds[0] if kinds else None
+    if primary and primary in engine.kind_map:
+        kind = engine.kind_map[primary]
+        actual = [item["name"] for item in parts["sections"]]
+        if actual != kind.sections:
+            if len(set(actual)) != len(actual):
+                problems.append(f"{where}: SHAPE-4 duplicate H2 section")
+            reserved = [name for name in actual if name in RESERVED_SECTIONS]
+            if reserved:
+                problems.append(f"{where}: SHAPE-4 reserved sections are not kind sections: {reserved}")
+            problems.append(f"{where}: SHAPE-4 sections must be {kind.sections}, found {actual}")
+        for name in kind.sections:
+            content = parts["section_map"].get(name, "")
+            if not content.strip():
+                problems.append(f"{where}: SHAPE-4 section {name!r} must not be empty")
+        if "## " in body and not kind.sections:
+            problems.append(f"{where}: SHAPE-4 kind has no sections")
+
+        evidence = evidence_text(entry, engine)
         source_adapter = engine.sources.get(source)
         if source_adapter is not None:
             for check in source_adapter.checks:
@@ -290,13 +398,17 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
                     problems.append(f"{where}: SHAPE-3 {check['message']}")
             if source_adapter.module is not None and hasattr(source_adapter.module, "validate"):
                 problems.extend(source_adapter.module.validate(entry, engine) or [])
+        if kind.module is not None and hasattr(kind.module, "validate"):
+            problems.extend(kind.module.validate(entry, engine) or [])
+    else:
+        evidence = ""
+        source_adapter = engine.sources.get(source)
+        if source_adapter is not None:
+            for check in source_adapter.checks:
+                if not re.search(check["pattern"], evidence):
+                    problems.append(f"{where}: SHAPE-3 {check['message']}")
 
-    found = labels(body)
-    for label in LABELS:
-        if not found.get(label):
-            problems.append(f"{where}: SHAPE-3 body is missing {label!r}")
-    if "## " in body or "\n|" in body or body.lstrip().startswith("|"):
-        problems.append(f"{where}: SHAPE-3 body must not use H2 sections or tables")
+    problems.extend(_link_problems(entry))
     if "<!-- fill:" in body:
         problems.append(f"{where}: SHAPE-3 body contains a fill placeholder")
     size = lib.host().fs.stat(entry["path"]).size

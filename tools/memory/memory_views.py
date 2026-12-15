@@ -145,6 +145,7 @@ def uses_problems(engine, entries: list[dict]) -> list[str]:
     if not lib.host().fs.exists(entry_mod.USES):
         return problems
     names = {item["name"] for item in entries}
+    sessions = lib.read_session_ledger(lib.host())
     for index, row in enumerate(citation_rows(), start=1):
         for field in ("date", "entry", "session", "decision", "evidence"):
             if not row[field]:
@@ -153,6 +154,8 @@ def uses_problems(engine, entries: list[dict]) -> list[str]:
             problems.append(f"uses.md: REF-1 citation row {index} points at missing entry {row['entry']!r}")
         if row["session"] and not entry_mod.SESSION_RE.match(row["session"]):
             problems.append(f"uses.md: SHAPE-1 citation row {index} has invalid session")
+        elif row["session"] and row["session"] not in sessions:
+            problems.append(f"uses.md: REF-1 citation row {index} names an unknown session {row['session']!r}")
         if row["date"] and not entry_mod.DATE_RE.match(row["date"]):
             problems.append(f"uses.md: SHAPE-1 citation row {index} has invalid date")
         if "|" in row["decision"] or "|" in row["evidence"]:

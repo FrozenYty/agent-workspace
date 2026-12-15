@@ -1,9 +1,9 @@
 # 0009 — Memory entries use kind and source adapters
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-09
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0027
 
 ## Context
 

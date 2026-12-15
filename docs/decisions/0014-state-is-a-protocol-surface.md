@@ -1,9 +1,9 @@
 # 0014 — State is a protocol surface
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-10
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0026
 
 ## Context
 

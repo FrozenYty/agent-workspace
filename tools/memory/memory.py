@@ -20,6 +20,9 @@ import memory_views as views
 
 KINDS_DIR = Path(__file__).resolve().parent / "kinds"
 SOURCES_DIR = Path(__file__).resolve().parent / "sources"
+PROTOCOL_FILE = Path(__file__).resolve().parent / "protocol.toml"
+RESERVED_SECTIONS = ("Prevents", "Former claim", "Evidence", "Related")
+KIND_NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 
 
 @dataclass
@@ -28,6 +31,10 @@ class Kind:
     tag: str
     order: int
     summary: str
+    description: str
+    use_when: str
+    sections: list[str]
+    evidence_sections: list[str]
     module: object | None
 
 
@@ -37,6 +44,7 @@ class Source:
     order: int
     when: str
     summary: str
+    description: str
     checks: list[dict]
     module: object | None
 
@@ -53,6 +61,29 @@ def _load_module(name: str, path: Path):
     return module
 
 
+def load_protocol() -> dict:
+    with PROTOCOL_FILE.open("rb") as handle:
+        data = tomllib.load(handle)
+    if data.get("schema") != 1 or data.get("surface") != "memory" or data.get("surface_api") != 1:
+        raise lib.UsageError("memory/protocol.toml: schema, surface or surface_api is invalid")
+    if data.get("protocol") != "memory-entry" or data.get("stm") != "stm.md":
+        raise lib.UsageError("memory/protocol.toml: protocol or stm declaration is invalid")
+    if data.get("kind_contract") != 1 or data.get("source_contract") != 1:
+        raise lib.UsageError("memory/protocol.toml: kind_contract and source_contract must be 1")
+    if data.get("initial") != "candidate" or data.get("terminal") != []:
+        raise lib.UsageError("memory/protocol.toml: initial or terminal is invalid")
+    fields = data.get("fields", [])
+    if not isinstance(fields, list) or tuple(field.get("name") for field in fields if isinstance(field, dict)) != entry_mod.FIELDS:
+        raise lib.UsageError("memory/protocol.toml: fields must match the memory field set")
+    status = next((field for field in fields if field.get("name") == "status"), {})
+    if set(status.get("values", [])) != set(entry_mod.STATUSES):
+        raise lib.UsageError("memory/protocol.toml: status values must match the lifecycle states")
+    states = {state.get("name") for state in data.get("states", []) if isinstance(state, dict)}
+    if states != set(entry_mod.STATUSES):
+        raise lib.UsageError("memory/protocol.toml: states must match the lifecycle states")
+    return data
+
+
 def load_kinds() -> list[Kind]:
     kinds: dict[str, Kind] = {}
     tags: set[str] = set()
@@ -61,24 +92,68 @@ def load_kinds() -> list[Kind]:
         with manifest.open("rb") as handle:
             data = tomllib.load(handle)
         where = f"memory/kinds/{manifest.parent.name}/kind.toml"
-        if data.get("schema") != 1:
-            raise lib.UsageError(f"{where}: schema must be 1")
+        if data.get("schema") != 2:
+            raise lib.UsageError(f"{where}: schema must be 2")
+        if data.get("surface") != "memory" or data.get("surface_api") != 1:
+            raise lib.UsageError(f"{where}: surface must be memory with surface_api 1")
+        if data.get("kind_contract") != 1:
+            raise lib.UsageError(f"{where}: kind_contract must be 1")
         name = data.get("kind")
-        if not name or name != manifest.parent.name:
+        if not name or name != manifest.parent.name or not KIND_NAME_RE.match(name):
             raise lib.UsageError(f"{where}: kind must match the folder")
         tag = data.get("tag")
         order = data.get("order")
         summary = data.get("summary")
+        description = data.get("description")
+        use_when = data.get("use_when")
         if not tag or tag in tags:
             raise lib.UsageError(f"{where}: tag is required and unique")
         if not isinstance(order, int) or order in orders:
             raise lib.UsageError(f"{where}: order must be a unique integer")
-        if not summary:
-            raise lib.UsageError(f"{where}: summary is required")
-        module = _load_module(f"memory_kind_{name}", manifest.parent / "adapter.py")
+        if not summary or not description or not use_when:
+            raise lib.UsageError(f"{where}: summary, description and use_when are required")
+        sections = data.get("sections")
+        evidence_sections = data.get("evidence_sections")
+        if not isinstance(sections, list) or not sections:
+            raise lib.UsageError(f"{where}: sections must be a non-empty list")
+        if len(set(sections)) != len(sections):
+            raise lib.UsageError(f"{where}: sections must be unique")
+        for section_name in sections:
+            if not isinstance(section_name, str) or not section_name.strip():
+                raise lib.UsageError(f"{where}: section names must be non-empty strings")
+            if section_name in RESERVED_SECTIONS:
+                raise lib.UsageError(f"{where}: section {section_name!r} is reserved")
+        if not isinstance(evidence_sections, list) or not evidence_sections:
+            raise lib.UsageError(f"{where}: evidence_sections must be a non-empty list")
+        if len(set(evidence_sections)) != len(evidence_sections):
+            raise lib.UsageError(f"{where}: evidence_sections must be unique")
+        for section_name in evidence_sections:
+            if section_name not in sections:
+                raise lib.UsageError(f"{where}: evidence section {section_name!r} is not declared")
+        entry = data.get("entry")
+        if not entry:
+            raise lib.UsageError(f"{where}: entry module is required")
+        module_path = manifest.parent / entry
+        if not module_path.is_file():
+            raise lib.UsageError(f"{where}: entry module {entry!r} is missing")
+        if not (manifest.parent / "README.md").is_file():
+            raise lib.UsageError(f"{where}: README.md is required")
+        module = _load_module(f"memory_kind_{name}", module_path)
+        if module is None or not callable(getattr(module, "validate", None)):
+            raise lib.UsageError(f"{where}: adapter.py must expose validate(entry, engine)")
         tags.add(tag)
         orders.add(order)
-        kinds[name] = Kind(name=name, tag=tag, order=order, summary=summary, module=module)
+        kinds[name] = Kind(
+            name=name,
+            tag=tag,
+            order=order,
+            summary=summary,
+            description=description,
+            use_when=use_when,
+            sections=sections,
+            evidence_sections=evidence_sections,
+            module=module,
+        )
     if not kinds:
         raise lib.UsageError("memory: no kind manifests found")
     return sorted(kinds.values(), key=lambda kind: kind.order)
@@ -91,19 +166,26 @@ def load_sources() -> list[Source]:
         with manifest.open("rb") as handle:
             data = tomllib.load(handle)
         where = f"memory/sources/{manifest.parent.name}/source.toml"
-        if data.get("schema") != 1:
-            raise lib.UsageError(f"{where}: schema must be 1")
+        if data.get("schema") != 2:
+            raise lib.UsageError(f"{where}: schema must be 2")
+        if data.get("surface") != "memory" or data.get("surface_api") != 1:
+            raise lib.UsageError(f"{where}: surface must be memory with surface_api 1")
+        if data.get("source_contract") != 1:
+            raise lib.UsageError(f"{where}: source_contract must be 1")
         name = data.get("source")
         if not name or name != manifest.parent.name:
             raise lib.UsageError(f"{where}: source must match the folder")
         order = data.get("order")
         when = data.get("when")
         summary = data.get("summary")
+        description = data.get("description")
         if not isinstance(order, int) or order in orders:
             raise lib.UsageError(f"{where}: order must be a unique integer")
-        if not when or not summary:
-            raise lib.UsageError(f"{where}: when and summary are required")
+        if not when or not summary or not description:
+            raise lib.UsageError(f"{where}: when, summary and description are required")
         checks = data.get("evidence_checks", [])
+        if not isinstance(checks, list):
+            raise lib.UsageError(f"{where}: evidence_checks must be a list")
         for check in checks:
             if not check.get("name") or not check.get("message"):
                 raise lib.UsageError(f"{where}: evidence check needs name and message")
@@ -111,13 +193,22 @@ def load_sources() -> list[Source]:
                 re.compile(check.get("pattern", ""))
             except re.error as exc:
                 raise lib.UsageError(f"{where}: invalid evidence pattern: {exc}") from exc
-        module = _load_module(f"memory_source_{name}", manifest.parent / "adapter.py")
+        entry = data.get("entry")
+        module = None
+        if entry:
+            module_path = manifest.parent / entry
+            if not module_path.is_file():
+                raise lib.UsageError(f"{where}: entry module {entry!r} is missing")
+            module = _load_module(f"memory_source_{name}", module_path)
+            if not callable(getattr(module, "validate", None)):
+                raise lib.UsageError(f"{where}: adapter.py must expose validate(entry, engine)")
         orders.add(order)
         sources[name] = Source(
             name=name,
             order=order,
             when=when,
             summary=summary,
+            description=description,
             checks=checks,
             module=module,
         )
@@ -130,6 +221,7 @@ class Engine:
     def __init__(self, config: dict):
         self.config = config
         self.fs = lib.host().fs
+        self.protocol = load_protocol()
         self.kinds = load_kinds()
         self.sources = {source.name: source for source in load_sources()}
         self.kind_map = {kind.name: kind for kind in self.kinds}
@@ -228,6 +320,7 @@ def cmd_check(ctx, argv: list[str]) -> int:
         print(problem)
     entries, _ = entry_mod.scan_all()
     print(f"memory: never cited {views.never_cited(entries)} verified entries")
+    print("unverified this run: HIST-1 uses ledger append-only, HIST-2 entries not deleted or renamed (git history is the evidence)")
     print(f"memory check: {len(problems)} problem(s)")
     return 1 if problems else 0
 
@@ -326,7 +419,7 @@ def cmd_revise(ctx, argv: list[str]) -> int:
     require_session(ctx)
     engine, item = _entry(ctx, argv[0])
     _guard_status(item, ("verified",), "revise")
-    if "Former claim:" not in item["body"]:
+    if entry_mod.former_claim_of(item["body"]) is None:
         raise lib.Refused("memory revise: the body must contain a Former claim line")
     entry_mod.clear_verified(item)
     item["fm"]["status"] = "candidate"
@@ -385,14 +478,33 @@ HANDLERS = {
 }
 
 
+def extra_commands() -> list[dict]:
+    return lib.protocol_commands(Path(__file__).resolve().parent / "protocol.toml", HANDLERS)
+
+
 def spec(config: dict) -> dict:
+    protocol = load_protocol()
     return {
+        "protocol": {
+            "protocol": protocol.get("protocol"),
+            "surface": protocol.get("surface"),
+            "stm": protocol.get("stm"),
+            "kind_contract": protocol.get("kind_contract"),
+            "source_contract": protocol.get("source_contract"),
+            "states": [state.get("name") for state in protocol.get("states", [])],
+            "initial": protocol.get("initial"),
+            "terminal": protocol.get("terminal", []),
+        },
         "kinds": [
             {
                 "kind": kind.name,
                 "tag": kind.tag,
                 "order": kind.order,
                 "summary": kind.summary,
+                "description": kind.description,
+                "use_when": kind.use_when,
+                "sections": kind.sections,
+                "evidence_sections": kind.evidence_sections,
             }
             for kind in load_kinds()
         ],
@@ -402,6 +514,7 @@ def spec(config: dict) -> dict:
                 "order": source.order,
                 "when": source.when,
                 "summary": source.summary,
+                "description": source.description,
                 "checks": source.checks,
             }
             for source in load_sources()

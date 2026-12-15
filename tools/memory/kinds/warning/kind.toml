@@ -1,5 +1,14 @@
-schema = 1
+schema = 2
+surface = "memory"
+surface_api = 1
+kind_contract = 1
 kind = "warning"
 tag = "warning"
 order = 10
 summary = "A silent failure and how to recognize it."
+description = "A failure mode with observable symptoms, a mechanism and a specific response."
+use_when = "A failure can be recognized before it causes the wrong decision."
+entry = "adapter.py"
+
+sections = ["When it applies", "Symptoms", "Mechanism", "What to do"]
+evidence_sections = ["Symptoms", "Mechanism", "What to do"]
