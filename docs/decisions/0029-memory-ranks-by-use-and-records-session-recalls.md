@@ -92,6 +92,8 @@ or totals.
   ADR 0011's citation principle remain: a use is still an explicit citation and the only ranking
   signal.
 - The uses ledger is checked more strictly; existing valid rows remain valid.
+- ADR 0030 fixes a citation's natural key and declines retraction; legacy duplicate rows are
+  reported by `BEHAVE-3`, and the local `uses.md` is empty.
 
 ## Revisit when
 

@@ -147,7 +147,7 @@ required = true
 
 [[commands]]
 name = "use"
-summary = "Cite one verified entry for a decision; tick its recall line."
+summary = "Cite one verified entry for a decision; refuse duplicates; tick its recall line."
 mutates = true
 requires_session = true
 [[commands.params]]

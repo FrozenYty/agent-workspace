@@ -12,6 +12,18 @@ import memory_entry as entry_mod
 STATUS_RANK = {"verified": 0, "candidate": 1, "retired": 2}
 
 
+def canonical_decision(value: str) -> str:
+    return " ".join(value.split())
+
+
+def normalize_decision(value: str) -> str:
+    return canonical_decision(value).casefold()
+
+
+def citation_key(entry: str, session: str, decision: str) -> tuple[str, str, str]:
+    return (entry, session, normalize_decision(decision))
+
+
 def _citation_table(text: str) -> tuple[list[dict], list[str]]:
     rows: list[dict] = []
     problems: list[str] = []
@@ -51,10 +63,15 @@ def citation_rows() -> list[dict]:
 def citation_stats() -> tuple[dict[str, int], dict[str, int]]:
     counts: dict[str, int] = {}
     last: dict[str, int] = {}
+    seen: set[tuple[str, str, str]] = set()
     for row in citation_rows():
         name = row["entry"]
         if not name:
             continue
+        key = citation_key(row["entry"], row["session"], row["decision"])
+        if key in seen:
+            continue
+        seen.add(key)
         counts[name] = counts.get(name, 0) + 1
         try:
             ordinal = datetime.strptime(row["date"], "%Y-%m-%d").date().toordinal()
@@ -70,6 +87,14 @@ def citation_counts() -> dict[str, int]:
 
 def cited_by_session(session: str) -> set[str]:
     return {row["entry"] for row in citation_rows() if row["session"] == session and row["entry"]}
+
+
+def find_citation(entry: str, session: str, decision: str) -> dict | None:
+    key = citation_key(entry, session, decision)
+    for row in citation_rows():
+        if citation_key(row["entry"], row["session"], row["decision"]) == key:
+            return row
+    return None
 
 
 def rank_key(item: dict, counts: dict[str, int], last: dict[str, int]) -> tuple:
@@ -197,6 +222,7 @@ def uses_problems(engine, entries: list[dict]) -> list[str]:
     rows, problems = _citation_table(fs.read_text(entry_mod.USES))
     names = {item["name"] for item in entries}
     sessions = lib.read_session_ledger(lib.host())
+    seen: dict[tuple[str, str, str], int] = {}
     for row in rows:
         prefix = f"uses.md: line {row['line']}"
         for field in ("date", "entry", "session", "decision", "evidence"):
@@ -219,6 +245,15 @@ def uses_problems(engine, entries: list[dict]) -> list[str]:
                 else:
                     if parsed > entry_mod.today():
                         problems.append(f"{prefix}: SHAPE-1 citation row date is in the future")
+        if row["entry"] and row["session"] and row["decision"]:
+            key = citation_key(row["entry"], row["session"], row["decision"])
+            if key in seen:
+                problems.append(
+                    f"{prefix}: BEHAVE-3 duplicate citation of {row['entry']!r} for session "
+                    f"{row['session']!r} and decision {row['decision']!r} (first on line {seen[key]})"
+                )
+            else:
+                seen[key] = row["line"]
     return problems
 
 

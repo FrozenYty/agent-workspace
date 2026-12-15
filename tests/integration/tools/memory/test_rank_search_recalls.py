@@ -216,6 +216,82 @@ def test_search_ticks_a_recall_already_cited_by_the_session(workspace):
     assert "recalled this session without a citation" not in checked.stdout
 
 
+def test_use_is_unique_per_entry_session_and_normalized_decision(workspace):
+    enable(workspace, "memory")
+    _reindex(workspace)
+    _entry(workspace, "use-key", _warning_body(), triggers="usekey | search")
+    _entry(workspace, "use-key-two", _warning_body(), triggers="usekey | search")
+    _reindex(workspace)
+    _verify(workspace, "use-key")
+    _verify(workspace, "use-key-two")
+
+    def use(entry, decision, *, session="session-a", evidence="pytest -> passed"):
+        return run_ws(
+            workspace,
+            "memory",
+            "use",
+            entry,
+            "--decision",
+            decision,
+            "--evidence",
+            evidence,
+            session=session,
+        )
+
+    assert use("use-key", "  Choose   X  ").ok
+    uses = workspace.joinpath(*MEMORY, "uses.md")
+    assert "| Choose X |" in uses.read_text(encoding="utf-8")
+    rows_before = uses.read_text(encoding="utf-8").count("| use-key |")
+
+    for duplicate in ("Choose X", "choose x", "  CHOOSE\tX  "):
+        result = use("use-key", duplicate)
+        assert not result.ok
+        assert "already cited" in result.stderr
+    assert not use("use-key", "choose x", evidence="different evidence").ok
+    assert uses.read_text(encoding="utf-8").count("| use-key |") == rows_before
+
+    assert use("use-key", "Choose Y").ok
+    assert use("use-key", "choose x", session="session-b").ok
+    assert use("use-key-two", "choose x").ok
+    assert uses.read_text(encoding="utf-8").count("| use-key |") == rows_before + 2
+
+    checked = run_ws(workspace, "memory", "check", session=None)
+    assert checked.ok, checked.stdout + checked.stderr
+
+
+def test_duplicate_uses_rows_are_flagged_and_do_not_double_count(workspace):
+    enable(workspace, "memory")
+    _reindex(workspace)
+    _entry(workspace, "duplicate-entry", _warning_body(), triggers="duptest | search")
+    _reindex(workspace)
+    _verify(workspace, "duplicate-entry")
+    uses = workspace.joinpath(*MEMORY, "uses.md")
+    uses.write_text(
+        "\n".join(
+            [
+                "# Memory uses",
+                "Append-only; one row per citation.",
+                "",
+                "| date | entry | session | decision | evidence |",
+                "|---|---|---|---|---|",
+                "| 2026-01-01 | duplicate-entry | session-a | Choose X | first |",
+                "| 2026-01-02 | duplicate-entry | session-a | choose   x | second |",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    _reindex(workspace)
+    checked = run_ws(workspace, "memory", "check", session=None)
+    assert checked.returncode == 1
+    assert "BEHAVE-3" in checked.stdout
+    assert "first on line 6" in checked.stdout
+
+    result = run_ws(workspace, "memory", "search", "duptest", session="session-a")
+    assert result.ok, result.stdout + result.stderr
+    assert "[cited 1]" in result.stdout
+
+
 def test_search_orders_by_use_then_status_then_last_cited_then_name(workspace):
     enable(workspace, "memory")
     _reindex(workspace)
@@ -403,6 +479,20 @@ def test_use_rejects_blank_values_and_strict_uses_rows_are_checked(workspace):
     assert not piped.ok
     assert "pipe" in piped.stderr
 
+    multiline = run_ws(
+        workspace,
+        "memory",
+        "use",
+        "use-entry",
+        "--decision",
+        "choose it",
+        "--evidence",
+        "line one\nline two",
+        session="session-a",
+    )
+    assert not multiline.ok
+    assert "single line" in multiline.stderr
+
     valid = run_ws(
         workspace,
         "memory",
@@ -491,8 +581,8 @@ def test_retired_view_orders_by_retired_on_then_rank_key(workspace):
                 "",
                 "| date | entry | session | decision | evidence |",
                 "|---|---|---|---|---|",
-                "| 2026-01-01 | retired-d-old | session-a | d | e |",
-                "| 2026-01-03 | retired-d-old | session-a | d | e |",
+                "| 2026-01-01 | retired-d-old | session-a | d1 | e |",
+                "| 2026-01-03 | retired-d-old | session-a | d2 | e |",
                 "| 2026-01-02 | retired-c-old | session-a | d | e |",
                 "",
             ]

@@ -36,7 +36,7 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 4. Write one subject per file. Set `primary_kind` explicitly, list all `kinds` in strict kind order, and choose the primary kind and source honestly; use the primary kind's sections and `evidence_sections` from `tools/memory/kinds/<kind>/README.md`. Secondary kinds are tags only. State one claim that is usable on its own.
 5. Verify only by re-running the evidence. `python tools/tools.py memory verify` updates the verified date; reading an entry is not verification.
 6. Correct an existing entry in place. Put the refuted belief on a `Former claim:` line, then `python tools/tools.py memory revise` and `python tools/tools.py memory reverify` as appropriate.
-7. Record `python tools/tools.py memory use <entry> --decision ... --evidence ...` only when the entry actually changed a decision. A search hit is discovery, not use; `use` also ticks the matching recall line in this session's checklist.
+7. Record `python tools/tools.py memory use <entry> --decision ... --evidence ...` only when the entry actually changed a decision. A search hit is discovery, not use; `use` also ticks the matching recall line in this session's checklist. A citation is one decision: the same entry may be cited again for a different decision or in a different session, but the same `(entry, session, decision)` is refused as a duplicate.
 8. Retire a claim that no longer holds, with a reason; do not delete it. End a review pass with `python tools/tools.py memory index` and `python tools/tools.py memory check`.
 9. Before stopping, run `python tools/tools.py memory check` and review every pending recall it lists. Open each listed entry in full; if it changed a decision, run `memory use`; if it did not, tick its `[x]` line in `.agents/memory/recalls/<session>.md`. Ticked entries need no further review. Never cite from a search snippet.
 10. If the memory check fails, fix the entry, ledger or generated view through the owning command; do not hand-edit a generated view.
@@ -48,6 +48,7 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 - The new entry is verified, or it is explicitly a candidate with a re-runnable next step.
 - A corrected entry has one live claim, with the old belief only under `Former claim:`; the primary kind's sections are the whole body.
 - A use is recorded only where the entry changed a decision.
+- Repeated use has a distinct decision or session; no duplicate citation is appended.
 - No recalled entry is left pending without a tick or a citation.
 
 ## Failure modes
@@ -59,6 +60,8 @@ Memory is a small, evidence-backed store that outlives a session. This method ke
 - Evidence was pasted into a non-evidence section → move it into an `evidence_sections` section; a source check cannot see it elsewhere.
 - Search snippet used as evidence → open and read the full entry; the search line only locates it.
 - A recalled entry was read but not used → tick its line; do not record a use, and do not leave it pending.
+- `memory use` says the entry was already cited → keep the existing citation; it is a historical
+  fact and there is no retraction. Cite again only for a different decision or session.
 - A secondary kind needs content rules → only `primary_kind` owns sections and validation; secondary kinds are tags.
 - A new kind is needed → register it with a `kind.toml`, `adapter.py` and `README.md`; do not add a one-off section to another kind.
 - An entry is past its review date → verify it or retire it; do not ignore the review.

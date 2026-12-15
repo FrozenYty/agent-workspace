@@ -381,16 +381,24 @@ def cmd_use(ctx, argv: list[str]) -> int:
         index += 2
     if "decision" not in values or "evidence" not in values:
         raise lib.UsageError("memory use: --decision and --evidence are required")
-    decision = values["decision"].strip()
+    decision = views.canonical_decision(values["decision"])
     evidence = values["evidence"].strip()
     if not decision or not evidence:
         raise lib.UsageError("memory use: --decision and --evidence must be non-empty")
+    if "\n" in evidence or "\r" in evidence:
+        raise lib.UsageError("memory use: --evidence must be a single line")
     session = require_session(ctx)
     engine, item = _entry(ctx, name)
     _guard_status(item, ("verified",), "use")
     _structural(engine, item)
     if "|" in decision or "|" in evidence:
         raise lib.UsageError("memory use: values must not contain a literal pipe")
+    existing = views.find_citation(name, session, decision)
+    if existing is not None:
+        raise lib.Refused(
+            f"memory use: {name} was already cited for this decision in session {session} on "
+            f"{existing['date']}; one citation per (entry, session, decision)"
+        )
     views.append_citation(entry_mod.today().isoformat(), name, session, decision, evidence)
     recalls.tick(session, name)
     write_after(engine)

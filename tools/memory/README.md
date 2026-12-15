@@ -63,7 +63,8 @@ memory revive <entry>
 - `sources` prints the generated source selection tree.
 - `use` appends a citation to a verified active entry; the session must resolve through the session
   ledger. It also ticks the matching recall line in the current session's checklist, if the entry
-  was recalled.
+  was recalled. A citation is keyed by `(entry, session, decision)`; a duplicate is refused, while
+  repeated use for another decision or session is allowed.
 - verify/reverify/revise/retire/revive change lifecycle status; mutating commands regenerate the
   views. The lifecycle is owned by [stm.md](stm.md).
 - `search` searches names, triggers and bodies of all entries; it reports matches in the shared
@@ -225,9 +226,19 @@ evidence_checks = [
 - `retired.md` lists retired entries: `retired_on` descending, then the same rank order.
 - `search` uses the same rank order across all statuses; retired hits carry `[retired]`.
 - `uses.md` is an append-only citation ledger: `date | entry | session | decision | evidence`.
-  `memory use` appends one trimmed row; sessions resolve through the state session ledger. `memory
-  check` rejects malformed rows, empty fields, invalid or future dates and missing references.
-  `memory check` reports verified entries with zero citations as a note.
+  A citation's identity is `(entry, session, decision)`: decision comparison collapses whitespace
+  and casefolds, while the stored decision collapses whitespace and keeps its case; evidence is
+  not part of the key. Repeated use of an entry is allowed for another decision or session, and
+  one decision may cite several entries. `memory use` appends one row; duplicate keys, blank
+  values, literal pipes, multi-line evidence and structurally invalid entries are refused.
+  Sessions resolve through the state session ledger.
+- `uses.md` is not retracted: a citation records that the entry was used for that decision at that
+  time, and retirement, revival or a later reversal does not remove it. There is no `memory unuse`
+  command or retraction format; editing the ledger is outside the append-only contract.
+- `memory check` rejects malformed rows, empty fields, invalid or future dates, missing references
+  and duplicate `(entry, session, decision)` keys (`BEHAVE-3`, naming the first line). Citation
+  count, last citation date and never-cited count use distinct keys, so duplicate rows never
+  inflate rank. `memory check` reports verified entries with zero citations as a note.
 
 ## Checks
 

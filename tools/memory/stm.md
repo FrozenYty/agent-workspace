@@ -35,7 +35,7 @@ working state, not a memory-entry transition, and never changes `status`.
 - `verified/revise` — the body contains a Former claim line.
 - `candidate/retire`, `verified/retire` — a non-empty reason.
 - `use` is allowed only while verified; it ticks the matching recall line when the current session
-  recalled the entry.
+  recalled the entry. A duplicate `(entry, session, decision)` is refused and changes nothing.
 
 ## Invariants
 
@@ -44,5 +44,7 @@ working state, not a memory-entry transition, and never changes `status`.
 - retirement keeps the history of verification.
 - `use` appends a citation to `uses.md` and ticks the matching recall line in the current session's
   checklist; it is not a state transition.
+- A citation is keyed by `(entry, session, decision)` after whitespace and case normalization;
+  repeated use is allowed for another decision or session, and no event retracts a citation.
 - `search` records recall lines only; a recall line's review state (`[ ]` / `[x]`) is not a memory
   entry state and is not part of this matrix.

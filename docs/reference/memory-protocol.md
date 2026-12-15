@@ -166,14 +166,26 @@ exists only when it has its own re-verification protocol; `native` is an import 
 - **Rank order** is shared by `index.md`, `retired.md`, `memory search` and pending recall notes:
   citation count descending, then status (`verified`, `candidate`, `retired`), then last citation
   date descending, then name ascending. `verified_on` is the review clock and does not sort.
+  Citation count and last citation date derive from distinct `(entry, session, decision)` keys;
+  duplicate rows are ignored for those derivations and reported by `memory check`.
 - `index.md` lists active entries (`candidate` and `verified`) with names + kinds in rank order; it
   does not display citation counts. `retired.md` lists retired entries by `retired_on` descending,
   then rank order. Both views keep the kind legend.
 - `uses.md` is an append-only citation ledger: `date | entry | session | decision | evidence`.
-  `memory use` appends one trimmed row; sessions resolve through the state session ledger. A use is
-  allowed only for a structurally valid verified entry; blank values and literal pipes are refused.
-  `memory check` rejects malformed rows, empty fields, invalid or future dates and missing
-  references.
+  A citation's identity is `(entry, session, decision)`. The decision comparison collapses
+  whitespace and casefolds; stored decision text collapses whitespace and keeps its case. Evidence
+  is not part of the key. Repeated use of an entry is allowed when the decision or session differs;
+  one decision may cite several entries. `memory use` appends one row; sessions resolve through the
+  state session ledger. A use is allowed only for a structurally valid verified entry; blank
+  values, literal pipes, multi-line evidence and duplicate `(entry, session, decision)` keys are
+  refused. A duplicate refusal names the existing date and makes no change.
+- **Citations are not retracted.** A citation records that the entry was used for that decision at
+  that time; retirement, revival, decision reversal or a later re-wording does not remove it.
+  There is no `memory unuse` command or retraction format; editing a ledger row is outside the
+  append-only contract. The decision and its rationale are in ADR 0030.
+- `memory check` rejects malformed rows, empty fields, invalid or future dates, missing references
+  and duplicate `(entry, session, decision)` keys (`BEHAVE-3`, naming the first line). It does not
+  auto-delete duplicate rows; the write guard prevents new ones.
 - `recalls/<session>.md` is the session's recall checklist:
 
   ```markdown
@@ -219,7 +231,7 @@ Memory check cites the shared families; the protocol/STM pair is also covered by
 | SHAPE | nine fields, H1/date, Prevents/Former claim lines, kind sections, evidence sections, source patterns, size, inline links, recall row shape and ticks, uses row shape |
 | REF | registered kind/source, `primary_kind` membership, section references, sessions, links, recall/use entries |
 | GEN | generated index/retired match a fresh run |
-| BEHAVE | lifecycle field invariants, review due, citations only while verified, `primary_kind` ownership |
+| BEHAVE | lifecycle field invariants, review due, citations only while verified, duplicate citation keys, `primary_kind` ownership |
 | OPTION | precedent options count |
 | HIST | uses ledger append-only; entries not deleted or renamed |
 
