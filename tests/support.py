@@ -165,13 +165,13 @@ def write_memory_entry(root: Path, name: str, title: str, status: str = "candida
             "",
             f"# {title} — {today}",
             "",
-            "**Prevents:** a silent test regression.",
-            "**When:** a behavior test changes.",
-            "**Why:** the contract is easy to miss.",
-            "**Do:** run the suite after every change.",
-            "Former claim: the old behavior was acceptable.",
+            "- **Prevents:** a silent test regression.",
+            "- **When:** a behavior test changes.",
+            "- **Why:** the contract is easy to miss.",
+            "- **Do:** run the suite after every change.",
+            "- **Former claim:** the old behavior was acceptable.",
             "",
-            "Evidence: pytest -> passed",
+            "**Evidence:** pytest -> passed",
         ]
     )
     (entries / f"{name}.md").write_text(text + "\n", encoding="utf-8")

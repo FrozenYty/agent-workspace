@@ -32,6 +32,8 @@ NAME_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)+$")
 H1_RE = re.compile(r"^# (.+) — (\d{4}-\d{2}-\d{2})$")
 SESSION_RE = re.compile(r"^session-[A-Za-z0-9][A-Za-z0-9._-]*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+LIST_MARKER = re.compile(r"^[-*+]\s+")
+EVIDENCE_RE = re.compile(r"^(?:\*\*)?Evidence:(?:\*\*)?\s+(.+)$")
 
 
 def today() -> date:
@@ -123,22 +125,34 @@ def section(body: str, label: str) -> str:
     return found.get(label, "")
 
 
+def _plain_line(line: str) -> str:
+    """Strip an optional Markdown list marker from one line."""
+    return LIST_MARKER.sub("", line.lstrip(), count=1)
+
+
+def _ends_labeled_block(plain: str) -> bool:
+    return plain.startswith(("Former claim:", "**Former claim:**", "Evidence:", "**Evidence:**"))
+
+
 def labels(body: str) -> dict[str, str]:
     found: dict[str, str] = {}
     current: str | None = None
     buffer: list[str] = []
     for line in body.splitlines():
+        plain = _plain_line(line)
         matched = None
         for label in LABELS:
-            if line.startswith(f"**{label}:**"):
-                matched = label
+            prefix = f"**{label}:**"
+            if plain.startswith(prefix):
+                matched = (label, prefix)
                 break
         if matched is not None:
+            label, prefix = matched
             if current is not None:
                 found[current] = "\n".join(buffer).strip()
-            current = matched
-            buffer = [line.split(":**", 1)[1].strip()]
-        elif line.startswith("Former claim:") or line.startswith("Evidence:"):
+            current = label
+            buffer = [plain[len(prefix) :].strip()]
+        elif _ends_labeled_block(plain):
             if current is not None:
                 found[current] = "\n".join(buffer).strip()
             current = None
@@ -154,10 +168,11 @@ def evidence_of(body: str) -> str | None:
     lines = [line for line in body.splitlines() if line.strip()]
     if not lines:
         return None
-    last = lines[-1]
-    if not last.startswith("Evidence: "):
+    last = _plain_line(lines[-1]).strip()
+    match = EVIDENCE_RE.match(last)
+    if not match:
         return None
-    value = last[len("Evidence: ") :].strip()
+    value = match.group(1).strip()
     return value or None
 
 

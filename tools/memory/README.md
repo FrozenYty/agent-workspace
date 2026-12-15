@@ -44,6 +44,16 @@ memory revive <entry>
   the views.
 - `search` searches names, triggers and bodies of all entries; retired results are marked.
 
+## Entry format
+
+Each entry is `entries/<kebab-name>.md`. The YAML frontmatter carries `kinds`, `status`, `source`,
+`triggers`, `verified_on`, `verified_by`, `retired_on` and `retired_reason`. The body is an H1
+`# <claim> — YYYY-MM-DD`, followed by four list items for `Prevents`, `When`, `Why` and `Do`, an
+optional `Former claim` item, and the `**Evidence:**` line last. The earlier plain-label shape
+(`**Prevents:**` lines without list markers and `Evidence: ...` without bold) stays accepted.
+The authoring reference is `.agents/skills/memory-lifecycle/references/entry.md`; field and
+evidence rules live in `memory_entry.py` and the source adapters.
+
 ## Adapters
 
 `kinds/<kind>/kind.toml`:
