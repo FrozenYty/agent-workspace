@@ -107,46 +107,108 @@ def protocol_commands(manifest_path: Path, handlers: dict[tuple[str, ...], objec
 
 
 SESSIONS = ROOT / ".agents" / "sessions.md"
+SESSION_LOCK = ROOT / "tmp" / "cache" / "state" / "sessions.lock"
+SESSION_LOCK_TIMEOUT = 5.0
+SESSION_ROWS = (
+    "# Sessions",
+    "Append-only, in first_seen order: one row per session on its first session-required command.",
+    "",
+    "| session | first_seen |",
+    "|---|---|",
+)
+SESSION_ROW_RE = re.compile(r"^\| `([^`]+)` \| (\S+) \|$")
 
 
-def read_session_ledger(host_obj=None) -> dict[str, str]:
+def read_session_rows(host_obj=None) -> list[tuple[str, str]]:
     host_obj = host_obj or host()
     if not host_obj.fs.exists(SESSIONS):
-        return {}
-    rows: dict[str, str] = {}
+        return []
+    rows: list[tuple[str, str]] = []
     for line in host_obj.fs.read_text(SESSIONS).splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("| `"):
-            continue
-        parts = [part.strip() for part in stripped.strip("|").split("|")]
-        if len(parts) < 2:
-            continue
-        rows[parts[0].strip("`")] = parts[1]
+        match = SESSION_ROW_RE.match(line.strip())
+        if match:
+            rows.append((match.group(1), match.group(2)))
     return rows
 
 
-def write_session_ledger(host_obj, rows: dict[str, str]) -> None:
-    host_obj.fs.mkdir(SESSIONS.parent)
-    lines = [
-        "# Sessions",
-        "Append-only: one row per session, written on its first session-required command.",
-        "",
-        "| session | first_seen |",
-        "|---|---|",
-    ]
-    for session in sorted(rows):
-        lines.append(f"| `{session}` | {rows[session]} |")
-    host_obj.fs.write_text_atomic(SESSIONS, "\n".join(lines) + "\n")
+def read_session_ledger(host_obj=None) -> dict[str, str]:
+    return dict(read_session_rows(host_obj))
+
+
+def session_ledger_problems(host_obj=None) -> list[str]:
+    host_obj = host_obj or host()
+    if not host_obj.fs.exists(SESSIONS):
+        return ["sessions.md: the ledger is missing"]
+    problems: list[str] = []
+    text = host_obj.fs.read_text(SESSIONS)
+    if not is_english(text):
+        problems.append("sessions.md: LANG-1 the ledger is not English")
+    previous: datetime | None = None
+    seen: set[str] = set()
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line.startswith("|"):
+            continue
+        if line in ("| session | first_seen |", "|---|---|"):
+            continue
+        match = SESSION_ROW_RE.match(line)
+        if not match:
+            problems.append(f"sessions.md:{number}: LEDGER-1 malformed session row")
+            continue
+        session, first_seen = match.group(1), match.group(2)
+        if session in seen:
+            problems.append(f"sessions.md:{number}: LEDGER-2 duplicate session {session}")
+        seen.add(session)
+        try:
+            stamp = parse_stamp(first_seen)
+        except UsageError:
+            problems.append(
+                f"sessions.md:{number}: LEDGER-3 first_seen {first_seen!r} is not an RFC 3339 timestamp"
+            )
+            continue
+        if previous is not None and stamp < previous:
+            problems.append(f"sessions.md:{number}: LEDGER-4 rows are not ordered by first_seen")
+        previous = stamp
+    return problems
+
+
+def _session_row(session: str, first_seen: str) -> str:
+    return f"| `{session}` | {first_seen} |"
+
+
+def _append_session(host_obj, session: str) -> None:
+    rows = read_session_rows(host_obj)
+    if any(existing == session for existing, _ in rows):
+        return
+    if host_obj.fs.exists(SESSIONS):
+        text = host_obj.fs.read_text(SESSIONS)
+    else:
+        text = "\n".join(SESSION_ROWS) + "\n"
+    if text and not text.endswith("\n"):
+        text += "\n"
+    now = host_obj.clock.now_local()
+    if rows:
+        try:
+            previous = parse_stamp(rows[-1][1])
+            current = parse_stamp(now)
+        except UsageError as exc:
+            raise WorkspaceError(f"sessions.md: {exc}") from exc
+        if current < previous:
+            raise WorkspaceError(
+                "sessions.md: first_seen would move backwards from "
+                f"{rows[-1][1]} to {now}; check the host clock"
+            )
+    host_obj.fs.write_text_atomic(SESSIONS, text + _session_row(session, now) + "\n")
 
 
 def ensure_session(host_obj, session: str) -> None:
     if not session:
         return
-    rows = read_session_ledger(host_obj)
-    if session in rows:
-        return
-    rows[session] = host_obj.clock.now_local()
-    write_session_ledger(host_obj, rows)
+    try:
+        with host_obj.lock.exclusive(SESSION_LOCK, timeout=SESSION_LOCK_TIMEOUT):
+            _append_session(host_obj, session)
+    except host_module.HostUnavailable as exc:
+        raise WorkspaceError(f"sessions.md: {exc}") from exc
 
 
 def session_id(config: dict) -> str | None:

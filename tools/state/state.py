@@ -404,11 +404,7 @@ class Engine:
                     if fields[field_spec["name"]] not in ledger:
                         problems.append(f"{path.name}: REF-1 unknown session {fields[field_spec['name']]}")
             problems.extend(protocol.module.problems(self, record))
-        if not self.host.fs.exists(SESSIONS):
-            problems.append("sessions.md: the ledger is missing")
-        else:
-            if not lib.is_english(self.host.fs.read_text(SESSIONS)):
-                problems.append("sessions.md: LANG-1 the ledger is not English")
+        problems.extend(lib.session_ledger_problems(self.host))
         for view, path in (("current", CURRENT), ("history", HISTORY)):
             if not self.host.fs.exists(path):
                 problems.append(f"{path.name}: GEN-2 the view is missing; run state fold")

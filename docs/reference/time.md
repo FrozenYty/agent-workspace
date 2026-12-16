@@ -29,6 +29,10 @@ seconds; views truncate legacy fractions. They reject a space separator, minute 
 without a time, and a timestamp without an offset. Ordering within a second belongs to the ID, not to
 the timestamp; [ids.md](ids.md) owns that rule.
 
+The session ledger is appended in `first_seen` order; equal seconds keep append order. Because rows
+are never reordered, a new `first_seen` may not precede the last row. Registration fails rather
+than moving time backwards; out-of-order backfill is not supported.
+
 ## The boundary
 
 Inside the workspace, timestamps stay in the host offset. A boundary that exchanges them with

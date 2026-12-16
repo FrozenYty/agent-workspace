@@ -21,10 +21,14 @@ protocol surface; the general protocol/STM pairing rules are in
 
 ## Ledger
 
-`.agents/sessions.md` is the workspace-wide session ledger. The kernel appends
-one row per session on its first `requires_session` command; state reads it and
-does not write it. Columns are `session` and `first_seen`. A session id is the
-host's authoritative value, used verbatim. There is no assistant column.
+`.agents/sessions.md` is the workspace-wide session ledger: the roll of sessions
+that have performed a `requires_session` command. The kernel appends one row on
+the first such command, under the host lock at `tmp/cache/state/sessions.lock`.
+Rows stay in `first_seen` order; existing rows are never sorted or rewritten, and
+registering an existing session is a no-op. A session that only reads, designs or
+writes tmp is not on the roll. Columns are `session` and `first_seen`; a session
+id is the host's authoritative value, used verbatim. There is no assistant
+column. State reads the ledger and validates it; it does not write it.
 
 ## Protocols — the contract
 
@@ -43,6 +47,7 @@ for every protocol; the rules are grouped by family:
 | PLACE | records live in `entries/`, one file per record |
 | SHAPE | frontmatter starts with `protocol`; fields match the manifest; the first content line is an H1; the body matches the declared sections |
 | REF | session fields resolve to the ledger; record fields resolve to existing records; dependencies resolve |
+| LEDGER | the session ledger: row shape, unique sessions, RFC 3339 `first_seen` and nondecreasing order |
 | GEN | generated blocks carry their marker and are written only by this tool; views match a fresh fold |
 | BEHAVE | every declared command has a handler; subscribed events have publishers and matching payloads |
 | LANG | every tracked file is English |
