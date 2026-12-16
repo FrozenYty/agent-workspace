@@ -48,6 +48,9 @@ alone. A workspace that changed reference code could not run the behavior suite.
   instance's configuration or records; a `check` failure covers those.
 - The fixture reads tool manifests, rewrites a few config keys, removes optional areas, clears
   state and session rows, and invokes `state fold` only when state entries existed.
+- Normalization is a deterministic baseline, not a statement that optional tools are untested:
+  tool suites enable their optional tool explicitly, optional-combination tests cover enabled
+  sets, and the e2e relay enables every optional tool; gating tests cover the disabled default.
 - A user who rewrote docs or skills must keep them compatible with the reference tests; the
   fixture does not restore template docs or skills.
 - [tests/README.md](../../tests/README.md) owns the test recipe; this ADR owns the reason.

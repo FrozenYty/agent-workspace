@@ -35,6 +35,16 @@ The rule comes from [ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalize
 Tests must not assume the live instance's configuration or records; a test that needs a
 specialization enables or creates it explicitly in its temporary copy.
 
+## Optional tools and the normalized baseline
+
+Normalization disables optional tools only as a deterministic starting baseline for the reference
+suite; it does not remove enabled coverage. The optional-tool tests enable their tool explicitly,
+`tests/integration/workflows/test_optional_combinations.py` covers enabled combinations, and
+[`tests/e2e/test_full_instance_relay.py`](e2e/test_full_instance_relay.py) enables every optional
+tool and runs the final `check`. [`tests/integration/instance/test_optional_gating.py`](integration/instance/test_optional_gating.py)
+covers the disabled default. A user's particular enabled configuration is verified by `check`,
+not by running the reference suite against the live instance.
+
 ## Layout
 
 Tests are organized by test level first.
