@@ -13,8 +13,9 @@ is in `decisions/`.
 
 ## Next
 
-- Add the first end-to-end test: a real instance and one complete workflow.
 - Specialize a second host and fix the first friction it exposes.
+- Record a live harness/model acceptance of the relay workflow using the manual evaluation
+  method; it stays separate from the deterministic e2e and is not a CI gate (ADR 0033).
 
 ## Later
 

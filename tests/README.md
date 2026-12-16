@@ -23,7 +23,7 @@ Tests are organized by test level first.
 ```text
 tests/unit/           pure functions; no subprocess and no workspace copy
 tests/integration/    public CLI behavior in a temporary workspace
-tests/e2e/            real instance / complete workflow
+tests/e2e/            one fully specialized instance; one complete cross-session journey
 ```
 
 Within `tests/integration/`, the subject is grouped by what the behavior is about:
@@ -39,8 +39,8 @@ A new tool gets `tests/integration/tools/<tool>/`. A new multi-tool workflow get
 `tests/integration/workflows/`. A configured-instance rule gets
 `tests/integration/instance/`. `kernel/` stays separate because the kernel is not a tool.
 
-`tests/e2e/` is created only when the first real end-to-end test exists. Do not
-add an empty layer or a placeholder directory.
+`tests/e2e/` holds deterministic whole-instance journeys, not command matrices. Its first
+scenario is described below; do not add an empty layer or a placeholder directory.
 
 Do not create a directory named after a configuration property or test setup
 detail. There is no `tests/optional`, `tests/features` or `tests/misc`:
@@ -49,6 +49,33 @@ names a stable subject and holds more than a single temporary arrangement.
 
 A test case names the behavior and condition, not the implementation used to
 arrange it.
+
+## End-to-end tests
+
+An e2e test proves that an assembled instance works as a whole: specialization, one complete
+workflow across a session boundary, and the final invariants. It does not replace integration
+coverage for individual commands, guards, errors or recovery paths, and it does not test model
+or harness behavior; live agent behavior belongs to
+[`docs/how-to/evaluate-a-skill.md`](../docs/how-to/evaluate-a-skill.md), recorded separately and
+not as a CI gate. See [ADR 0033](../docs/decisions/0033-e2e-is-a-deterministic-instance-relay.md).
+
+The first e2e, `tests/e2e/test_full_instance_relay.py`, specializes a temporary copy with all
+optional tools explicitly enabled, then relays one task across two sessions: task/handoff,
+persona succession, memory search/use and a handbook policy page, ending in a green `check`.
+Enabling all optional tools is a fixture choice for coverage, not the template default or a
+recommendation.
+
+E2E rules:
+
+- one scenario is one continuous test; do not split a cross-session relay into independent
+  fixtures or add ordering dependencies between tests;
+- run against a temporary copy through the public CLI; authored records are written as a user
+  or agent would write them, and no production command or test-only path is added for the test;
+- no model, network, sleeps or live-workspace writes; use returned IDs, frontmatter facts,
+  observable views and check exit codes, not exact timestamps or whole-file snapshots;
+- mark long scenarios `slow`, but do not skip or xfail them; CI runs the e2e level;
+- add a new scenario only for a new whole-instance journey (for example a second host), not for
+  another command edge.
 
 ## Coverage
 
@@ -68,8 +95,8 @@ report has a 75% floor. The CI workflow runs the same three commands.
 
 ## Rules
 
-- Every integration test runs against a temporary copy of the repository.
-- Integration tests use the CLI through a subprocess; they do not import
+- Every integration and e2e test runs against a temporary copy of the repository.
+- Integration and e2e tests use the CLI through a subprocess; they do not import
   production modules. Unit tests may import pure helpers directly.
 - No test writes to the real workspace.
 - No network, no sleeps, no ordering dependency.
