@@ -1,20 +1,39 @@
 # tests — reference behavior suite
 
 This directory is the development-time behavior suite for the reference implementation. It is not a
-tool, is not discovered by the kernel, and is not part of configuring a working workspace.
+tool, is not discovered by the kernel, and is not part of configuring a working workspace. A
+configured workspace can run it against a normalized temporary copy; see
+[ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).
 
 ## The two gates
 
 ```text
 python tools/tools.py check   the current checkout; read-only; no pytest dependency
-pytest            the reference checkout; temporary workspace copies
+pytest            reference behavior in a normalized temporary copy
 ```
 
-`check` verifies structure and contracts for any checkout. `pytest` verifies what the CLI does in a
-pristine reference tree. They do not replace each other.
+`check` verifies structure and contracts for the current checkout, including its instance-owned
+configuration, records and optional areas. `pytest` verifies what the CLI does in a reference tree:
+each test copies the checkout to a temporary directory, then resets instance-owned configuration
+and data in that copy to template defaults. Tools, tests, docs and skills remain as checked out.
+The fixture never writes to the real workspace.
 
-A configured workspace needs `python tools/tools.py check` and its optional-tool checks. Run `pytest` only when
-changing the reference implementation's code or tests.
+A configured workspace can run both. A pytest failure points at reference tools, tests, docs,
+skills or the fixture rather than at the instance's configuration or records; use `check` for the
+current instance.
+
+## Instance data and the fixture
+
+`copy_workspace` normalizes only instance-owned state before a test runs:
+
+- host name `generic`, session environment `WORKSPACE_SESSION_ID`, repository command `workspace`;
+- optional tools disabled and their `.agents/<tool>` areas removed;
+- state entries cleared and the generated views folded;
+- session ledger rows cleared.
+
+The rule comes from [ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).
+Tests must not assume the live instance's configuration or records; a test that needs a
+specialization enables or creates it explicitly in its temporary copy.
 
 ## Layout
 
@@ -102,7 +121,8 @@ syntax; in PowerShell set `$env:WS_COVERAGE = "1"` first.
 - Integration and e2e tests use the CLI through a subprocess; they do not import
   production modules. Unit tests may import pure helpers directly.
 - No test writes to the real workspace.
-- No network, no sleeps, no ordering dependency.
+- No network and no ordering dependency. Do not sleep for ordering; a lock-contention test may
+  hold the lock and use a bounded wait to prove blocking.
 - Test dependencies live only in `tests/requirements.txt`.
 - Pytest cache and basetemp live under `tmp/cache/pytest/`.
 - Tool and test artifacts live under `tmp/cache/<tool>/`; the repository root stays authored-only.

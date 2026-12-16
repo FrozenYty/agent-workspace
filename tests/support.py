@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -38,7 +40,63 @@ class Result:
 def copy_workspace(destination: Path) -> Path:
     target = destination / "workspace"
     shutil.copytree(ROOT, target, ignore=IGNORE)
+    normalize_reference(target)
     return target
+
+
+def optional_tools(root: Path) -> list[str]:
+    names: list[str] = []
+    for manifest in sorted((root / "tools").glob("*/tool.toml")):
+        data = tomllib.loads(manifest.read_text(encoding="utf-8"))
+        if data.get("optional"):
+            names.append(data.get("name") or manifest.parent.name)
+    return names
+
+
+def _set_config_value(text: str, section: str, key: str, value: str) -> str:
+    pattern = re.compile(rf"(?ms)^\[{re.escape(section)}\]\s*\n.*?(?=^\[|\Z)")
+    match = pattern.search(text)
+    if match is None:
+        return text
+    block = match.group(0)
+    line = re.compile(rf"(?m)^{re.escape(key)}\s*=.*$")
+    if line.search(block):
+        block = line.sub(f"{key} = {value}", block, count=1)
+    else:
+        first, newline, rest = block.partition("\n")
+        block = f"{first}\n{key} = {value}\n{rest}" if newline else f"{first}\n{key} = {value}"
+    return text[: match.start()] + block + text[match.end() :]
+
+
+def normalize_reference(root: Path) -> None:
+    """Reset instance-owned configuration and data so the reference suite sees template defaults."""
+    optionals = optional_tools(root)
+    config = root / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    text = _set_config_value(text, "host", "name", '"generic"')
+    text = _set_config_value(text, "host", "session_env", '"WORKSPACE_SESSION_ID"')
+    text = _set_config_value(text, "repo", "command", '"workspace"')
+    for tool in optionals:
+        text = _set_config_value(text, f"tools.{tool}", "enabled", "false")
+    config.write_text(text, encoding="utf-8", newline="\n")
+
+    for tool in optionals:
+        area = root / ".agents" / tool
+        if area.is_dir():
+            shutil.rmtree(area)
+
+    entries = root / ".agents" / "state" / "entries"
+    if entries.is_dir():
+        shutil.rmtree(entries)
+        folded = run_ws(root, "state", "fold", session=None)
+        if not folded.ok:
+            raise AssertionError(f"fixture: state fold failed: {folded.stderr}")
+
+    sessions = root / ".agents" / "sessions.md"
+    if sessions.exists():
+        lines = sessions.read_text(encoding="utf-8").splitlines()
+        kept = [line for line in lines if not line.startswith("| `")]
+        sessions.write_text("\n".join(kept).rstrip() + "\n", encoding="utf-8", newline="\n")
 
 
 def run_ws(
