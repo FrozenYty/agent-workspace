@@ -3,8 +3,9 @@
 State is the workspace's record area: what is true now and what was true before. It holds
 records and two generated views. It holds no decisions, no memory and no assistants.
 
-The workspace-wide session ledger lives outside this area at `.agents/sessions.md`; the kernel
-writes it, and state reads it when validating `session` fields.
+The workspace-wide session ledger lives outside this area at `.agents/sessions.md`. It is shared
+lib state: the kernel writes it, and state reads it when validating `session` fields. It is not
+owned by the state area.
 
 ## Shape
 

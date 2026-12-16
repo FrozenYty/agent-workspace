@@ -61,7 +61,7 @@ kinds, primary_kind, status, source, triggers, verified_on, verified_by, retired
 - Every other value in `kinds` is a tag only: it is displayed in `[kinds]` and is not validated by
   that kind's adapter. There is no `tag` field on a kind.
 - `status` is `candidate`, `verified` or `retired`; `verified_by` and citation sessions resolve
-  through the state session ledger. `retired_on` is the terminal time.
+through the workspace session ledger. `retired_on` is the terminal time.
 - There is no `review_by`: the due date is derived from `verified_on` (or the H1 date) plus
   `review_days`.
 
@@ -176,7 +176,7 @@ exists only when it has its own re-verification protocol; `native` is an import 
   whitespace and casefolds; stored decision text collapses whitespace and keeps its case. Evidence
   is not part of the key. Repeated use of an entry is allowed when the decision or session differs;
   one decision may cite several entries. `memory use` appends one row; sessions resolve through the
-  state session ledger. A use is allowed only for a structurally valid verified entry; blank
+workspace session ledger. A use is allowed only for a structurally valid verified entry; blank
   values, literal pipes, multi-line evidence and duplicate `(entry, session, decision)` keys are
   refused. A duplicate refusal names the existing date and makes no change.
 - **Citations are not retracted.** A citation records that the entry was used for that decision at

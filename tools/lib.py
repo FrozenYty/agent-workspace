@@ -1,4 +1,8 @@
-"""Shared helpers for the workspace tools; host-specific code lives in tools/host/."""
+"""Shared helpers for the workspace tools; host-specific code lives in tools/host/.
+
+The workspace-wide session ledger and its lock are lib state: the kernel writes registrations;
+tools read the ledger and validate their session references.
+"""
 
 from __future__ import annotations
 
@@ -107,7 +111,7 @@ def protocol_commands(manifest_path: Path, handlers: dict[tuple[str, ...], objec
 
 
 SESSIONS = ROOT / ".agents" / "sessions.md"
-SESSION_LOCK = ROOT / "tmp" / "cache" / "state" / "sessions.lock"
+SESSION_LOCK = ROOT / "tmp" / "cache" / "lib" / "sessions.lock"
 SESSION_LOCK_TIMEOUT = 5.0
 SESSION_ROWS = (
     "# Sessions",

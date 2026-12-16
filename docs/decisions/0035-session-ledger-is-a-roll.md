@@ -22,13 +22,15 @@ write contract honest: one file, a real append under a lock, and rows in `first_
 
 - State remains the closure described in ADR 0002: records in `entries/`, the session ledger, and
   the two generated views. This ADR replaces 0002's session-ledger membership and write contract.
+  The ledger is shared lib/kernel state, not a state-owned area: the kernel writes it, and state
+  and other tools read it.
 - `.agents/sessions.md` is the workspace-wide roll of sessions that have performed a
   `requires_session` command. The kernel writes one row per session on the first such command. A
   session that only reads, designs, or adds tmp files is not registered. A session id is the host's
   authoritative value, used verbatim. There is no assistant column and no per-session record or
   generated view.
 - Rows are appended in `first_seen` order. The kernel takes the host exclusive lock at
-  `tmp/cache/state/sessions.lock`, reads the existing rows, and appends the new row at the end of
+  `tmp/cache/lib/sessions.lock`, reads the existing rows, and appends the new row at the end of
   the file. Existing text is preserved; rows are never sorted, reordered or rewritten. The file is
   written atomically. Registering an existing session is a no-op.
 - `first_seen` uses the one workspace timestamp format. A new row may not precede the last row:
@@ -46,6 +48,8 @@ write contract honest: one file, a real append under a lock, and rows in `first_
   would add surface without adding a fact.
 - A lock plus an append makes the existing "append-only" claim true. Sorting by session id turned a
   human roll into an opaque order and rewrote rows on every registration.
+- The ledger is a public lib service used by state, identity, memory and other tools; its runtime
+  lock belongs to the `lib` owner key, not to the state tool's cache.
 - Failing on a backwards clock keeps both promises, append-only and time order, instead of
   rewriting history or silently accepting an out-of-order row.
 
@@ -53,9 +57,9 @@ write contract honest: one file, a real append under a lock, and rows in `first_
 
 - In the current new workspace the roll contains the old-migration session and the current
   session; tmp-only sessions are absent by definition. No row is backfilled without evidence.
-- The lock file is runtime output under `tmp/cache/state/`; it is untracked and may be removed by
-  cleaning that cache. A command waits up to five seconds for the lock and reports a workspace
-  error when it cannot acquire it.
+- The lock file is runtime output under `tmp/cache/lib/`, the shared lib owner key; it is untracked
+  and `tmp cache clean lib` removes it. A command waits up to five seconds for the lock and reports
+  a workspace error when it cannot acquire it.
 - Rows with equal `first_seen` keep append order. Timestamps from different offsets are compared
   as instants, not as display strings.
 - The ledger has no generated view, no per-session files and no new command.

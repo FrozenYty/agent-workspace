@@ -139,8 +139,8 @@ def test_registration_refuses_to_move_first_seen_backwards(workspace):
 
 
 def test_registration_waits_for_the_session_lock(workspace):
-    ready = workspace / "tmp" / "cache" / "state" / "lock-ready"
-    release = workspace / "tmp" / "cache" / "state" / "lock-release"
+    ready = workspace / "tmp" / "cache" / "lib" / "lock-ready"
+    release = workspace / "tmp" / "cache" / "lib" / "lock-release"
     ready.parent.mkdir(parents=True, exist_ok=True)
     ready.unlink(missing_ok=True)
     release.unlink(missing_ok=True)
@@ -150,10 +150,10 @@ def test_registration_waits_for_the_session_lock(workspace):
             "from pathlib import Path",
             "sys.path.insert(0, str(Path('tools/host').resolve()))",
             "import host_core",
-            "with host_core.Lock().exclusive(Path('tmp/cache/state/sessions.lock'), timeout=5.0):",
-            "    Path('tmp/cache/state/lock-ready').write_text('ready', encoding='utf-8')",
+            "with host_core.Lock().exclusive(Path('tmp/cache/lib/sessions.lock'), timeout=5.0):",
+            "    Path('tmp/cache/lib/lock-ready').write_text('ready', encoding='utf-8')",
             "    deadline = time.monotonic() + 5.0",
-            "    while not Path('tmp/cache/state/lock-release').exists() and time.monotonic() < deadline:",
+            "    while not Path('tmp/cache/lib/lock-release').exists() and time.monotonic() < deadline:",
             "        time.sleep(0.02)",
         ]
     )

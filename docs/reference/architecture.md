@@ -41,7 +41,7 @@ existing area. See [optional-tools.md](optional-tools.md) and the owner READMEs.
 
 ```text
 host            filesystem, clock, environment, session (+ advisory lock)
-lib / kernel    shared record helpers, discovery, manifest validation, dispatch
+lib / kernel    shared record helpers, session ledger, discovery, manifest validation, dispatch
 tools           discovered from tools/*/tool.toml (current map: the Tools table below)
 areas           state, tmp, and optional tool-owned areas (current map: the Tools table)
 ```
@@ -93,14 +93,16 @@ reference and owner README.
 |---|---|---|
 | host | Base ports: filesystem, clock, environment, session, advisory lock | [tools/host/README.md](../../tools/host/README.md) |
 | check | Aggregate check; docs, cache, protocol/STM and skill contracts | [tools/check/README.md](../../tools/check/README.md) |
-| state | State records, session ledger, protocol adapters and views | [tools/state/README.md](../../tools/state/README.md) |
+| state | State records, protocol adapters and views; reads the lib session ledger | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | handbook | Optional self-registering local knowledge; single `handbook-page` protocol | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | Optional persona cards and session lease; single `lease` protocol; anonymous until assumed | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 
 The kernel and shared helpers have no tool manifest; their source is
-[tools/tools.py](../../tools/tools.py) and [tools/lib.py](../../tools/lib.py).
+[tools/tools.py](../../tools/tools.py) and [tools/lib.py](../../tools/lib.py). The workspace-wide
+session ledger belongs to this shared lib/kernel layer: the kernel writes it; state, identity,
+memory and other tools read it. It is not a state-owned area.
 
 ## Optionality
 

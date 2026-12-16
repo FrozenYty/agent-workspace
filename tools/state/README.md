@@ -1,8 +1,9 @@
 # state — tool, the workspace's record area
 
-State owns what is true now and what was true before: records, the session ledger, and two
-generated views. It owns no decisions, no memory, and no assistants. Records are append-only
-and are never deleted; git is the audit trail; every tracked file is English.
+State owns what is true now and what was true before: records and the two generated views. The
+workspace-wide session ledger is shared lib state that state reads and validates; it is not a
+state area. State owns no decisions, no memory, and no assistants. Records are append-only and
+are never deleted; git is the audit trail; every tracked file is English.
 
 ## Shape
 
@@ -21,9 +22,10 @@ protocol surface; the general protocol/STM pairing rules are in
 
 ## Ledger
 
-`.agents/sessions.md` is the workspace-wide session ledger: the roll of sessions
-that have performed a `requires_session` command. The kernel appends one row on
-the first such command, under the host lock at `tmp/cache/state/sessions.lock`.
+`.agents/sessions.md` is the workspace-wide session ledger: a shared lib registry,
+not a state area. It is the roll of sessions that have performed a
+`requires_session` command. The kernel appends one row on the first such command,
+under the host lock at `tmp/cache/lib/sessions.lock`.
 Rows stay in `first_seen` order; existing rows are never sorted or rewritten, and
 registering an existing session is a no-op. A session that only reads, designs or
 writes tmp is not on the roll. Columns are `session` and `first_seen`; a session

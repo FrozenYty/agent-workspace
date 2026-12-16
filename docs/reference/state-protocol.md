@@ -158,7 +158,7 @@ non-terminal record must not. `history` filters on its local calendar date:
 
 ## Session table
 
-`.agents/sessions.md` is a core state table, not a protocol:
+`.agents/sessions.md` is a shared lib-owned workspace registry, not a state area or protocol:
 
 ```text
 | session | first_seen |
@@ -167,7 +167,7 @@ non-terminal record must not. `history` filters on its local calendar date:
 It is the roll of sessions that have performed a `requires_session` command, appended under the
 host lock in `first_seen` order; existing rows are never reordered. It is referenced by protocol
 fields of type `session`. `state check` validates its shape, uniqueness, timestamps and order with
-the `LEDGER` rules; the kernel writes it and state reads it.
+the `LEDGER` rules; the kernel writes it and tools read it.
 
 ## Adding a protocol
 
