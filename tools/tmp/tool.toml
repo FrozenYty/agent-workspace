@@ -1,6 +1,6 @@
 schema = 1
 name = "tmp"
-summary = "Disposable scratch areas and tool caches."
+summary = "Managed scratch entries and tool-owned caches/probes."
 entry = "tmp.py"
 protocol = "none"
 

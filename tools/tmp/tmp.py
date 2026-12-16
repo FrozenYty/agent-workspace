@@ -207,7 +207,10 @@ class Engine:
         allowed = {"index.md"} | {kind.directory for kind in self.kinds}
         for child in sorted(self.fs.list_dir(self.root)):
             if child.name not in allowed:
-                problems.append(f"tmp/{child.name}: PLACE-1 unknown entry")
+                problems.append(
+                    f"tmp/{child.name}: PLACE-1 unknown entry; use `tmp scratch new` for scratch "
+                    "or put tool output under tmp/cache/<tool>/; see tools/tmp/README.md"
+                )
         rows = self.index_rows()
         index = self.root / "index.md"
         if rows and not self.fs.exists(index):

@@ -195,7 +195,11 @@ class Host:
         probe("fs.root", "base", lambda: root.is_dir(), str(root))
         temporary = None
         try:
-            temporary = Path(tempfile.mkdtemp(prefix=".host-check-", dir=root))
+            # A write probe is tool-owned ephemeral output: it belongs under the host cache,
+            # never at the repository root. The cache directory may remain empty.
+            cache = root / "tmp" / "cache" / "host"
+            self.fs.mkdir(cache)
+            temporary = Path(tempfile.mkdtemp(prefix="probe-", dir=cache))
             seed = temporary / "seed.txt"
             probe("fs.read_text", "base", lambda: self.fs.write_text_atomic(seed, "one") or self.fs.read_text(seed) == "one")
             probe("fs.write_text_atomic", "base", lambda: self.fs.write_text_atomic(seed, "two") or self.fs.read_text(seed) == "two")
@@ -221,11 +225,30 @@ class Host:
             lock_path = temporary / "lock"
             probe("lock.exclusive", "extension", lambda: _probe_lock(self.lock, lock_path))
         except Exception as exc:
-            results.append(CheckResult("fail", "base", "fs.write_text_atomic", str(exc)))
+            results.append(CheckResult("fail", "base", "fs.probe_dir", str(exc)))
         finally:
             if temporary is not None:
-                shutil.rmtree(temporary, ignore_errors=True)
+                _cleanup_probe(temporary, results)
         return results
+
+
+def _cleanup_probe(temporary: Path, results: list[CheckResult]) -> None:
+    """Remove the probe and report a failure instead of hiding it."""
+    detail = ""
+    try:
+        shutil.rmtree(temporary, ignore_errors=True)
+    except Exception as exc:
+        detail = str(exc)
+    try:
+        leftover = temporary.exists()
+    except Exception as exc:
+        leftover = True
+        detail = detail or str(exc)
+    if leftover:
+        message = f"probe left behind at {temporary}; run tmp cache clean host"
+        if detail:
+            message = f"{detail}; {message}"
+        results.append(CheckResult("fail", "base", "fs.cleanup", message))
 
 
 def _probe_lock(lock: Lock, path: Path) -> bool:

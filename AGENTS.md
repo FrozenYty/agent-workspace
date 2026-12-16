@@ -29,12 +29,16 @@ description of it, including this page, and **done means a check that can fail**
   another session's record.
 - Put each artifact in the area that owns it (see the table below and `docs/reference/roles.md`);
   each owner README defines what belongs there. Do not use another tool's area as a substitute.
+- Before creating a file, name its owner and deterministic location from the table below. A
+  temporary probe is still a file: create a `tmp/scratch` entry for work that belongs in the
+  workspace, or use the system temporary directory when it must not enter it; never write directly
+  into `tmp/` or the repository root.
 - Read a tool's current view before acting on its records. A lease is not a knowledge store; when
   a tool owns personas or leases, read its current view before assuming, releasing or taking over.
 - A generated view is read, not edited. Run the owning command.
 - One writer per generated file or shared scope. If you cannot separate two writes, sequence them.
-- Use the host for files, time and session identity. Do not read the session environment or replace
-  files directly.
+- Use the host for workspace files, time and session identity. Do not read the session environment
+  or replace workspace files directly.
 - Commit only when the request calls for it. Run `check` again after the final change; run pytest
   when behavior changed.
 - Record work that outlives the session with a hand-off through the state area. A successor must be
@@ -50,7 +54,7 @@ not tools.
 | Area | Holds | Availability |
 |---|---|---|
 | `.agents/state/` | current work truth and its generated views | always |
-| `tmp/` | disposable work and regenerable caches | always |
+| `tmp/` | managed disposable work: `scratch/` entries via `tmp scratch new` and tool-owned caches/probes under `cache/<tool>/`; root holds only `index.md` and kind dirs | always |
 | `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key | optional |
 | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed; not a knowledge store | optional |
 | `.agents/memory/` | evidence-backed reusable claims with review | optional |
@@ -60,7 +64,9 @@ not tools.
 | `tests/` | behavior suite: unit, integration, e2e when present | always |
 
 Do not invent a directory for something that belongs in one of these. Do not add `.gitkeep`.
-Do not leave a stray file at the repository root.
+Do not leave a stray file at the repository root. The root is authored-only (plus the runtime
+`tmp/`): no cache, probe, log or generated file belongs there. See
+[ADR 0034](docs/decisions/0034-tool-output-has-one-deterministic-location.md).
 
 ## Boundaries
 
@@ -70,8 +76,8 @@ Do not leave a stray file at the repository root.
   its generated index are the discovery surface.
 - No second skill loader or catalog; a harness discovers `.agents/skills/`, and the workspace only
   checks the package contract.
-- No cache beside source. Python bytecode is never written; other caches live under
-  `tmp/cache/<tool>/`.
+- No cache or probe beside source. Python bytecode is never written; tool-owned caches and
+  transient probes live under `tmp/cache/<tool>/`. The repository root is authored-only.
 - Optional tools are off by default and enabled only by the owner's explicit choice; never infer
   consent from a task, role, silence, or earlier setup. A disabled optional tool contributes no
   commands and no checks; a tool that was never enabled has no area, and disabling does not delete
@@ -98,7 +104,10 @@ python -B -m pytest
 
 `check` is the structural gate over the current tree. `pytest` is the reference implementation's
 behavior gate; a configured workspace that only changed config, records or skills does not need
-it. Report in three parts: what changed, how it was verified, and what is left.
+it. Before reporting, run `git status --short`: untracked entries at the repository root are stray.
+A red `check` is not done: fix the problems you introduced, including probe files and leftover
+temporary directories; if a problem remains, name its path and cause. Report in three parts: what
+changed, how it was verified, and what is left.
 
 Design reasons live in `docs/explanation/philosophy.md` and
 `docs/explanation/tool-design.md`. The optional-tool policy is

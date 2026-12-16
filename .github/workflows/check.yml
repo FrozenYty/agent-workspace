@@ -36,3 +36,15 @@ jobs:
           python -m coverage report --show-missing
       - name: Workspace check
         run: python -B tools/tools.py check
+      - name: Working tree is clean
+        shell: python
+        run: |
+          import subprocess, sys
+          result = subprocess.run(
+              ["git", "status", "--porcelain", "--untracked-files=all"],
+              capture_output=True,
+              text=True,
+              check=True,
+          )
+          print(result.stdout, end="")
+          sys.exit(1 if result.stdout.strip() else 0)

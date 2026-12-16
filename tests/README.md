@@ -85,13 +85,16 @@ remains the source of subprocess coverage.
 
 ```text
 WS_COVERAGE=1 python -B -m pytest
-python -m coverage combine
-python -m coverage report --show-missing
+python -m coverage combine --rcfile=tests/coverage.ini
+python -m coverage report --rcfile=tests/coverage.ini --show-missing
 ```
 
-The data file and the tool configuration live under `tests/coverage.ini` and
-`tmp/cache/coverage/`; no coverage artifacts belong at the repository root. The
-report has a 75% floor. The CI workflow runs the same three commands.
+`tests/coverage.ini` sets `data_file = tmp/cache/coverage/.coverage`; the CI job
+also exports `COVERAGE_FILE` and `COVERAGE_RCFILE` for every step. The data file
+and its parallel fragments live under `tmp/cache/coverage/`; no coverage
+artifacts belong at the repository root. The report has a 75% floor.
+The CI workflow runs the same three commands. The pytest line uses POSIX shell
+syntax; in PowerShell set `$env:WS_COVERAGE = "1"` first.
 
 ## Rules
 
@@ -102,5 +105,7 @@ report has a 75% floor. The CI workflow runs the same three commands.
 - No network, no sleeps, no ordering dependency.
 - Test dependencies live only in `tests/requirements.txt`.
 - Pytest cache and basetemp live under `tmp/cache/pytest/`.
+- Tool and test artifacts live under `tmp/cache/<tool>/`; the repository root stays authored-only.
+  CI checks that the working tree is clean after pytest, coverage and check.
 - A new test belongs to the level it exercises, then to the owner inside that
   level.

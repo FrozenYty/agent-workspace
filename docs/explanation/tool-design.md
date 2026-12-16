@@ -52,9 +52,10 @@ list in prose.
 
 ## Checks have owners
 
-A tool owns the rules of its own area. Its check is read-only and returns problems, not prose. The
-check tool aggregates those results through `Context.check_all()`; one broken tool check becomes a
-reported `CHECK-1`/`CHECK-2` problem instead of hiding every later check.
+A tool owns the rules of its own area. Its check is read-only and returns problems, not prose; an
+ephemeral probe under `tmp/cache/<tool>/` is the only write, and the tool removes it before
+returning. The check tool aggregates those results through `Context.check_all()`; one broken tool
+check becomes a reported `CHECK-1`/`CHECK-2` problem instead of hiding every later check.
 
 Repository-level contracts that no single tool owns live under `tools/check/checks/`: docs layout,
 caches, relative links, STM declarations and skill packages. They run over the tree, not over a
@@ -99,7 +100,7 @@ Each optional tool's owner README owns its effects, steps and disabling; the pol
   workbench.
 - A central tool index or generated catalog: the manifest and `python tools/tools.py spec` are enough.
 - A second skill loader or a stored prompt library: skills belong to the harness that loads them.
-- Cache files beside source: caches belong under `tmp/cache/`.
+- Cache or probe files beside source: tool-owned output belongs under `tmp/cache/<tool>/`.
 - A tool for a one-off task, a document, or a second spelling of `grep`, `git` or the file reader.
 
 The procedure for adding one lives in [`tools/README.md`](../../tools/README.md). If the tool would

@@ -1,8 +1,8 @@
-# tmp — tool, disposable scratch and caches
+# tmp — tool, disposable scratch and tool-owned caches
 
-The tmp tool owns the workspace's regenerable scratch area. It is not a record system:
-entries exist to be used and discarded, not to be tracked. The area is gitignored and never
-backed up.
+The tmp tool owns the workspace's regenerable work area: scratch entries, tool-owned caches and
+transient tool probes. It is not a record system: entries exist to be used and discarded, not to
+be tracked. The area is gitignored and never backed up.
 
 ## Shape
 
@@ -11,13 +11,17 @@ tmp/
 ├── index.md              generated: ID | Kind | Created | Title
 ├── scratch/              kind: scratch (disposable work areas)
 │   └── SCR…/NOTE.md
-└── cache/                kind: cache (tool-owned caches)
-    └── <tool>/
+└── cache/                kind: cache (tool-owned caches, probes and logs)
+    └── <tool>/           tool or owner key; e.g. host, pytest, coverage
 ```
 
 - The root holds `index.md` and the directories declared by installed kinds.
 - A kind's entries are flat inside its directory; no date or subtype nesting.
 - `tmp/` missing is valid: the tool has nothing to do.
+- `cache/<tool>/` is the deterministic home for one tool's regenerable output: caches, probes,
+  logs and temporary data. The key is the tool or owner name; any valid key is discovered
+  without registration. A tool removes transient output in `finally`; an empty directory is
+  acceptable, a leftover probe is a problem.
 
 ## Kinds are adapters
 
@@ -55,16 +59,15 @@ python tools/tools.py tmp cache clean --all
 - `index` regenerates `tmp/index.md`; mutating kind commands do it automatically.
 - `check` validates layout, kind entries and the generated index.
 - `scratch` entries are disposable; `discard` names exactly one ID.
-- `cache` is keyed by tool name; delete one tool or all with `--all`.
+- `cache` is keyed by tool or owner name; delete one tool or all with `--all`.
 - No `--dry-run`: the exact target is the confirmation; `tmp list` is the preview.
 
 ## Caches and bytecode
 
-All tool caches live under `tmp/cache/<tool>/`. Python bytecode is not written at all:
-every tool sets `sys.dont_write_bytecode`, and the kernel entry does the same before importing.
-A `__pycache__` under `tools/` is a check failure, not an
-ignore rule.
+All tool-owned caches and transient probes live under `tmp/cache/<tool>/`. Python bytecode is not
+written at all: every tool sets `sys.dont_write_bytecode`, and the kernel entry does the same
+before importing. A `__pycache__` under `tools/` is a check failure, not an ignore rule.
 
-Other tools should pass `--no-cache` by default and point an opt-in cache at
-`tmp/cache/<tool>/`. The tmp directory is the only regenerable root; there is no top-level
-`.cache`.
+A tool that keeps a cache does so only when it pays off; a tool that needs ephemeral output, such
+as the host probe, uses `tmp/cache/<tool>/` and removes transient content in `finally`. The tmp
+directory is the only regenerable root; there is no top-level `.cache`.

@@ -36,7 +36,7 @@ name. The table is the map; each owner README is the manual.
 | host | required (foundation) | — | filesystem, clock, session and advisory-lock ports |
 | check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols and skills |
 | state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views |
-| tmp | required | `tmp/` | disposable scratch and regenerable caches |
+| tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
 | handbook | optional | `.agents/handbook/` | local facts, policies and files, self-registered by key |
 | identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |
 | memory | optional | `.agents/memory/` | evidence-backed reusable claims with review, citations and recall checklists |
@@ -83,7 +83,9 @@ python tools/tools.py check
 instance. `check` is the structural gate. For the manual setup steps (host facts, optional tools,
 verification), follow [specialize.md](docs/how-to/specialize.md). The examples use
 `python tools/tools.py`; `workspace` is an internal identifier generated views print, not a
-command to run. Python bytecode is never written by the tools; runtime scratch lives in `tmp/`.
+command to run. Python bytecode is never written by the tools; runtime scratch lives in `tmp/`,
+and tool-owned caches and probes live under `tmp/cache/<tool>/`. The repository root is
+authored-only: nothing generated belongs there.
 
 ## What this is not
 

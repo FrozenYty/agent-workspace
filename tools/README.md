@@ -145,31 +145,49 @@ the printed surface.
   tool has no area. Disabling after use does not delete authored data; follow its `Disable and
   roll back`. An area is created by the owning command, not by editing config.
 
-## Caches
+## Outputs and caches
 
-- Python bytecode is never written: every tool sets `sys.dont_write_bytecode` before importing
-  its own modules, and the kernel does the same before importing `lib`.
-- A `__pycache__` or `.pyc` outside `tmp/` is a check failure, not an ignore rule.
-- Other caches live under `tmp/cache/<tool>/`. Tools default to no cache; an opt-in cache
-  belongs there, never beside the source.
-- `tmp/` is the only regenerable root. There is no top-level `.cache`.
+Every write has an owner and a deterministic location. The repository root is authored-only: no
+tool writes a generated file, cache, probe or log there.
+
+- Durable records and generated views belong to the owning tool's area; the owner README lists
+  them.
+- Regenerable output — cache, probe, log or temporary data — lives under `tmp/cache/<tool>/`.
+  The key is the tool or owner name (`host`, `pytest`, `coverage`); `tmp` discovers any key,
+  lists it and cleans it by key. No central registry or check entry is needed.
+- A tool cleans transient output in `finally` and reports a cleanup failure with the path; an
+  empty cache directory is acceptable, a leftover probe is a problem. `tmp cache clean <tool>` is
+  the recovery.
+- Tool output never goes to the repository root or `tmp/` root; `tmp/` root holds `index.md` and
+  declared kind directories only.
+- New tools declare their write locations in their owner README and add a test that their commands
+  leave no residue outside them.
+
+Python bytecode is never written: every tool sets `sys.dont_write_bytecode` before importing its
+own modules, and the kernel does the same before importing `lib`. A `__pycache__` or `.pyc` outside
+`tmp/` is a check failure, not an ignore rule. `tmp/` is the only regenerable root; there is no
+top-level `.cache`. See
+[ADR 0034](../docs/decisions/0034-tool-output-has-one-deterministic-location.md).
 
 ## Adding a tool
 
 1. Create the directory, manifest, entry module and README.
 2. Add one handler per static command and `check(ctx)` if the tool owns area rules.
-3. Declare `protocol = "none"` when the tool owns no record lifecycle; otherwise add
+3. If the tool writes anything, declare every write location in its owner README and add a test
+   that commands leave no residue outside them: durable output in its area, regenerable output
+   under `tmp/cache/<tool>/`. The directory key is the tool name; no registry entry is needed.
+4. Declare `protocol = "none"` when the tool owns no record lifecycle; otherwise add
    `protocol.toml` + `stm.md` (or `protocols/` for several protocols) and declare its commands and
    contracts. A single protocol is implemented by the engine; a multi-protocol surface adds a
    module per protocol.
-4. Add an adapter directory only when the tool's engine is fixed and the domain supplies manifests.
-5. If the tool is optional, add `## Enablement` to its README using the contract above and link
+5. Add an adapter directory only when the tool's engine is fixed and the domain supplies manifests.
+6. If the tool is optional, add `## Enablement` to its README using the contract above and link
    the optional-tool policy; `optional = true` is not enough.
-6. Add the tool to the three `## Tools` maps (README, architecture, roles), and add config/prefix
+7. Add the tool to the three `## Tools` maps (README, architecture, roles), and add config/prefix
    rows in canonical order if it has them. If it owns an area, add a row to the `AGENTS.md` area
    table (manual today).
-7. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
-8. Add a behavior test when the new branch can fail.
+8. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
+9. Add a behavior test when the new branch can fail.
 
 If the tool needs another tool's internals, the boundary is wrong: move the shared help into
 `lib`, or keep the capability in its owner. A one-off task, a document or a second spelling of an

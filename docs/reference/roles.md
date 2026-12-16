@@ -16,7 +16,7 @@ no area. The map lists every tool, enabled or not; `spec` lists only enabled too
 | host | required (foundation) | — | Filesystem, clock, environment, session and advisory-lock ports. | [tools/host/README.md](../../tools/host/README.md) |
 | check | required (foundation) | — | Aggregates tool checks and the repository contracts; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
 | state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views. | [tools/state/README.md](../../tools/state/README.md) |
-| tmp | required | `tmp/` | Disposable scratch entries and regenerable caches; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
+| tmp | required | `tmp/` | Managed scratch entries and tool-owned caches/probes; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | handbook | optional | `.agents/handbook/` | User-owned local facts, policies and files, self-registered by key. | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | optional | `.agents/identity/` | Durable persona cards and their session lease; a session is anonymous until it assumes one. | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | optional | `.agents/memory/` | Evidence-backed reusable claims with review, citations and session recall checklists. | [tools/memory/README.md](../../tools/memory/README.md) |
@@ -28,6 +28,9 @@ owner's explicit choice; see the [optional-tool policy](optional-tools.md).
 ## Ownership
 
 - Each tool owns its area, commands and checks; it does not import another tool's internals.
+- Every write has one owner and one deterministic location: durable records and views in the
+  owning area, regenerable tool output under `tmp/cache/<tool>/`; the repository root is
+  authored-only. Tool output is not a place to store durable work.
 - `state` and `tmp` always exist. An optional area exists only after its tool is enabled and its
   owning command creates it; a tool that was never enabled has no area. Disabling a tool removes
   its commands and protocol registration, but does not delete an already authored area or its

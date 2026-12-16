@@ -35,3 +35,15 @@ def test_tmp_scratch_and_cache(workspace):
 
     assert run_ws(workspace, "tmp", "scratch", "discard", scratch, session=None).ok
     assert run_ws(workspace, "tmp", "check", session=None).ok
+
+
+def test_tmp_root_unknown_entry_names_the_managed_locations(workspace):
+    (workspace / "tmp").mkdir(exist_ok=True)
+    (workspace / "tmp" / "stray.txt").write_text("stray\n", encoding="utf-8")
+
+    result = run_ws(workspace, "tmp", "check", session=None)
+
+    assert result.returncode == 1
+    assert "PLACE-1" in result.stdout
+    assert "tmp scratch new" in result.stdout
+    assert "tmp/cache/<tool>/" in result.stdout

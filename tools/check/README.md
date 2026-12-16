@@ -57,6 +57,12 @@ No arguments. Exit code:
 - `0` — all aggregated checks passed;
 - `1` — at least one problem was reported.
 
+The gate does not modify authored files or records. Its only write is the `host check` probe under
+`tmp/cache/host/`, removed in `finally`; a cleanup failure is reported as a problem. The output
+location contract is in
+[ADR 0034](../../docs/decisions/0034-tool-output-has-one-deterministic-location.md); the read-only
+ownership rule remains [ADR 0017](../../docs/decisions/0017-check-owns-repository-contracts.md).
+
 Some history rules cannot be proved from the tree (append-only, no deletion and
 no renaming). The output names what the current run did not verify and points at
 git history as the evidence; a green result never claims more than it proved.
