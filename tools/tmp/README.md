@@ -22,6 +22,8 @@ tmp/
   logs and temporary data. The key is the tool or owner name; any valid key is discovered
   without registration. A tool removes transient output in `finally`; an empty directory is
   acceptable, a leftover probe is a problem.
+- `kernel` is the owner key for shared kernel runtime output, including the session-registry
+  lock at `tmp/cache/kernel/sessions.lock`; `tmp cache clean kernel` removes it.
 
 ## Kinds are adapters
 

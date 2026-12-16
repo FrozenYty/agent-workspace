@@ -29,7 +29,7 @@ current instance.
 - host name `generic`, session environment `WORKSPACE_SESSION_ID`, repository command `workspace`;
 - optional tools disabled and their `.agents/<tool>` areas removed;
 - state entries cleared and the generated views folded;
-- session ledger rows cleared.
+- session registry rows cleared.
 
 The rule comes from [ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).
 Tests must not assume the live instance's configuration or records; a test that needs a

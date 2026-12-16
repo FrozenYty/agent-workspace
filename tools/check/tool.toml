@@ -1,7 +1,7 @@
 schema = 1
 name = "check"
 base_order = 20
-summary = "Validate the workspace: tools, state and docs."
+summary = "Validate the workspace: tools, state, docs and session registry."
 entry = "check.py"
 protocol = "none"
 

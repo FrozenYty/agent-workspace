@@ -8,7 +8,7 @@
 ## Context
 
 The reference behavior suite copied the checkout into a temporary directory. On the template that
-copy has template defaults: optional tools disabled, empty state and session ledger, generic host
+copy has template defaults: optional tools disabled, empty state and session registry, generic host
 name, and `WORKSPACE_SESSION_ID`. A configured workspace does not: it enables optional tools, has
 records and state entries, may have session rows, and binds a different session environment.
 
@@ -24,7 +24,7 @@ alone. A workspace that changed reference code could not run the behavior suite.
   - `[host].name = "generic"`, `[host].session_env = "WORKSPACE_SESSION_ID"`, and
     `[repo].command = "workspace"`;
   - optional tools disabled and their `.agents/<tool>` areas removed;
-  - state entries cleared and the generated state views folded; session ledger rows cleared.
+  - state entries cleared and the generated state views folded; session registry rows cleared.
 - Tools, tests, docs and skills remain as checked out. Tests therefore cover the checkout's
   reference code, docs and methods, not the instance's configuration or records.
 - The fixture never writes to the real workspace. Normalization lives in

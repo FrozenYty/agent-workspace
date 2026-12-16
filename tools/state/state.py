@@ -20,8 +20,6 @@ if str(Path(__file__).resolve().parents[1]) not in sys.path:
 
 import lib  # noqa: E402
 
-SESSIONS = lib.SESSIONS
-
 
 @dataclass
 class Protocol:
@@ -404,7 +402,6 @@ class Engine:
                     if fields[field_spec["name"]] not in ledger:
                         problems.append(f"{path.name}: REF-1 unknown session {fields[field_spec['name']]}")
             problems.extend(protocol.module.problems(self, record))
-        problems.extend(lib.session_ledger_problems(self.host))
         for view, path in (("current", CURRENT), ("history", HISTORY)):
             if not self.host.fs.exists(path):
                 problems.append(f"{path.name}: GEN-2 the view is missing; run state fold")
@@ -467,15 +464,6 @@ def cmd_fold(ctx, argv: list[str]) -> int:
     return 0
 
 
-def cmd_sessions(ctx, argv: list[str]) -> int:
-    if argv:
-        raise lib.UsageError("state sessions: takes no arguments")
-    if not ctx.host.fs.exists(SESSIONS):
-        raise lib.UsageError("state sessions: the ledger is missing")
-    sys.stdout.write(ctx.host.fs.read_text(SESSIONS))
-    return 0
-
-
 def cmd_check(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("state check: takes no arguments")
@@ -490,7 +478,6 @@ HANDLERS = {
     ("read",): cmd_read,
     ("fold",): cmd_fold,
     ("check",): cmd_check,
-    ("sessions",): cmd_sessions,
 }
 
 

@@ -370,7 +370,7 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
     if verified_by is not None and not SESSION_RE.match(str(verified_by)):
         problems.append(f"{where}: SHAPE-1 verified_by must be session-...")
     elif verified_by is not None and str(verified_by) not in lib.read_session_ledger(lib.host()):
-        problems.append(f"{where}: REF-1 verified_by {verified_by!r} is not in the session ledger")
+        problems.append(f"{where}: REF-1 verified_by {verified_by!r} is not in the session registry")
 
     parts = body_parts(body)
     if not parts["h1"] or parts["loose"]:

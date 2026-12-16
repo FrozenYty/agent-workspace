@@ -1,8 +1,9 @@
 # check — aggregate workspace gate
 
 `check` is the workspace's green gate. It owns no area, no record and no state
-machine; it aggregates the checks exported by every tool and adds the
-repository-level contracts that no single tool owns.
+machine; it aggregates the checks exported by every tool and owns the
+repository-level contracts that no single tool owns, including the workspace
+session registry contract.
 
 ## Shape
 
@@ -16,6 +17,7 @@ tools/check/
 │   ├── docs.py       docs layout and ADRs
 │   ├── links.py      authored relative links
 │   ├── protocols.py  tool protocol posture and protocol manifests
+│   ├── session_registry.py  workspace session registry contract
 │   ├── skills.py     self-contained skill packages
 │   └── stm.py        protocol STMs: structure and manifest agreement
 └── README.md
@@ -31,6 +33,9 @@ tools/check/
 - every tool's `protocol` posture: `none`, one root protocol, or `protocols/`;
 - protocol manifests and their paired STMs: names, states, initial/terminal, events and commands;
 - no orphan protocol manifest or STM, and no STM without a protocol;
+- the workspace session registry (`.agents/sessions.md`): row shape, unique sessions, RFC 3339
+  `first_seen` and nondecreasing order (`LEDGER-*`); the kernel writes it and the check tool owns
+  the contract and report, without writing it;
 - `.agents/skills/`: directory, frontmatter, body sections, resources and
   self-containment rules;
 - authored relative Markdown links: target exists and stays inside the repository.
@@ -45,6 +50,8 @@ tools/check/
 A broken tool check is reported as `CHECK-1` or `CHECK-2`; it does not hide the
 remaining checks. The ownership decision is recorded in
 [ADR 0017](../../docs/decisions/0017-check-owns-repository-contracts.md).
+The session registry's cross-area ownership is recorded in
+[ADR 0035](../../docs/decisions/0035-session-registry-is-a-check-owned-contract.md).
 
 ## Command
 
@@ -57,8 +64,10 @@ No arguments. Exit code:
 - `0` — all aggregated checks passed;
 - `1` — at least one problem was reported.
 
-The gate does not modify authored files or records. Its only write is the `host check` probe under
-`tmp/cache/host/`, removed in `finally`; a cleanup failure is reported as a problem. The output
+The gate does not modify authored files or records. It reads the session registry and never writes
+or locks it; the kernel writer holds the lock under `tmp/cache/kernel/`. The only write in a check
+run is the `host check` probe under `tmp/cache/host/`, removed in `finally`; a cleanup failure is
+reported as a problem. The output
 location contract is in
 [ADR 0034](../../docs/decisions/0034-tool-output-has-one-deterministic-location.md); the read-only
 ownership rule remains [ADR 0017](../../docs/decisions/0017-check-owns-repository-contracts.md).

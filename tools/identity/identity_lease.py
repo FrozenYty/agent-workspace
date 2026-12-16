@@ -182,7 +182,7 @@ def problems(entry: dict, cards: dict[str, dict], sessions: dict[str, str]) -> l
             if not SESSION_RE.match(str(value)):
                 result.append(f"{where}: SHAPE-1 {field.name} is not a session")
             elif value not in sessions:
-                result.append(f"{where}: REF-1 session {value} is not in the workspace ledger")
+                result.append(f"{where}: REF-1 session {value} is not in the workspace session registry")
         elif field.type == "succession":
             if not SUC_RE.match(str(value)):
                 result.append(f"{where}: SHAPE-1 succession is not a SUC ID")

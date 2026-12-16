@@ -121,8 +121,9 @@ not a protocol: use `protocol = "none"`.
 ## Views, ledgers and history
 
 A protocol declares the generated views it contributes; the engine renders them and no hand edit is
-accepted. Append-only ledgers (state sessions, memory uses) are core tables, not generated views;
-their `HIST` rules are reported as unverified by the run that cannot prove them from the tree.
+accepted. Append-only core tables are not generated views: the workspace session registry is a
+check-owned cross-area contract (ADR 0035), and memory's `uses.md` is memory-owned. Their
+append-only history is reported as unverified where the run cannot prove it from the tree.
 Memory's session recall checklists are working state, not append-only ledgers and not generated
 views; memory owns and validates them. Generated views and ledgers are English.
 

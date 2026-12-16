@@ -442,8 +442,8 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     assert HANDBOOK_KEY in routes
     _ok(_run(workspace, "handbook", "check"), "final handbook check")
 
-    sessions = _ok(_run(workspace, "state", "sessions"), "final sessions")
-    assert SESSION_A in sessions.stdout and SESSION_B in sessions.stdout
+    sessions = (workspace / ".agents" / "sessions.md").read_text(encoding="utf-8")
+    assert SESSION_A in sessions and SESSION_B in sessions
     host = _ok(_run(workspace, "host", "check", session=SESSION_B), "final host check")
     session_row = next(line for line in host.stdout.splitlines() if "session.id" in line)
     assert "ok" in session_row and SESSION_B in session_row

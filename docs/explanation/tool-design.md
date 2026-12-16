@@ -62,6 +62,11 @@ caches, relative links, STM declarations and skill packages. They run over the t
 tool's internals. The split is the rule: a tool owns its area; the check tool owns only the rules
 that span areas.
 
+The workspace session registry is a current example. It spans the kernel writer, state records,
+identity leases and memory citations, so no single tool owns it: `check` owns its contract and
+`LEDGER` check, the kernel writes it, and the tools read it for their own references. The file is
+the read surface; the lock is the writer's runtime under `tmp/cache/kernel/`.
+
 ## The tool family is an adapter architecture
 
 A tool that grows capability is a **fixed engine plus discovered adapters**. The engine owns the

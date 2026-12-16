@@ -34,8 +34,8 @@ name. The table is the map; each owner README is the manual.
 | Tool | Required? | Area | What it is for |
 |---|---|---|---|
 | host | required (foundation) | — | filesystem, clock, session and advisory-lock ports |
-| check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols and skills |
-| state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views |
+| check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols, skills and the session registry |
+| state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views; reads the session registry for references |
 | tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
 | handbook | optional | `.agents/handbook/` | local facts, policies and files, self-registered by key |
 | identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |

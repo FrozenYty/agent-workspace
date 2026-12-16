@@ -1,9 +1,10 @@
 # state — tool, the workspace's record area
 
 State owns what is true now and what was true before: records and the two generated views. The
-workspace-wide session ledger is shared lib state that state reads and validates; it is not a
-state area. State owns no decisions, no memory, and no assistants. Records are append-only and
-are never deleted; git is the audit trail; every tracked file is English.
+workspace-wide session registry is a check-owned cross-area contract that state reads for its
+session references; it is not a state area. State owns no decisions, no memory, and no assistants.
+Records are append-only and are never deleted; git is the audit trail; every tracked file is
+English.
 
 ## Shape
 
@@ -20,17 +21,15 @@ The engine is fixed. Protocols are discovered; the engine never names one. State
 protocol surface; the general protocol/STM pairing rules are in
 [`docs/reference/protocol.md`](../../docs/reference/protocol.md).
 
-## Ledger
+## Session registry
 
-`.agents/sessions.md` is the workspace-wide session ledger: a shared lib registry,
-not a state area. It is the roll of sessions that have performed a
-`requires_session` command. The kernel appends one row on the first such command,
-under the host lock at `tmp/cache/lib/sessions.lock`.
-Rows stay in `first_seen` order; existing rows are never sorted or rewritten, and
-registering an existing session is a no-op. A session that only reads, designs or
-writes tmp is not on the roll. Columns are `session` and `first_seen`; a session
-id is the host's authoritative value, used verbatim. There is no assistant
-column. State reads the ledger and validates it; it does not write it.
+`.agents/sessions.md` is the workspace-wide session registry. It is a check-owned cross-area
+contract, not a state area; see
+[ADR 0035](../../docs/decisions/0035-session-registry-is-a-check-owned-contract.md). The kernel
+writes one row on a session's first `requires_session` command under the host lock at
+`tmp/cache/kernel/sessions.lock`; check owns and validates the registry (`LEDGER-*`). State reads
+the registry only to resolve `session` fields in its records (`REF-1`); it never writes or
+validates the registry, and it has no `sessions` command.
 
 ## Protocols — the contract
 
@@ -48,8 +47,7 @@ for every protocol; the rules are grouped by family:
 | ID | the record identity: filename is the ID; IDs are unique across protocols; the record agrees with its protocol |
 | PLACE | records live in `entries/`, one file per record |
 | SHAPE | frontmatter starts with `protocol`; fields match the manifest; the first content line is an H1; the body matches the declared sections |
-| REF | session fields resolve to the ledger; record fields resolve to existing records; dependencies resolve |
-| LEDGER | the session ledger: row shape, unique sessions, RFC 3339 `first_seen` and nondecreasing order |
+| REF | session fields resolve to the workspace session registry; record fields resolve to existing records; dependencies resolve |
 | GEN | generated blocks carry their marker and are written only by this tool; views match a fresh fold |
 | BEHAVE | every declared command has a handler; subscribed events have publishers and matching payloads |
 | LANG | every tracked file is English |
@@ -71,7 +69,7 @@ history Counts value is the total terminal count, not the number shown in the wi
 
 ## Commands
 
-Engine commands are fixed: `read [current|history] [--all]`, `fold`, `check`, `sessions`. Protocol
+Engine commands are fixed: `read [current|history] [--all]`, `fold`, `check`. Protocol
 commands are `state <protocol> <verb>`, discovered from the manifest and the module's
 `extra_commands()`. `python tools/tools.py spec state` prints every command with its params, mutates flag and
 session requirement; help is derived from the same definitions.

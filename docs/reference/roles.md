@@ -14,8 +14,8 @@ no area. The map lists every tool, enabled or not; `spec` lists only enabled too
 | Tool | Required? | Area | Role | Owner document |
 |---|---|---|---|---|
 | host | required (foundation) | — | Filesystem, clock, environment, session and advisory-lock ports. | [tools/host/README.md](../../tools/host/README.md) |
-| check | required (foundation) | — | Aggregates tool checks and the repository contracts; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
-| state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views. | [tools/state/README.md](../../tools/state/README.md) |
+| check | required (foundation) | — | Aggregates tool checks and owns the repository contracts, including the session registry; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
+| state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views; reads the session registry for references. | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | required | `tmp/` | Managed scratch entries and tool-owned caches/probes; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | handbook | optional | `.agents/handbook/` | User-owned local facts, policies and files, self-registered by key. | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | optional | `.agents/identity/` | Durable persona cards and their session lease; a session is anonymous until it assumes one. | [tools/identity/README.md](../../tools/identity/README.md) |
@@ -43,6 +43,9 @@ owner's explicit choice; see the [optional-tool policy](optional-tools.md).
 - `check` is the aggregate gate and `host` exposes the base ports. A tool's owner README is the
   source for enablement effects, steps, verification and disabling; the
   [optional-tool policy](optional-tools.md) owns the owner-choice rules.
+- The workspace session registry is a cross-area contract, not an area: `check` owns its contract
+  and validation, the kernel writes it, and state/identity/memory read it. The file
+  `.agents/sessions.md` is the read surface; there is no read command.
 
 ## Distinctions
 

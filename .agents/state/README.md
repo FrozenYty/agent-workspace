@@ -3,9 +3,9 @@
 State is the workspace's record area: what is true now and what was true before. It holds
 records and two generated views. It holds no decisions, no memory and no assistants.
 
-The workspace-wide session ledger lives outside this area at `.agents/sessions.md`. It is shared
-lib state: the kernel writes it, and state reads it when validating `session` fields. It is not
-owned by the state area.
+The workspace-wide session registry lives outside this area at `.agents/sessions.md`. It is a
+check-owned cross-area contract: the kernel writes it, check validates it, and state reads it only
+when validating `session` fields. It is not owned by the state area.
 
 ## Shape
 
@@ -23,14 +23,13 @@ owned by the state area.
 | `current.md` | `python tools/tools.py state fold` | regenerated |
 | `history.md` | `python tools/tools.py state fold` | regenerated |
 
-## Ledger
+## Session registry
 
-`.agents/sessions.md` is workspace-wide and append-only: one row per session on its first
-`requires_session` command. Columns are `session` and `first_seen`. A session id is the host's
-authoritative value, used verbatim. There is no assistant column: persona selection is a lease
-held by the conversation, not workspace state.
-
-State reads the ledger; it does not write it.
+`.agents/sessions.md` is the workspace-wide session registry, outside this area. The check tool
+owns its contract. It is append-only: one row per session on its first `requires_session` command,
+columns `session` and `first_seen`. A session id is the host's authoritative value, used verbatim.
+There is no assistant column: persona selection is a lease held by the conversation, not workspace
+state. The kernel writes it; check validates it; state reads it only for `session` references.
 
 ## Views
 

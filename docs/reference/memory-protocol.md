@@ -43,7 +43,7 @@ The memory area contains:
 ```
 
 `recalls/<session>.md` is keyed directly by the session id, not by a second allocated id: the
-session is already a durable identity in the session ledger and in `uses.md`. It is a session
+session is already a durable identity in the session registry and in `uses.md`. It is a session
 working checklist, not a generated view and not an append-only ledger; `uses.md` remains the
 append-only record of citations.
 
@@ -61,7 +61,7 @@ kinds, primary_kind, status, source, triggers, verified_on, verified_by, retired
 - Every other value in `kinds` is a tag only: it is displayed in `[kinds]` and is not validated by
   that kind's adapter. There is no `tag` field on a kind.
 - `status` is `candidate`, `verified` or `retired`; `verified_by` and citation sessions resolve
-through the workspace session ledger. `retired_on` is the terminal time.
+through the workspace session registry. `retired_on` is the terminal time.
 - There is no `review_by`: the due date is derived from `verified_on` (or the H1 date) plus
   `review_days`.
 
@@ -176,7 +176,7 @@ exists only when it has its own re-verification protocol; `native` is an import 
   whitespace and casefolds; stored decision text collapses whitespace and keeps its case. Evidence
   is not part of the key. Repeated use of an entry is allowed when the decision or session differs;
   one decision may cite several entries. `memory use` appends one row; sessions resolve through the
-workspace session ledger. A use is allowed only for a structurally valid verified entry; blank
+workspace session registry. A use is allowed only for a structurally valid verified entry; blank
   values, literal pipes, multi-line evidence and duplicate `(entry, session, decision)` keys are
   refused. A duplicate refusal names the existing date and makes no change.
 - **Citations are not retracted.** A citation records that the entry was used for that decision at
@@ -204,7 +204,7 @@ workspace session ledger. A use is allowed only for a structurally valid verifie
   The agent ticks a row after reading the full entry and finding that it did not change a decision.
   Ticked rows are never pending again; rows are not deleted. The file is a persistent working
   checklist, not an append-only audit ledger. `memory check` validates every recall file: session
-  id filename and ledger membership, H1, row shape, real non-future date, existing entry, no
+  id filename and registry membership, H1, row shape, real non-future date, existing entry, no
   duplicate, and no unknown files.
 - `memory check` prints a note, not a failure, for the current session's unticked recalled entries
   that are verified and not yet cited by that session, in rank order with names and kinds. Ticked

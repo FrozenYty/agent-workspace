@@ -38,12 +38,25 @@ def test_read_only_check_does_not_register_a_session(workspace):
     assert ledger_text(workspace) == before
 
 
-def test_state_sessions_prints_the_workspace_ledger(workspace):
-    result = run_ws(workspace, "state", "task", "new", "--title", "Ledger task", session="session-b")
+def test_tmp_only_command_does_not_register_a_session(workspace):
+    before = ledger_text(workspace)
+    result = run_ws(
+        workspace,
+        "tmp",
+        "scratch",
+        "new",
+        "--title",
+        "Tmp only",
+        "--what",
+        "Disposable work",
+        "--why",
+        "Prove tmp does not register",
+        "--discard-when",
+        "Test ends",
+        session="session-tmp",
+    )
     assert result.ok, result.stderr
-    result = run_ws(workspace, "state", "sessions", session=None)
-    assert result.ok, result.stderr
-    assert "`session-b`" in result.stdout
+    assert ledger_text(workspace) == before
 
 
 def test_session_rows_append_in_first_seen_order_not_session_id_order(workspace):
@@ -70,7 +83,7 @@ def test_registering_the_same_session_again_is_a_no_op(workspace):
     assert ledger_text(workspace) == before
 
 
-def test_state_check_rejects_an_out_of_order_ledger(workspace):
+def test_check_rejects_an_out_of_order_registry(workspace):
     (workspace / ".agents" / "sessions.md").write_text(
         "\n".join(
             [
@@ -87,13 +100,15 @@ def test_state_check_rejects_an_out_of_order_ledger(workspace):
         encoding="utf-8",
     )
 
-    result = run_ws(workspace, "state", "check", session=None)
+    result = run_ws(workspace, "check", session=None)
 
     assert result.returncode == 1
     assert "LEDGER-4" in result.stdout
+    state_result = run_ws(workspace, "state", "check", session=None)
+    assert state_result.ok, state_result.stdout + state_result.stderr
 
 
-def test_state_check_rejects_duplicate_and_malformed_rows(workspace):
+def test_check_rejects_duplicate_and_malformed_rows(workspace):
     (workspace / ".agents" / "sessions.md").write_text(
         "\n".join(
             [
@@ -111,11 +126,13 @@ def test_state_check_rejects_duplicate_and_malformed_rows(workspace):
         encoding="utf-8",
     )
 
-    result = run_ws(workspace, "state", "check", session=None)
+    result = run_ws(workspace, "check", session=None)
 
     assert result.returncode == 1
     assert "LEDGER-1" in result.stdout
     assert "LEDGER-2" in result.stdout
+    state_result = run_ws(workspace, "state", "check", session=None)
+    assert state_result.ok, state_result.stdout + state_result.stderr
 
 
 def test_registration_refuses_to_move_first_seen_backwards(workspace):
@@ -139,8 +156,8 @@ def test_registration_refuses_to_move_first_seen_backwards(workspace):
 
 
 def test_registration_waits_for_the_session_lock(workspace):
-    ready = workspace / "tmp" / "cache" / "lib" / "lock-ready"
-    release = workspace / "tmp" / "cache" / "lib" / "lock-release"
+    ready = workspace / "tmp" / "cache" / "kernel" / "lock-ready"
+    release = workspace / "tmp" / "cache" / "kernel" / "lock-release"
     ready.parent.mkdir(parents=True, exist_ok=True)
     ready.unlink(missing_ok=True)
     release.unlink(missing_ok=True)
@@ -150,10 +167,10 @@ def test_registration_waits_for_the_session_lock(workspace):
             "from pathlib import Path",
             "sys.path.insert(0, str(Path('tools/host').resolve()))",
             "import host_core",
-            "with host_core.Lock().exclusive(Path('tmp/cache/lib/sessions.lock'), timeout=5.0):",
-            "    Path('tmp/cache/lib/lock-ready').write_text('ready', encoding='utf-8')",
+            "with host_core.Lock().exclusive(Path('tmp/cache/kernel/sessions.lock'), timeout=5.0):",
+            "    Path('tmp/cache/kernel/lock-ready').write_text('ready', encoding='utf-8')",
             "    deadline = time.monotonic() + 5.0",
-            "    while not Path('tmp/cache/lib/lock-release').exists() and time.monotonic() < deadline:",
+            "    while not Path('tmp/cache/kernel/lock-release').exists() and time.monotonic() < deadline:",
             "        time.sleep(0.02)",
         ]
     )

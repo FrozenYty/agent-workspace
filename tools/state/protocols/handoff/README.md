@@ -78,4 +78,4 @@ the id. The task relation stays in the record, not in the line. Current detail c
 
 The engine contract plus: `task` resolves to an unfinished task for a pending handoff; `state`
 and `claimed_by` agree; the five sections are non-empty; the H1 starts with `Handoff — `;
-`written_by` and `claimed_by` resolve to the ledger.
+`written_by` and `claimed_by` resolve to the workspace session registry.

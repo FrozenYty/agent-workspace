@@ -231,7 +231,7 @@ evidence_checks = [
   not part of the key. Repeated use of an entry is allowed for another decision or session, and
   one decision may cite several entries. `memory use` appends one row; duplicate keys, blank
   values, literal pipes, multi-line evidence and structurally invalid entries are refused.
-Sessions resolve through the workspace session ledger.
+Sessions resolve through the workspace session registry.
 - `uses.md` is not retracted: a citation records that the entry was used for that decision at that
   time, and retirement, revival or a later reversal does not remove it. There is no `memory unuse`
   command or retraction format; editing the ledger is outside the append-only contract.

@@ -15,7 +15,7 @@ instant for a parser.
 | Surface | Form |
 |---|---|
 | record fields and event lines | the same RFC 3339 timestamp |
-| session ledger `first_seen` | the same |
+| session registry `first_seen` | the same |
 | identity lease `at` | the same; legacy fractional values remain parseable |
 | generated state/identity views | the same, rendered by `view_stamp` |
 | `tmp/index.md` `Created` | the same, rendered from the ID's UTC stamp |
@@ -29,7 +29,7 @@ seconds; views truncate legacy fractions. They reject a space separator, minute 
 without a time, and a timestamp without an offset. Ordering within a second belongs to the ID, not to
 the timestamp; [ids.md](ids.md) owns that rule.
 
-The session ledger is appended in `first_seen` order; equal seconds keep append order. Because rows
+The session registry is appended in `first_seen` order; equal seconds keep append order. Because rows
 are never reordered, a new `first_seen` may not precede the last row. Registration fails rather
 than moving time backwards; out-of-order backfill is not supported.
 

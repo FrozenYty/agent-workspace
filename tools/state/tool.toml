@@ -1,7 +1,7 @@
 schema = 1
 name = "state"
 summary = "Read and maintain workspace state records."
-description = "Owns the state area: views, ledger, and record protocols."
+description = "Owns the state area: records, views, and record protocols."
 entry = "state.py"
 protocol = "protocols"
 
@@ -29,11 +29,5 @@ requires_session = false
 [[commands]]
 path = ["check"]
 summary = "Validate the state area."
-mutates = false
-requires_session = false
-
-[[commands]]
-path = ["sessions"]
-summary = "Print the session ledger."
 mutates = false
 requires_session = false
