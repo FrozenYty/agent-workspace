@@ -35,5 +35,5 @@ is in `decisions/`.
 - A shared engine for the sibling systems. The template plus an independent
   checkout-run instance is the current unit.
 - A tutorial: the readers are agents and one owner, not a class of learners.
-- A changelog: git history is the record; release notes will be written only when
-  the repository is published.
+- A changelog: tags and git history are the record; GitHub Release notes are optional, not a
+  maintained document.

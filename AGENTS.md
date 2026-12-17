@@ -5,10 +5,12 @@ description of it, including this page, and **done means a check that can fail**
 
 ## Start
 
-1. Read `README.md`, this page and `docs/reference/architecture.md`. If the checkout is not
-   specialized yet (template defaults; see `docs/reference/optional-tools.md`), or the owner
-   asks to configure or reconfigure it, follow `docs/how-to/start.md` first; optional-tool
-   policy is `docs/reference/optional-tools.md`.
+1. Read `README.md`, this page, the [docs router](docs/README.md) and
+   `docs/reference/architecture.md`; [workspace concepts](docs/reference/concepts.md) is the
+   one-page vocabulary map. If the checkout is not specialized yet (template defaults; see
+   `docs/reference/optional-tools.md`), or the owner asks to configure or reconfigure it,
+   follow `docs/how-to/start.md` first; optional-tool policy is
+   `docs/reference/optional-tools.md`.
 2. Run `python tools/tools.py state read`. Read the current view and any hand-off before writing.
 3. Run `python tools/tools.py spec` to see the commands enabled in this instance. Run
    `python tools/tools.py check` before you change anything, so a pre-existing failure is not

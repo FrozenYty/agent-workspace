@@ -17,6 +17,8 @@ SUBJECT_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STATUSES = {"Accepted", "Proposed", "Superseded", "Deprecated"}
 ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit when"]
 NUMBERED_H2 = re.compile(r"^## \d+\.")
+ROUTER = DOCS / "README.md"
+README = lib.ROOT / "README.md"
 
 
 def problems() -> list[str]:
@@ -58,6 +60,21 @@ def problems() -> list[str]:
                     )
         if first == "decisions":
             found.extend(_adr_problems(page, relative))
+    found.extend(_navigation_problems())
+    return found
+
+
+def _navigation_problems() -> list[str]:
+    found: list[str] = []
+    router_text = ROUTER.read_text(encoding="utf-8", errors="replace") if ROUTER.exists() else ""
+    for page in sorted((DOCS / "how-to").rglob("*.md")):
+        relative = page.relative_to(DOCS).as_posix()
+        if relative not in router_text:
+            found.append(
+                f"docs/{relative}: ROUTE-1 a how-to page must be named in the docs router"
+            )
+    if README.exists() and "docs/README.md" not in README.read_text(encoding="utf-8", errors="replace"):
+        found.append("README.md: ROUTE-2 the root README must link the docs router")
     return found
 
 

@@ -11,6 +11,8 @@ the policy and reply rules before opening the conversation.
 
 - Read `../../AGENTS.md`, `../../README.md`, [roles.md](../reference/roles.md),
   [optional-tools.md](../reference/optional-tools.md), and [specialize.md](specialize.md).
+  Use the [docs router](../README.md) when the owner asks about a topic whose owner is not
+  obvious.
 - Confirm this is the workspace checkout and Python 3.11 or newer is available. Run the baseline
   read-only checks:
   `python tools/tools.py check`, `python tools/tools.py host check`,
@@ -29,6 +31,11 @@ the policy and reply rules before opening the conversation.
   `check` fails, or the owner asks to install the harness or operating-system pieces. Setup is
   workspace-local; do not install Python, packages, launchers, or DSH, add a git remote, or
   write secrets.
+- Template release metadata is not an optional setup choice: root `VERSION` and
+  `[tools.update].source` are template-owned facts. Do not change them during setup and do not
+  run `update download` or merge a release here. A template update is a separate Agent-owned
+  procedure in [apply-template-update.md](apply-template-update.md), used only when the owner
+  asks for it.
 
 ## Open the conversation
 
@@ -106,6 +113,8 @@ undecided tool on.
 - Do not commit, push, or add a remote unless the owner asks. Show the changed paths and the
   `config.toml` diff, or `git status` when the owner does not want a diff and the checkout has
   git. Do not touch the template, install anything, or write secrets.
+- Do not change `VERSION` or `[tools.update].source` as part of setup. A fork owner may ask to
+  point the source at their own published template; that is a named change, not a default.
 
 ## Verify and report
 

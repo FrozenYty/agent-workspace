@@ -7,9 +7,17 @@ import sys
 import tomllib
 from pathlib import Path
 
+import pytest
+
 from tests.support import ROOT, run_ws
 
 REMOTE = "https://github.com/FrozenYty/agent-workspace"
+
+
+@pytest.fixture(autouse=True)
+def _baseline_local_version(workspace):
+    """Update tests use their own local release, independent of the template VERSION."""
+    _set_version(workspace, "v0.1.0")
 
 
 def _git(cwd: Path, *args: str) -> str:

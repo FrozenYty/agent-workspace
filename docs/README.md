@@ -3,10 +3,14 @@
 This directory holds what is true about the design, not the design's data. It routes by the
 question a reader has; it is not an index of every page.
 
+An AI assistant starting a session follows `AGENTS.md` first; this page answers where a topic
+lives, and every owner document or reference owns its exact rule.
+
 | I want to… | Read |
 |---|---|
 | understand why this design is what it is | [explanation/philosophy.md](explanation/philosophy.md) |
 | understand why the tools are shaped this way | [explanation/tool-design.md](explanation/tool-design.md) |
+| learn the workspace vocabulary in one page | [reference/concepts.md](reference/concepts.md) |
 | see what is still open | [roadmap.md](roadmap.md) |
 | understand why a past choice changed | [decisions/](decisions/) |
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
@@ -17,7 +21,9 @@ question a reader has; it is not an index of every page.
 | look up optional-tool policy and the Enablement contract | [reference/optional-tools.md](reference/optional-tools.md) |
 | start a new workspace with an AI assistant | [how-to/start.md](how-to/start.md) |
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
-| keep a specialization in sync with the template | [how-to/sync-with-template.md](how-to/sync-with-template.md) |
+| send a local change back to the template | [how-to/sync-with-template.md](how-to/sync-with-template.md) |
+| check for or apply a template update | [how-to/apply-template-update.md](how-to/apply-template-update.md) |
+| look up the update tool, cache layout or release contract | [../tools/update/README.md](../tools/update/README.md) |
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
 | look up a skill's evaluation cases | [reference/skill-evals/](reference/skill-evals/) |
 | look up a local fact or policy | [../tools/handbook/README.md](../tools/handbook/README.md) |
@@ -27,6 +33,19 @@ question a reader has; it is not an index of every page.
 | write or review a state transition matrix | [../.agents/skills/state-transition-matrix/SKILL.md](../.agents/skills/state-transition-matrix/SKILL.md) |
 | author or inspect a skill package | [reference/skills.md](reference/skills.md) |
 | do a recurring procedure | [how-to/specialize.md](how-to/specialize.md) or a skill in `.agents/skills/` |
+
+## Foundational decisions
+
+The decisions directory is chronological, not a reading path. If you are new and need the main
+shape without reading all of it, start with:
+
+- [0001 — Docs are routers](decisions/0001-docs-are-routers.md)
+- [0003 — Adapter architecture](decisions/0003-adapter-architecture.md)
+- [0020 — How-to headings are verb-led](decisions/0020-how-to-headings-are-verb-led.md)
+- [0031 — Tool order derives from base order and names](decisions/0031-tool-order-derives-from-base-order-and-names.md)
+- [0032 — Onboarding is generic and optional is owner choice](decisions/0032-onboarding-is-generic-and-optional-is-owner-choice.md)
+- [0040 — State protocols own their semantics](decisions/0040-state-protocols-own-their-semantics.md)
+- [0041 — Template releases use annotated SemVer tags and Agent-merged snapshots](decisions/0041-template-releases-use-annotated-semver-tags-and-agent-merged-snapshots.md)
 
 ## Type directories
 
@@ -69,6 +88,8 @@ number. [ADR 0018](decisions/0018-subject-layers-under-docs-types.md) owns this 
   new type directory is additive; existing pages never move.
 - No hand-maintained corpus index. A list over documents is generated or absent; this router
   routes by question instead.
+- The root [README](../README.md) links this router, and every page under `how-to/` is named
+  here; both rules are checked by `check`.
 - An explanation must remain true when every tool and area is renamed. A sentence that names a
   tool, area, command or file belongs in reference or the owner page.
 - Pages link to generated truth (`python tools/tools.py spec`, `python tools/tools.py check`) instead of copying

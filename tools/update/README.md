@@ -110,7 +110,7 @@ That check never contacts the network, inspects tags or touches the cache.
   `git tag -a vX.Y.Z -m "..."`, and pushing the tag. GitHub Releases are optional and are not
   read by this tool.
 
-The template is currently `v0.1.0`.
+The template is currently `v0.1.1`.
 
 ## Merge is Agent-owned
 
@@ -119,6 +119,9 @@ and the local checkout, preserves instance-owned files, merges template-owned ch
 `check`/pytest, updates `VERSION` last, and commits with
 `sync: agent-workspace@vX.Y.Z — ...`. The complete procedure and ownership table live in
 [`docs/how-to/apply-template-update.md`](../../docs/how-to/apply-template-update.md).
+
+For an owner using an AI assistant, the shortest prompt is: "Check for a template update and
+apply it if appropriate; follow `docs/how-to/apply-template-update.md`."
 
 No merge, conflict classification, ownership automation, `apply` or `plan` command exists in
 this tool.
@@ -133,6 +136,19 @@ this tool.
   failure, or a clone/commit mismatch produce an error and exit 2.
 - `tmp/cache/update` is disposable and not backed up. Deleting it never changes what version
   the workspace is on; `VERSION` and git do.
+
+## Troubleshooting
+
+- `git is not available` or a `git ls-remote`/`git clone` failure: confirm `git --version`, network
+  access, proxy and credentials for the source. The tool stores no token; Git's normal credential
+  mechanism applies. `update status` reports the failure with exit 2 and does not write cache.
+- `local version ... is not an annotated release tag at source`: when local is lower than latest,
+  the base release cannot be cloned; check that `VERSION` names a released annotated tag. A local
+  version above latest is reported as `local version is ahead` (exit 0) instead.
+- Status says up to date, but your checkout differs from the template: only tagged commits are
+  releases; untagged `main` work is not advertised. Do not edit `VERSION` to force an update.
+- A download was interrupted or a target cache looks wrong: rerun `update download` (it stages
+  first and replaces the target only on success) or run `tmp cache clean update` and retry.
 
 ## Check ownership
 

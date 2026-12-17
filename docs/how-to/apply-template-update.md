@@ -4,9 +4,16 @@ This is the Agent-owned procedure for moving a specialization to a newer templat
 `update` tool reports and downloads; it never merges, applies, commits or touches workspace
 records. Read `tools/update/README.md` for the release and cache contract.
 
+**Owner shortcut:** ask your AI assistant: "Check for a template update and apply it if
+appropriate; follow `docs/how-to/apply-template-update.md`." The assistant owns the steps below;
+the owner decides whether to take a pre-release or a release that needs conflict resolution.
+
 ## Before you start
 
-- Read `AGENTS.md`, the current state view and `tools/update/README.md`.
+- Read `AGENTS.md`, the current state view, `tools/update/README.md` and, for vocabulary,
+  [workspace concepts](../reference/concepts.md).
+- `update status` and `update download` require `git` on `PATH` and network access to the
+  configured template source; `check` remains offline.
 - Have a clean or understood working tree. Do not start a merge over unrelated edits.
 - Run `python tools/tools.py update status`. It is read-only and tells you local and latest
   versions. Update releases may be pre-releases; compare the versions and decide whether the

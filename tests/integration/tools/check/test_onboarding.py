@@ -14,6 +14,9 @@ def test_onboarding_surfaces_are_linked(workspace):
     router = _text(workspace, "docs/README.md")
 
     assert "docs/how-to/start.md" in readme
+    assert "docs/README.md" in readme
+    assert "docs/reference/concepts.md" in readme
+    assert "docs/how-to/apply-template-update.md" in readme
     assert "docs/reference/optional-tools.md" in readme
     assert "docs/reference/roles.md" in readme
     assert "Offer every optional tool one at a time" in readme
@@ -26,6 +29,9 @@ def test_onboarding_surfaces_are_linked(workspace):
     ):
         assert target in start
     assert "how-to/start.md" in router
+    assert "reference/concepts.md" in router
+    assert "how-to/apply-template-update.md" in router
+    assert "../tools/update/README.md" in router
     assert "reference/optional-tools.md" in router
     assert "reference/roles.md" in router
     assert "## Enablement" in policy

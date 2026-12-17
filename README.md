@@ -4,10 +4,11 @@ A checkout-run workspace for you and your AI assistant: durable records of curre
 optional tool-owned areas, disposable scratch, and the checks that keep the tree honest. It is
 a workbench and a record of experience, not a Python package or a service.
 
-> **Using an AI assistant?** Read `AGENTS.md`. If this checkout is not specialized yet (template
-> defaults), or you ask to configure or reconfigure it, follow `docs/how-to/start.md`. Optional
-> tools are off by default and only your explicit choice enables them. See the
-> [optional-tool policy](docs/reference/optional-tools.md).
+> **Using an AI assistant?** Copy the [prompt below](#start-with-your-ai-assistant) into it; the
+> assistant reads `AGENTS.md` and follows `docs/how-to/start.md`. Optional tools are off by
+> default and only your explicit choice enables them. See the
+> [optional-tool policy](docs/reference/optional-tools.md). For a page by question, use the
+> [docs router](docs/README.md).
 
 ## What this is
 
@@ -23,6 +24,16 @@ an AI assistant uses [start.md](docs/how-to/start.md).
 The tools and areas are mapped in [roles.md](docs/reference/roles.md); the system map is in
 [architecture.md](docs/reference/architecture.md). Each tool's own README owns its contract,
 commands, and enablement steps.
+
+## Choose your path
+
+| If you are… | Start here |
+|---|---|
+| A new owner with an AI assistant | Copy the [prompt below](#start-with-your-ai-assistant) into your assistant. It reads `AGENTS.md`, checks the checkout, explains the tools and offers optional tools one at a time. |
+| An owner who wants to inspect or configure manually | Follow [specialize this checkout](docs/how-to/specialize.md), then run `python tools/tools.py check`. |
+| Returning to a specialized checkout to look for a newer template | Run `python tools/tools.py update status`; if an update exists, follow [apply a template update](docs/how-to/apply-template-update.md). |
+| Looking up a word, a rule or an owner | Start at the [docs router](docs/README.md) or [workspace concepts](docs/reference/concepts.md); [roles.md](docs/reference/roles.md) maps tools and owners. |
+| Maintaining the template itself | Use the [docs router](docs/README.md), [architecture](docs/reference/architecture.md), [update release contract](tools/update/README.md) and [decisions](docs/decisions/). |
 
 ## Tools
 
@@ -69,8 +80,9 @@ You can skip optional tools or say "default" and enable them later.
 
 ## Run it manually
 
-Requires Python 3.11 or newer (`tomllib` is used directly), and a shell in the checkout root.
-There is no installed command or launcher; use the entry directly:
+Requires Python 3.11 or newer (`tomllib` is used directly), a shell in the checkout root, and
+`git` on `PATH` for the `update` commands (the workspace is normally a Git checkout for its
+history). There is no installed command or launcher; use the entry directly:
 
 ```text
 python tools/tools.py host check
@@ -90,19 +102,27 @@ and tool-owned caches and probes live under `tmp/cache/<tool>/`. The repository 
 authored-only: nothing generated belongs there.
 
 `update status` is an explicit, read-only network query about template releases; it is not part
-of `check`. `update download` writes only `tmp/cache/update/`. An Agent merges updates; see
+of `check`. `update download` writes only `tmp/cache/update/`; the template source is
+`[tools.update].source` in `config.toml` (the public template by default, change it for a fork).
+An Agent merges updates; see
 [apply a template update](docs/how-to/apply-template-update.md).
+
+With an AI assistant, the update prompt is: "Check for a template update and apply it if
+appropriate; follow `docs/how-to/apply-template-update.md`."
 
 ## What this is not
 
 - Not a Python package, console script, service, or plugin loader; there is nothing to install.
-- Not a multi-user server, a backup product, or an auto-sync/auto-update system.
+- Not a multi-user server, a backup product, or an auto-sync/auto-update system. Template updates
+  are explicit (`update status` / `update download`) and Agent-merged.
 - Not a hidden policy engine: optional tools stay off until the owner chooses them; setup creates
   no sample records or personas to demonstrate itself.
 - Not a substitute for your harness's permissions or the owner's judgment about their own work.
 
 ## Read next
 
+- [Docs router](docs/README.md) — find the page for the question you have.
+- [Workspace concepts](docs/reference/concepts.md) — one-line map of the workspace vocabulary.
 - [Tools, areas and roles](docs/reference/roles.md) — the ownership map and boundaries.
 - [Optional-tool policy](docs/reference/optional-tools.md) — owner choice, offer rules, and the
   `## Enablement` contract.

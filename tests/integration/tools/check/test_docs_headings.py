@@ -7,6 +7,15 @@ def _page(root: Path, relative: str, title: str, body: str) -> Path:
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"# {title}\n\n{body}", encoding="utf-8")
+    if relative.startswith("docs/how-to/"):
+        router = root / "docs" / "README.md"
+        text = router.read_text(encoding="utf-8")
+        if path.name not in text:
+            router.write_text(
+                text + f"\n- [test procedure](how-to/{path.name})\n",
+                encoding="utf-8",
+                newline="\n",
+            )
     return path
 
 
