@@ -30,6 +30,9 @@ underscore or dot is used in the protocol name.
 - `entry = "<protocol>.py"`
 - `initial = "<state>"`
 - `terminal = ["<state>", ...]`
+- `status_field = "<field>"`, the declared field that holds the lifecycle status
+- `terminal_time = "<field>"` when the protocol has terminal states: a declared `timestamp` field
+- `event_log = "<section>"` when the protocol has a generated append-only Events block
 - `[[states]]` for every state, with `name` and `summary`
 - `[[fields]]`, `[[sections]]`, `[[commands]]`, `[[publishes]]`, `[[subscribes]]`
 - `requires_tool` when the protocol is relevant only while another tool is enabled
@@ -39,6 +42,10 @@ underscore or dot is used in the protocol name.
 The manifest and the directory must agree. The state engine rejects a protocol
 whose `protocol` value does not match its directory, or whose `surface` is not
 `state`.
+
+The engine knows only declared **roles**: `status_field`, `terminal` and
+`terminal_time`; it never names a protocol, state, event verb or protocol-specific
+field. Protocol meaning lives in the protocol's manifest, STM, module and README.
 
 `tools/state/tool.toml` declares `protocol = "protocols"`; `stm` is not a tool
 field. Every state protocol has exactly one companion `stm.md`, and the protocol
@@ -93,6 +100,17 @@ apply(engine, event) -> None
 count(engine, records, view) -> int
 ```
 
+When the manifest declares `event_log`, the module also exports:
+
+```text
+EVENT_VERBS: tuple[str, ...]
+replay(engine, record, events) -> list[str]
+```
+
+`EVENT_VERBS` is the protocol's event vocabulary. `replay()` applies that
+protocol's guards and transitions to the parsed events and checks the resulting
+state against the record. The engine never interprets a verb.
+
 A view item is structured:
 
 ```text
@@ -111,9 +129,9 @@ The engine formats every item as one line:
 ```
 
 `time` is rendered with `lib.view_stamp` or `lib.view_id_stamp`: RFC 3339 with the
-host offset, seconds present (see [time](time.md)). For `history` it is
-`resolved_at`; for `current` it is the protocol's display time, named in its
-README (ID time for open tasks and current handoffs/successions; the latest
+host offset, seconds present (see [time](time.md)). For `history` it is the
+record's terminal time; for `current` it is the protocol's display time, named in
+its README (ID time for open tasks and current handoffs/successions; the latest
 relevant event time for claimed/waiting tasks). `title` may fall back to the id. A protocol that
 gives a record its own H1 uses it as the title, without a protocol prefix such as
 `Handoff — ` or `Succession — `. Only a record without its own title uses its
@@ -152,18 +170,14 @@ forward for history**:
 
 Within the same attention class, the protocol's natural key orders records: state
 records use ID ascending; an identity-scoped protocol uses its identity address
-first, then ID. `history` is the audit timeline: `resolved_at` ascending, then ID
-ascending. The mappings are:
+first, then ID. `history` is the audit timeline: terminal time ascending, then ID
+ascending.
 
-| Protocol | `current` order | `history` order |
-|---|---|---|
-| task | `open → waiting → claimed`; then ID | `resolved_at`, then ID |
-| handoff | `pending → acknowledged`; then ID | `resolved_at`, then ID |
-| succession | `identity`, then ID | `resolved_at`, then ID |
-
-A new protocol maps each current status to an attention class and chooses its
-natural key; it may not invent an arbitrary order. Its README records the mapping
-and the tests lock it.
+Each protocol owns its derivation: its README maps every current status to one of
+these attention classes, names its natural key and states the time source of
+current and history items. A new protocol must make that mapping explicit; it may
+not invent an arbitrary order. Tests lock the order, and this page does not repeat
+per-protocol tables.
 
 ### Section order
 
@@ -193,10 +207,42 @@ the two values.
 
 ## Terminal time
 
-Every protocol with terminal states has a `resolved_at` field. It is a local
-ISO 8601 timestamp with an offset. A terminal record must have it; a
-non-terminal record must not. `history` filters on its local calendar date:
-`0 <= (today - resolved_date).days < history_days`.
+A protocol with terminal states declares `terminal_time`, naming a field whose
+type is `timestamp`. The field carries a local ISO 8601 timestamp with an offset.
+A terminal record must have it; a non-terminal record must not. The engine uses
+the declared role to filter `history` on the local calendar date:
+`0 <= (today - resolved_date).days < history_days`. It never assumes a field named
+`resolved_at`.
+
+`timestamp` is a generic field type: every non-null value is validated as RFC 3339
+by the state engine. Protocols do not repeat timestamp parsing for their fields;
+`replay()` checks that the terminal time equals the terminal event's time.
+
+## Event log
+
+A generated `## Events` block is the append-only audit log for protocols that
+declare `event_log = "<section>"`. The shared
+[`eventlog.py`](../../tools/state/eventlog.py) layer owns the envelope only:
+
+- the `<!-- generated by tools/state; do not edit -->` marker and one-event-per-line form;
+- `- <RFC 3339> [<session>] <verb>[: <text>]` parsing and appending;
+- valid, non-decreasing event times, actor sessions in the session registry and
+  declared verbs;
+- malformed lines are problems, never silently skipped.
+
+The protocol owns the meaning:
+
+- `EVENT_VERBS` declares its vocabulary;
+- `replay(engine, record, events)` owns guards, transitions, reasons/evidence and
+  text requirements, then requires the final state and terminal time to equal the
+  frontmatter;
+- protocol-specific rules (for example unique receipts) live in `replay()` and
+  the protocol's checks.
+
+The engine invokes the shared envelope check and the protocol's `replay()` for a
+protocol that declares `event_log`. A protocol without an event log does not use
+event sourcing. This layer is not the `publishes`/`subscribes` event bus and does
+not interpret protocol verbs.
 
 ## Session table
 
@@ -223,8 +269,19 @@ cache clean state` removes the lock and a later state command recreates it.
 ## Adding a protocol
 
 1. Create `tools/state/protocols/<protocol>/`.
-2. Write `protocol.toml`, `stm.md` and the module.
-3. Register the prefix in `config.toml`.
-4. Run `python tools/tools.py state check` and `python tools/tools.py state spec`.
-5. Add a client in the tool that uses the protocol; the client does not
+2. Write `protocol.toml`, `stm.md`, the module and its README. Declare the
+   protocol's own fields, states, terminal states, `status_field`, and (when
+   terminal) `terminal_time` as a `timestamp` field. Do not add protocol
+   semantics to the engine.
+3. If it has an event log, declare `event_log`, export `EVENT_VERBS`, implement
+   `replay()`, and use the shared `eventlog.py` envelope/append helpers. Test
+   every guard, every terminal path and replay mismatch.
+4. In the protocol README, state the semantics, current attention mapping and
+   natural key, history order and display-time sources; maps protocol statuses to
+   current attention classes here, not in central protocol tables.
+5. For view output, return only `section`, `order`, `status`, `id`, `title` and
+   `time`; keep item order protocol-owned and let the engine format/sort it.
+6. Register the prefix in `config.toml`, add tests for transitions and refusals,
+   and run `python tools/tools.py state check`, `state spec` and the full check.
+7. Add a client in the tool that uses the protocol; the client does not
    register or implement a protocol.

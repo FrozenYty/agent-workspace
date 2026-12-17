@@ -52,3 +52,23 @@ def test_stm_event_must_name_a_protocol_command(workspace):
     result = run_ws(workspace, "check", session=None)
     assert result.returncode == 1
     assert "STM-5" in result.stdout
+
+
+def test_terminal_protocol_needs_terminal_time_role(workspace):
+    path = workspace / "tools" / "state" / "protocols" / "task" / "protocol.toml"
+    _edit(path, 'terminal_time = "resolved_at"\n', "")
+    result = run_ws(workspace, "check", session=None)
+    assert not result.ok
+    assert "terminal_time" in result.stdout + result.stderr
+
+
+def test_terminal_time_role_must_name_a_timestamp_field(workspace):
+    path = workspace / "tools" / "state" / "protocols" / "task" / "protocol.toml"
+    _edit(
+        path,
+        'name = "resolved_at"\ntype = "timestamp"',
+        'name = "resolved_at"\ntype = "string"',
+    )
+    result = run_ws(workspace, "check", session=None)
+    assert not result.ok
+    assert "terminal_time must name a timestamp field" in result.stdout + result.stderr

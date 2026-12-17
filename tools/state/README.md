@@ -11,6 +11,7 @@ English.
     tools/state/
       tool.toml           protocol = "protocols"; the tool's static commands
       state.py            HANDLERS, extra_commands(), check()
+      eventlog.py         shared Events envelope, append and replay contract
       protocols/<protocol>/       one directory per record protocol
         protocol.toml         manifest: fields, sections, commands, events
         stm.md                the complete state-transition matrix
@@ -20,6 +21,12 @@ English.
 The engine is fixed. Protocols are discovered; the engine never names one. State is the first
 protocol surface; the general protocol/STM pairing rules are in
 [`docs/reference/protocol.md`](../../docs/reference/protocol.md).
+
+The engine knows only declared roles: `status_field`, `terminal`, `terminal_time` and
+`event_log`. Protocol meaning — states, events, guards, view order/time and checks — stays in
+the protocol's manifest, STM, module and README. A terminal protocol declares its terminal time
+as a `timestamp` field; an event-log protocol declares `EVENT_VERBS` and `replay()` and gets the
+shared event envelope checks from `eventlog.py`.
 
 ## Session registry
 

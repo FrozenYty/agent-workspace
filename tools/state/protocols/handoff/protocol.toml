@@ -12,6 +12,8 @@ depends = []
 initial = "pending"
 terminal = ["retired"]
 status_field = "state"
+terminal_time = "resolved_at"
+event_log = "Events"
 
 [[states]]
 name = "pending"
@@ -40,7 +42,7 @@ summary = "The host session that wrote it."
 
 [[fields]]
 name = "resolved_at"
-type = "string"
+type = "timestamp"
 required = false
 summary = "Local ISO timestamp when the handoff was retired; null otherwise."
 

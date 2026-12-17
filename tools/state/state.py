@@ -15,13 +15,17 @@ ENTRIES = STATE_DIR / "entries"
 CURRENT = STATE_DIR / "current.md"
 HISTORY = STATE_DIR / "history.md"
 PROTOCOLS_DIR = Path(__file__).resolve().parent / "protocols"
+STATE_TOOL_DIR = Path(__file__).resolve().parent
 STATE_LOCK = Path(__file__).resolve().parents[2] / "tmp" / "cache" / "state" / "state.lock"
 STATE_LOCK_TIMEOUT = 5.0
 
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+if str(STATE_TOOL_DIR) not in sys.path:
+    sys.path.insert(0, str(STATE_TOOL_DIR))
 
 import lib  # noqa: E402
+import eventlog  # noqa: E402
 
 
 @dataclass
@@ -37,6 +41,8 @@ class Protocol:
     initial: str
     terminal: list[str]
     status_field: str
+    terminal_time: str | None
+    event_log: str | None
     states: list[dict]
     requires_tool: str | None
     fields: list[dict]
@@ -96,6 +102,18 @@ def load_protocols(config: dict) -> list[Protocol]:
             raise lib.UsageError(f"{where}: terminal must name declared states")
         if initial in terminal:
             raise lib.UsageError(f"{where}: the initial state cannot be terminal")
+        terminal_time = data.get("terminal_time")
+        field_types = {field.get("name"): field.get("type") for field in fields if isinstance(field, dict)}
+        if terminal:
+            if not isinstance(terminal_time, str) or terminal_time not in field_types:
+                raise lib.UsageError(f"{where}: terminal states need a declared terminal_time field")
+            if field_types[terminal_time] != "timestamp":
+                raise lib.UsageError(f"{where}: terminal_time must name a timestamp field")
+        elif terminal_time is not None:
+            raise lib.UsageError(f"{where}: terminal_time belongs only to a protocol with terminal states")
+        event_log = data.get("event_log")
+        if event_log is not None and (not isinstance(event_log, str) or not event_log.strip()):
+            raise lib.UsageError(f"{where}: event_log must name a generated section")
         requires_tool = data.get("requires_tool")
         if requires_tool:
             tool = config.get("tools", {}).get(requires_tool, {})
@@ -118,6 +136,12 @@ def load_protocols(config: dict) -> list[Protocol]:
         for required in ("load", "view", "problems", "handle"):
             if not hasattr(module, required):
                 raise lib.UsageError(f"{where}: module needs {required}()")
+        if event_log is not None:
+            verbs = getattr(module, "EVENT_VERBS", None)
+            if not isinstance(verbs, (tuple, list)) or not verbs:
+                raise lib.UsageError(f"{where}: event_log module needs a non-empty EVENT_VERBS")
+            if not callable(getattr(module, "replay", None)):
+                raise lib.UsageError(f"{where}: event_log module needs replay()")
         protocols[name] = Protocol(
             name=name,
             prefix=prefix,
@@ -130,6 +154,8 @@ def load_protocols(config: dict) -> list[Protocol]:
             initial=initial,
             terminal=terminal,
             status_field=status_field,
+            terminal_time=terminal_time,
+            event_log=event_log,
             states=states,
             requires_tool=requires_tool,
             fields=fields,
@@ -289,7 +315,9 @@ class Engine:
         status = record["fm"].get(protocol.status_field)
         if status not in protocol.terminal:
             return False
-        raw = record["fm"].get("resolved_at")
+        if not protocol.terminal_time:
+            return False
+        raw = record["fm"].get(protocol.terminal_time)
         if not raw:
             return False
         try:
@@ -405,6 +433,23 @@ class Engine:
                 if field_spec.get("type") == "session" and fields.get(field_spec["name"]):
                     if fields[field_spec["name"]] not in ledger:
                         problems.append(f"{path.name}: REF-1 unknown session {fields[field_spec['name']]}")
+            for field_spec in protocol.fields:
+                name = field_spec["name"]
+                if field_spec.get("type") == "timestamp" and fields.get(name) is not None:
+                    try:
+                        lib.parse_stamp(str(fields[name]))
+                    except lib.UsageError:
+                        problems.append(f"{path.name}: SHAPE-2 {name} is not a timestamp")
+            if protocol.terminal_time:
+                status = fields.get(protocol.status_field)
+                raw = fields.get(protocol.terminal_time)
+                if status in protocol.terminal:
+                    if not raw:
+                        problems.append(f"{path.name}: SHAPE-2 a terminal record needs {protocol.terminal_time}")
+                elif raw is not None:
+                    problems.append(f"{path.name}: SHAPE-2 a non-terminal record cannot have {protocol.terminal_time}")
+            if protocol.event_log:
+                problems.extend(eventlog.check(self, record, protocol))
             problems.extend(protocol.module.problems(self, record))
         for view, path in (("current", CURRENT), ("history", HISTORY)):
             if not self.host.fs.exists(path):
@@ -539,6 +584,8 @@ def spec(config: dict) -> dict:
                 "initial": protocol.initial,
                 "terminal": protocol.terminal,
                 "status_field": protocol.status_field,
+                "terminal_time": protocol.terminal_time,
+                "event_log": protocol.event_log,
                 "states": protocol.states,
                 "summary": protocol.summary,
                 "depends": protocol.depends,

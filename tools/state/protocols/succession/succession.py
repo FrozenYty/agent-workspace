@@ -219,13 +219,9 @@ def problems(engine, record: dict) -> list[str]:
             problems.append(f"{where}: SHAPE-2 accepted_by must differ from written_by")
         if fields.get("withdrawn_reason"):
             problems.append(f"{where}: SHAPE-2 accepted succession has withdrawn_reason")
-        if not fields.get("resolved_at"):
-            problems.append(f"{where}: SHAPE-2 accepted succession needs resolved_at")
     elif state == "withdrawn":
         if not fields.get("withdrawn_reason"):
             problems.append(f"{where}: SHAPE-2 withdrawn succession needs withdrawn_reason")
         if fields.get("accepted_by") or fields.get("synthesis"):
             problems.append(f"{where}: SHAPE-2 withdrawn succession has acceptance fields")
-        if not fields.get("resolved_at"):
-            problems.append(f"{where}: SHAPE-2 withdrawn succession needs resolved_at")
     return problems

@@ -39,6 +39,11 @@ Receipts and retirement are append-only events in the generated `Events` block, 
 No protocol event publishes or subscribes between task and handoff. A handoff record never affects
 a task, and a task transition never reads or changes a handoff.
 
+The Events block uses the shared state event-log contract: its marker, line envelope, timestamps,
+session actors and ordering are validated generically, while this protocol owns its verbs and
+`replay()` rules. Handoff state is rebuilt from receipts and retirement; there is no separate
+compatibility path.
+
 ## Fields
 
 | Field | Type | Meaning |
@@ -47,7 +52,7 @@ a task, and a task transition never reads or changes a handoff.
 | `id` | id | `HND…`; equals the filename |
 | `state` | enum | `pending`, `acknowledged`, `retired` |
 | `written_by` | session | the host session that wrote it |
-| `resolved_at` | timestamp or null | local ISO time when the handoff was retired |
+| `resolved_at` | timestamp or null | local time when the handoff was retired; declared as `terminal_time` |
 
 There is no `task`, `tasks`, `claimed_by`, `dismissed_reason` or `legacy_*` field. `state`, receipts
 and `resolved_at` must agree with the Events block:
@@ -104,6 +109,7 @@ handoff's own H1 without `Handoff — `; a missing title falls back to the id.
 ## Checks
 
 The engine contract plus: the five authored sections and Events block exist; the H1 starts with
-`Handoff — `; every state, receipt and retirement agrees with the matrix and Events log; receipt
-sessions are unique and never `written_by`; all event sessions and `written_by` resolve to the
-session registry; no task reference, task state or `legacy_*` field is accepted.
+`Handoff — `; the shared event envelope and `replay()` verify every state, receipt and retirement
+against the matrix and Events log; receipt sessions are unique and never `written_by`; all event
+sessions and `written_by` resolve to the session registry; no task reference, task state or
+`legacy_*` field is accepted.

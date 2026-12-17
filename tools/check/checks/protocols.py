@@ -185,6 +185,7 @@ def _manifest_problems(item: dict) -> list[str]:
 
     fields = data.get("fields")
     field_names: list[str] = []
+    field_types: dict[str, str] = {}
     if not isinstance(fields, list) or not fields:
         problems.append(f"{where}: PROTO-3 fields must be a non-empty list")
     else:
@@ -201,6 +202,8 @@ def _manifest_problems(item: dict) -> list[str]:
                 field_names.append(name)
             if not isinstance(field.get("type"), str) or not field.get("type"):
                 problems.append(f"{where}: PROTO-3 field {name!r} needs a type")
+            elif isinstance(name, str) and name:
+                field_types[name] = field["type"]
             if not isinstance(field.get("required"), bool):
                 problems.append(f"{where}: PROTO-3 field {name!r} needs required = true|false")
             if not str(field.get("summary") or "").strip():
@@ -210,6 +213,19 @@ def _manifest_problems(item: dict) -> list[str]:
     status_field = data.get("status_field")
     if status_field is not None and status_field not in field_names:
         problems.append(f"{where}: PROTO-3 status_field must name a declared field")
+    terminal_time = data.get("terminal_time")
+    if terminal_time is not None:
+        if not isinstance(terminal_time, str) or terminal_time not in field_names:
+            problems.append(f"{where}: PROTO-3 terminal_time must name a declared field")
+        elif field_types.get(terminal_time) != "timestamp":
+            problems.append(f"{where}: PROTO-3 terminal_time must name a timestamp field")
+        elif isinstance(terminal, list) and not terminal:
+            problems.append(f"{where}: PROTO-3 terminal_time belongs only to a protocol with terminal states")
+    elif isinstance(terminal, list) and terminal:
+        problems.append(f"{where}: PROTO-3 terminal states need a terminal_time field")
+    event_log = data.get("event_log")
+    if event_log is not None and (not isinstance(event_log, str) or not event_log.strip()):
+        problems.append(f"{where}: PROTO-3 event_log must name a generated section")
 
     commands = data.get("commands")
     command_names: list[str] = []

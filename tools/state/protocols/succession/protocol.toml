@@ -13,6 +13,7 @@ depends = []
 initial = "offered"
 terminal = ["accepted", "withdrawn"]
 status_field = "state"
+terminal_time = "resolved_at"
 
 [[states]]
 name = "offered"
@@ -65,7 +66,7 @@ summary = "Why the offer was withdrawn."
 
 [[fields]]
 name = "resolved_at"
-type = "string"
+type = "timestamp"
 required = false
 summary = "Local ISO timestamp when the offer reached a terminal state; null otherwise."
 

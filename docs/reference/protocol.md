@@ -73,12 +73,14 @@ identity = "name"              # memory: the entry name is the identity
 initial = "<state>"
 terminal = []                  # may be empty; declared terminal states must match STM labels
 status_field = "<field>"       # optional; if absent, state is derived and the README explains how
+terminal_time = "<field>"      # with terminal states: the declared timestamp field of resolution
+event_log = "<section>"        # optional generated append-only Events block
 
 [[states]]
 name = "<state>"
 summary = "..."
 
-[[fields]]                     # name, type, required, summary; enum fields carry values
+[[fields]]                     # name, type, required, summary; enum fields carry values; timestamp fields are RFC 3339
 [[sections]]                   # view, title; optional counts
 [[commands]]                   # name, summary, params, mutates, requires_session
 ```
@@ -95,6 +97,12 @@ Rules the checker enforces:
   states that does not contain the initial state.
 - `fields` are unique with a type, a boolean `required` and a summary; enum fields carry values;
   `status_field`, when declared, names a field.
+- `terminal_time` is required when `terminal` is non-empty and must name a declared `timestamp`
+  field; it is absent when the protocol has no terminal state. Terminal records carry that
+  field, non-terminal records do not.
+- `event_log`, when declared, names a generated append-only section. A state protocol with an
+  `event_log` module declares its event verbs and a `replay()` function; the shared state
+  event-log contract owns the envelope while the protocol owns the meaning and guards.
 - `commands` are unique with a summary and valid parameter declarations; single-protocol protocol
   commands do not collide with engine commands.
 - `sections` are unique views with a title and optional counts string. An engine that renders

@@ -4,8 +4,8 @@ surface_api = 1
 protocol = "task"
 prefix = "TSK"
 entry = "task.py"
-summary = "A unit of work with progress, claim and waiting properties."
-description = "Tasks are the durable units of work; they outlive the sessions that touch them."
+summary = "A bounded commitment with progress, claim and waiting properties."
+description = "Tasks are durable promises: one outcome, acceptance conditions, an accountable holder and checked resolution."
 stm = "stm.md"
 
 depends = []
@@ -13,10 +13,12 @@ depends = []
 initial = "open"
 terminal = ["done", "void"]
 status_field = "progress"
+terminal_time = "resolved_at"
+event_log = "Events"
 
 [[states]]
 name = "open"
-summary = "The task is ready to work on."
+summary = "The task is unresolved; it may be unclaimed, claimed or waiting."
 
 [[states]]
 name = "done"
@@ -28,7 +30,7 @@ summary = "The task was cancelled."
 
 [[fields]]
 name = "resolved_at"
-type = "string"
+type = "timestamp"
 required = false
 summary = "Local ISO timestamp when the task reached a terminal state; null otherwise."
 
@@ -79,13 +81,13 @@ requires_session = true
 
 [[commands]]
 name = "yield"
-summary = "Release the current session's claim."
+summary = "Release the current session's claim; the waiting condition remains."
 mutates = true
 requires_session = true
 
 [[commands]]
 name = "adopt"
-summary = "Take over an existing claim with a reason."
+summary = "Take over another session's claim with a reason."
 mutates = true
 requires_session = true
 [[commands.params]]
@@ -95,7 +97,7 @@ required = true
 
 [[commands]]
 name = "wait"
-summary = "Record what the task is waiting for."
+summary = "Set or replace what the task is waiting for."
 mutates = true
 requires_session = true
 [[commands.params]]
@@ -141,7 +143,7 @@ required = true
 
 [[commands]]
 name = "note"
-summary = "Append a note to the task's Events block."
+summary = "Append an observation to the task's Events block."
 mutates = true
 requires_session = true
 [[commands.params]]
