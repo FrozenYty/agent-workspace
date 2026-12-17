@@ -1,13 +1,14 @@
 # 0037 — Forward handoff belongs to the next task
 
-- **Status:** Proposed
+- **Status:** Superseded
 - **Date:** 2026-12-17
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0038
 
 ## Context
 
-This is a draft for owner discussion; it is not accepted and not implemented.
+This draft was withdrawn before acceptance; [0038](0038-task-and-handoff-are-independent-protocols.md)
+replaces it. It is kept for the record and is not implemented.
 
 The current state protocols define a task as one unit of work and a handoff as a message about one
 task. `handoff new` requires a task that the writer holds and that is open; a pending handoff is
