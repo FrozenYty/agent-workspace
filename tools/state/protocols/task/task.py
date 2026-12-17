@@ -146,7 +146,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         session = engine.require_session()
         record["fm"]["claimed_by"] = session
         _append(engine, record, "claim")
-        return [{"name": "task.claimed", "payload": {"task": value, "session": session}}]
+        return []
 
     if verb == "yield":
         session = _holder(engine, record)
@@ -162,7 +162,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         session = engine.require_session()
         record["fm"]["claimed_by"] = session
         _append(engine, record, "adopt", reason)
-        return [{"name": "task.claimed", "payload": {"task": value, "session": session}}]
+        return []
 
     if verb == "wait":
         _open(record)
@@ -199,7 +199,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         reason = _flag(argv, "reason")
         record["fm"].update({"progress": "void", "claimed_by": None, "waiting_for": None, "resolved_at": lib.now_stamp()})
         _append(engine, record, "cancel", reason)
-        return [{"name": "task.void", "payload": {"task": value, "reason": reason}}]
+        return []
 
     if verb == "reopen":
         if progress not in ("done", "void"):

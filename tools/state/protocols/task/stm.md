@@ -42,3 +42,4 @@ initial: open
 - `claimed_by` and `waiting_for` agree with the latest Events line.
 - `note` never changes progress.
 - a new task is created in `open`; creation is not a matrix event.
+- a handoff never changes a task; task transitions never read or change a handoff.

@@ -74,6 +74,12 @@ commands are `state <protocol> <verb>`, discovered from the manifest and the mod
 `extra_commands()`. `python tools/tools.py spec state` prints every command with its params, mutates flag and
 session requirement; help is derived from the same definitions.
 
+Every mutating protocol command, its following fold, `state read`, `state fold` and state checks
+run under the host write lock at `tmp/cache/state/state.lock`. This serializes concurrent state
+writes, including receipts appended to a shared handoff, and lets reads see a consistent record
+and view. Do not clean the `state` cache while a state command is running: `tmp cache clean state`
+removes the lock file; a later state command recreates it.
+
 ## Checks
 
 `python tools/tools.py check` runs the engine contract above, then each protocol's own `check()`. Exit codes:

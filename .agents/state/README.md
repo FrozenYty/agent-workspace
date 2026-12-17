@@ -12,8 +12,8 @@ when validating `session` fields. It is not owned by the state area.
 ```text
 .agents/state/
   entries/        one file per record; the frontmatter names its protocol
-  current.md      generated: unfinished records and pending handoffs
-  history.md      generated: terminal records and claimed handoffs
+  current.md      generated: unfinished tasks, pending or acknowledged handoffs, offered successions
+  history.md      generated: terminal tasks, retired handoffs, accepted or withdrawn successions
   README.md       this page
 ```
 

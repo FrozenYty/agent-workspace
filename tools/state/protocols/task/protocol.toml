@@ -150,11 +150,3 @@ requires_session = true
 name = "text"
 kind = "value"
 required = true
-
-[[publishes]]
-name = "task.claimed"
-payload = ["task", "session"]
-
-[[publishes]]
-name = "task.void"
-payload = ["task", "reason"]

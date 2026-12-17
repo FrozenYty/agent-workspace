@@ -89,8 +89,9 @@ or harness behavior; live agent behavior belongs to
 not as a CI gate. See [ADR 0033](../docs/decisions/0033-e2e-is-a-deterministic-instance-relay.md).
 
 The first e2e, `tests/e2e/test_full_instance_relay.py`, specializes a temporary copy with all
-optional tools explicitly enabled, then relays one task across two sessions: task/handoff,
-persona succession, memory search/use and a handbook policy page, ending in a green `check`.
+optional tools explicitly enabled, then relays one task across two sessions with independent task
+and handoff records, persona succession, memory search/use and a handbook policy page, ending in
+a green `check`.
 Enabling all optional tools is a fixture choice for coverage, not the template default or a
 recommendation.
 

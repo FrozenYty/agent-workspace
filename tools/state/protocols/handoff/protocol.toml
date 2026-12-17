@@ -4,43 +4,31 @@ surface_api = 1
 protocol = "handoff"
 prefix = "HND"
 entry = "handoff.py"
-summary = "A message from one session to the next about one task."
-description = "Handoffs carry why a session stopped, what the successor should do first, and what will bite."
+summary = "An independent continuation checkpoint written at a session boundary."
+description = "Handoffs carry what is true now, what to do next and what will bite. They are not tasks, hold no ownership and grant no claim."
 stm = "stm.md"
 
-depends = ["task"]
+depends = []
 initial = "pending"
-terminal = ["claimed", "dismissed"]
+terminal = ["retired"]
 status_field = "state"
 
 [[states]]
 name = "pending"
-summary = "The handoff waits for a successor."
+summary = "The handoff is current and has no receipt yet."
 
 [[states]]
-name = "claimed"
-summary = "A successor has taken the handoff."
+name = "acknowledged"
+summary = "At least one successor has recorded a receipt; the handoff is still current."
 
 [[states]]
-name = "dismissed"
-summary = "The handoff was retired."
-
-[[fields]]
-name = "task"
-type = "id"
-required = true
-summary = "The task this handoff belongs to."
-
-[[fields]]
-name = "resolved_at"
-type = "string"
-required = false
-summary = "Local ISO timestamp when the handoff reached a terminal state; null otherwise."
+name = "retired"
+summary = "The handoff is no longer current."
 
 [[fields]]
 name = "state"
 type = "enum"
-values = ["pending", "claimed", "dismissed"]
+values = ["pending", "acknowledged", "retired"]
 required = true
 summary = "The handoff's lifecycle state."
 
@@ -51,16 +39,10 @@ required = true
 summary = "The host session that wrote it."
 
 [[fields]]
-name = "claimed_by"
-type = "session"
-required = false
-summary = "The session that took it over; null when pending or dismissed."
-
-[[fields]]
-name = "dismissed_reason"
+name = "resolved_at"
 type = "string"
 required = false
-summary = "Why a pending handoff was retired."
+summary = "Local ISO timestamp when the handoff was retired; null otherwise."
 
 [[sections]]
 view = "current"
@@ -76,44 +58,26 @@ counts = "Handoffs"
 
 [[commands]]
 name = "new"
-summary = "Write a handoff for a task held by the current session."
+summary = "Write a new handoff."
 mutates = true
 requires_session = true
-[[commands.params]]
-name = "task"
-kind = "value"
-required = true
 [[commands.params]]
 name = "title"
 kind = "flag"
 required = true
 
 [[commands]]
-name = "claim"
-summary = "Mark a pending handoff as claimed by the current session."
+name = "acknowledge"
+summary = "Record a receipt for a handoff."
 mutates = true
 requires_session = true
 
 [[commands]]
-name = "dismiss"
-summary = "Retire a pending handoff with a reason."
+name = "retire"
+summary = "Retire a handoff with a reason."
 mutates = true
 requires_session = true
 [[commands.params]]
 name = "reason"
 kind = "flag"
 required = true
-
-[[publishes]]
-name = "handoff.claimed"
-payload = ["handoff", "task", "session"]
-
-[[publishes]]
-name = "handoff.dismissed"
-payload = ["handoff", "task", "reason"]
-
-[[subscribes]]
-name = "task.claimed"
-
-[[subscribes]]
-name = "task.void"

@@ -24,25 +24,25 @@ A session is temporary; the workspace persists. This method keeps one session's 
 ## Before you start
 
 - Know the host session id. If the session environment is unset, stop; a record with an invented session id is worse than no record.
-- Read the current state and any pending hand-off before writing.
+- Read the current state and every current hand-off before writing.
 - Confirm that the workspace root is writable.
 - Decide whether the work is disposable scratch, a state change, a memory fact, or a method.
 
 ## Method
 
-1. Read the current state and the latest pending hand-off. If either is missing, do not reconstruct it from memory; report the missing source.
+1. Read the current state and all current hand-offs. If either is missing, do not reconstruct it from memory; report the missing source.
 2. Name one unit of work and its owner. If another session already holds the same unit, stop and report the overlap instead of writing over it.
 3. Put disposable working material under `tmp/` and give it a one-line purpose. Do not park project files at the repository root.
 4. Make the smallest durable change that answers the unit of work. Record what is true now in state; record only a proven, reusable conclusion in memory.
 5. Run `python tools/tools.py check` after the change. If it fails, fix the source or the owning generated view; never edit a generated view to silence the check.
-6. Before stopping, write a hand-off that answers four questions: what is true now, what to do first, what was tried and failed, and what will bite. Name the successor if one is known.
+6. Before stopping, write a hand-off that answers four questions: what is true now, what to do first, what was tried and failed, and what will bite. A hand-off is independent of tasks: do not create or hold a task to write one. Acknowledge a current hand-off you relied on; retire one you replace or absorb, with a reason.
 7. Stop only when the check passes and the hand-off can be understood without this conversation. If either condition is false, say what remains and why.
 
 ## Done when
 
 - `python tools/tools.py check` exits 0 for the workspace after the change.
 - The current state view reflects the work, or the work is explicitly recorded as disposable scratch.
-- A hand-off exists for work that will outlive the session, and it answers the four successor questions.
+- A current hand-off exists for work that will outlive the session, and it answers the four successor questions.
 - No untracked project file was left at the repository root.
 
 ## Failure modes
@@ -56,4 +56,4 @@ A session is temporary; the workspace persists. This method keeps one session's 
 
 ## Example
 
-A session starts with a claimed task. It reads `state current`, writes a small scratch note under `tmp/`, updates the task with the result, runs `python tools/tools.py check`, and writes a hand-off naming the next session. It stops only after the check exits 0 and the hand-off names the task, the first next action, and the unresolved risk.
+A session starts with a claimed task. It reads `state current`, writes a small scratch note under `tmp/`, updates the task with the result, runs `python tools/tools.py check`, and writes a hand-off naming the next work and the unresolved risk. It stops only after the check exits 0 and the hand-off contains the first next action and the risk.

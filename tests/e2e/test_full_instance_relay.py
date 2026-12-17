@@ -133,7 +133,8 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
                 "identity and memory."
             ),
             "<!-- fill: checkable conditions -->": (
-                "The successor holds the persona and task, the handoff is claimed, and check exits 0."
+                "The successor holds the persona and task, the handoff is acknowledged and retired, "
+                "and check exits 0."
             ),
             "<!-- fill: ordered steps -->": (
                 "Create and claim the task; write the policy and evidence; establish the persona; "
@@ -244,7 +245,6 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
             "state",
             "handoff",
             "new",
-            task,
             "--title",
             "Relay the task",
             session=SESSION_A,
@@ -256,13 +256,14 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
         entries / f"{handoff}.md",
         {
             "<!-- fill: why this session stops -->": "The first session has finished its half of the relay.",
-            "<!-- fill: one paragraph; point at the task instead of repeating it -->": (
+            "<!-- fill: one paragraph of current truth -->": (
                 "The task is claimed by session-a and the handoff is the source for the next steps. "
                 "The persona is dormant after a release succession, and the memory entry is verified."
             ),
             "<!-- fill: the first concrete step for the successor -->": (
-                "Claim this handoff, accept the identity succession, assume the persona, adopt the "
-                "task, search memory before using it, finish the task, and run check."
+                "Acknowledge this handoff, accept the identity succession, assume the persona, adopt "
+                "the task, search memory before using it, finish the task, retire the handoff, and "
+                "run check."
             ),
             "<!-- fill: known risks, traps, unverified assumptions -->": (
                 "The task must be adopted before finishing; the memory entry needs a search before "
@@ -295,7 +296,8 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
 
 
 def _session_b(workspace: Path, task: str, handoff: str, identity: str, succession: str) -> None:
-    """Session B takes over the handoff, persona and task, then finishes the work."""
+    """Session B acknowledges the handoff, takes over persona and task, and finishes."""
+    entries = workspace / ".agents" / "state" / "entries"
     current = _ok(_run(workspace, "state", "read", "current"), "state current B")
     assert task in current.stdout and handoff in current.stdout
     handoff_text = (
@@ -306,9 +308,13 @@ def _session_b(workspace: Path, task: str, handoff: str, identity: str, successi
     assert "<!-- fill:" not in handoff_text
 
     _ok(
-        _run(workspace, "state", "handoff", "claim", handoff, session=SESSION_B),
-        "handoff claim B",
+        _run(workspace, "state", "handoff", "acknowledge", handoff, session=SESSION_B),
+        "handoff acknowledge B",
     )
+    assert _frontmatter(entries / f"{handoff}.md")["state"] == "acknowledged"
+    assert _frontmatter(entries / f"{task}.md")["claimed_by"] == SESSION_A
+    current = _ok(_run(workspace, "state", "read", "current"), "state current after ack")
+    assert task in current.stdout and handoff in current.stdout
     _ok(
         _run(
             workspace,
@@ -375,6 +381,19 @@ def _session_b(workspace: Path, task: str, handoff: str, identity: str, successi
         ),
         "task finish B",
     )
+    _ok(
+        _run(
+            workspace,
+            "state",
+            "handoff",
+            "retire",
+            handoff,
+            "--reason",
+            "task finished; relay complete",
+            session=SESSION_B,
+        ),
+        "handoff retire B",
+    )
 
     _ok(_run(workspace, "state", "fold"), "state fold B")
     _ok(_run(workspace, "identity", "fold"), "identity fold B")
@@ -399,9 +418,14 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     assert task_fields["progress"] == "done"
     assert task_fields["claimed_by"] == "null"
     assert task_fields["resolved_at"] != "null"
-    assert handoff_fields["state"] == "claimed"
-    assert handoff_fields["claimed_by"] == SESSION_B
+    assert handoff_fields["state"] == "retired"
+    assert handoff_fields["resolved_at"] != "null"
     assert handoff_fields["written_by"] == SESSION_A
+    assert "claimed_by" not in handoff_fields
+    assert "task" not in handoff_fields
+    handoff_text = (entries / f"{handoff}.md").read_text(encoding="utf-8")
+    assert f"[{SESSION_B}] acknowledge" in handoff_text
+    assert f"[{SESSION_B}] retire: task finished; relay complete" in handoff_text
     succession_fields = _frontmatter(entries / f"{succession}.md")
     assert succession_fields["state"] == "accepted"
     assert succession_fields["accepted_by"] == SESSION_B
@@ -413,7 +437,8 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     task_line = next(line for line in history.stdout.splitlines() if task in line)
     handoff_line = next(line for line in history.stdout.splitlines() if handoff in line)
     assert "[done]" in task_line
-    assert "[claimed]" in handoff_line
+    assert "[retired]" in handoff_line
+    assert "retired by session-b: task finished; relay complete" in handoff_line
 
     identity_current = _ok(_run(workspace, "identity", "read", "current"), "final identity current")
     assert f"session-b" in identity_current.stdout

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
 import sys
 sys.dont_write_bytecode = True
@@ -14,6 +15,8 @@ ENTRIES = STATE_DIR / "entries"
 CURRENT = STATE_DIR / "current.md"
 HISTORY = STATE_DIR / "history.md"
 PROTOCOLS_DIR = Path(__file__).resolve().parent / "protocols"
+STATE_LOCK = Path(__file__).resolve().parents[2] / "tmp" / "cache" / "state" / "state.lock"
+STATE_LOCK_TIMEOUT = 5.0
 
 if str(Path(__file__).resolve().parents[1]) not in sys.path:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -428,12 +431,29 @@ def run_protocol(ctx, protocol_name: str, verb: str, argv: list[str]) -> int:
     command = _command_for(protocol, verb)
     if command.get("requires_session"):
         engine.require_session()
-    events = protocol.module.handle(engine, verb, argv) or []
-    for event in events:
-        engine.publish(event)
+
+    def execute() -> None:
+        events = protocol.module.handle(engine, verb, argv) or []
+        for event in events:
+            engine.publish(event)
+        if command.get("mutates"):
+            engine.fold()
+
     if command.get("mutates"):
-        engine.fold()
+        with _write_lock(engine):
+            execute()
+    else:
+        execute()
     return 0
+
+
+@contextlib.contextmanager
+def _write_lock(engine):
+    try:
+        with engine.host.lock.exclusive(STATE_LOCK, timeout=STATE_LOCK_TIMEOUT):
+            yield
+    except lib.host_module.HostUnavailable as exc:
+        raise lib.WorkspaceError(f"state: write lock unavailable: {exc}") from exc
 
 
 def cmd_read(ctx, argv: list[str]) -> int:
@@ -447,27 +467,32 @@ def cmd_read(ctx, argv: list[str]) -> int:
     if all_records and view != "history":
         raise lib.UsageError("state read: --all applies to history")
     engine = Engine(ctx)
-    if all_records:
-        sys.stdout.write(engine.render_view("history", engine.records(), window=False))
-        return 0
-    path = CURRENT if view == "current" else HISTORY
-    if not ctx.host.fs.exists(path):
-        raise lib.UsageError(f"state read: {path.name} does not exist; run state fold")
-    sys.stdout.write(ctx.host.fs.read_text(path))
+    with _write_lock(engine):
+        if all_records:
+            sys.stdout.write(engine.render_view("history", engine.records(), window=False))
+            return 0
+        path = CURRENT if view == "current" else HISTORY
+        if not ctx.host.fs.exists(path):
+            raise lib.UsageError(f"state read: {path.name} does not exist; run state fold")
+        sys.stdout.write(ctx.host.fs.read_text(path))
     return 0
 
 
 def cmd_fold(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("state fold: takes no arguments")
-    Engine(ctx).fold()
+    engine = Engine(ctx)
+    with _write_lock(engine):
+        engine.fold()
     return 0
 
 
 def cmd_check(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("state check: takes no arguments")
-    problems = Engine(ctx).problems()
+    engine = Engine(ctx)
+    with _write_lock(engine):
+        problems = engine.problems()
     for problem in problems:
         print(problem)
     print("unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming (git history is the evidence)")
@@ -528,4 +553,6 @@ def spec(config: dict) -> dict:
 
 
 def check(ctx) -> list[str]:
-    return Engine(ctx).problems()
+    engine = Engine(ctx)
+    with _write_lock(engine):
+        return engine.problems()

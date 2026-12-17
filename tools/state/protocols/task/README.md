@@ -30,8 +30,8 @@ Rules across the three properties:
 
 - `wait` requires the task to be held;
 - `finish`, `cancel` and `reopen` clear both claim and waiting;
-- `claim` and `adopt` mark every pending handoff of the task as claimed by the same session;
-- `handoff new` requires the task to be held and open.
+- handoffs are independent records: no task command reads or changes one, and no handoff
+  command changes a task.
 
 ## Fields
 
@@ -76,7 +76,7 @@ Guards live in the handlers: holder, state, and the presence of a reason or a ch
 
 ## Events
 
-Publishes `task.claimed` and `task.void`. No subscriptions. The handoff protocol subscribes to both.
+Publishes no events and subscribes to none. Handoffs are not task events.
 
 ## View
 

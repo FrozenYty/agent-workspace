@@ -170,6 +170,14 @@ referenced by protocol fields of type `session`. `check` validates its shape, un
 timestamps and order with the `LEDGER` rules; state reads it only to resolve its own `REF-1`
 references. There is no `state sessions` command; read the file directly.
 
+## Write lock
+
+Mutating state protocol commands and their following fold are serialized by the host lock at
+`tmp/cache/state/state.lock`; `state read`, `state fold` and state checks take the same lock. The
+atomic record write alone does not protect a read-modify-write sequence, such as two sessions
+acknowledging one handoff. Do not clean the `state` cache while a state command is running; `tmp
+cache clean state` removes the lock and a later state command recreates it.
+
 ## Adding a protocol
 
 1. Create `tools/state/protocols/<protocol>/`.

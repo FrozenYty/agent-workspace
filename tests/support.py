@@ -195,11 +195,11 @@ def fill_handoff(root: Path, handoff: str) -> None:
     fill(
         root / ".agents" / "state" / "entries" / f"{handoff}.md",
         {
-            "<!-- fill: why this session stops -->": "The task claim is moving.",
-            "<!-- fill: one paragraph; point at the task instead of repeating it -->": "The task is still open.",
-            "<!-- fill: the first concrete step for the successor -->": "Read the task Current view.",
+            "<!-- fill: why this session stops -->": "The session is stopping at a boundary.",
+            "<!-- fill: one paragraph of current truth -->": "The state is ready for a successor.",
+            "<!-- fill: the first concrete step for the successor -->": "Read the current state and claim the next task.",
             "<!-- fill: known risks, traps, unverified assumptions -->": "None.",
-            "<!-- fill: what the successor can inspect -->": "The task record and this handoff.",
+            "<!-- fill: what the successor can inspect -->": "State current and this handoff.",
         },
     )
 
