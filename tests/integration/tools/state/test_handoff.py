@@ -1,7 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import time
 
-from tests.support import fill_handoff, fill_task, run_ws, task_id
+from tests.support import assert_view_line, fill_handoff, fill_task, run_ws, task_id
 
 
 def _new_handoff(workspace: Path, title: str, session: str = "session-a") -> str:
@@ -54,8 +55,7 @@ def test_handoff_new_is_independent_of_tasks(workspace):
     line = next(line for line in current.splitlines() if handoff in line)
     assert "[pending]" in line
     assert "— Independent relay" in line
-    assert "written_by session-a" in line
-    assert "no receipts" in line
+    assert_view_line(line)
 
 
 def test_handoff_new_rejects_a_task_argument(workspace):
@@ -88,7 +88,7 @@ def test_acknowledge_moves_to_acknowledged_and_keeps_it_current(workspace):
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
     line = next(line for line in current.splitlines() if handoff in line)
     assert "[acknowledged]" in line
-    assert "receipts: session-b" in line
+    assert_view_line(line)
     assert handoff not in history
 
 
@@ -109,7 +109,7 @@ def test_receipts_accumulate_once_per_session(workspace):
     _check(workspace)
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     line = next(line for line in current.splitlines() if handoff in line)
-    assert "receipts: session-b, session-c" in line
+    assert_view_line(line)
 
 
 def test_retire_from_pending_by_any_session_goes_to_history(workspace):
@@ -137,7 +137,7 @@ def test_retire_from_pending_by_any_session_goes_to_history(workspace):
     assert handoff not in current
     line = next(line for line in history.splitlines() if handoff in line)
     assert "[retired]" in line
-    assert "retired by session-b: no longer needed" in line
+    assert_view_line(line)
 
 
 def test_retire_after_acknowledgement_keeps_receipts(workspace):
@@ -164,8 +164,24 @@ def test_retire_after_acknowledgement_keeps_receipts(workspace):
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
     line = next(line for line in history.splitlines() if handoff in line)
     assert "[retired]" in line
-    assert "receipts: session-b, session-c" in line
-    assert "retired by session-b: successor finished" in line
+    assert_view_line(line)
+
+
+def test_handoff_history_orders_by_resolution_time(workspace):
+    first = _new_handoff(workspace, "First created")
+    second = _new_handoff(workspace, "Second created")
+    assert run_ws(
+        workspace, "state", "handoff", "retire", second, "--reason", "second retires first", session="session-b"
+    ).ok
+    time.sleep(1.05)
+    assert run_ws(
+        workspace, "state", "handoff", "retire", first, "--reason", "first retires later", session="session-b"
+    ).ok
+    _check(workspace)
+
+    history = run_ws(workspace, "state", "read", "history", session=None).stdout
+    ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in history.splitlines() if line.startswith("- [")]
+    assert ids.index(second) < ids.index(first)
 
 
 def test_task_actions_do_not_change_handoffs(workspace):
@@ -230,6 +246,8 @@ def test_all_current_handoffs_are_visible_not_only_the_newest(workspace):
     assert first in current and second in current
     assert "[acknowledged]" in next(line for line in current.splitlines() if first in line)
     assert "[pending]" in next(line for line in current.splitlines() if second in line)
+    current_ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in current.splitlines() if line.startswith("- [")]
+    assert current_ids.index(second) < current_ids.index(first)
 
     assert run_ws(
         workspace,
@@ -267,8 +285,7 @@ def test_concurrent_acknowledgements_keep_both_receipts(workspace):
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     line = next(line for line in current.splitlines() if handoff in line)
     assert "[acknowledged]" in line
-    assert "receipts: " in line
-    assert "session-b" in line and "session-c" in line
+    assert_view_line(line)
 
 
 def test_check_rejects_a_writer_receipt(workspace):
@@ -312,7 +329,7 @@ def test_check_rejects_duplicate_and_missing_receipts(workspace):
     assert "pending handoff has no receipts or retirement" in result.stdout
 
 
-def test_check_rejects_missing_retirement_and_accepts_legacy_history(workspace):
+def test_check_rejects_missing_retirement_and_legacy_fields(workspace):
     handoff = _new_handoff(workspace, "Retirement shape")
     path = workspace / ".agents" / "state" / "entries" / f"{handoff}.md"
     original = path.read_text(encoding="utf-8")
@@ -333,10 +350,9 @@ def test_check_rejects_missing_retirement_and_accepts_legacy_history(workspace):
     path.write_text(legacy, encoding="utf-8", newline="\n")
     assert run_ws(workspace, "state", "fold", session=None).ok
     result = run_ws(workspace, "state", "check", session=None)
-    assert result.ok, result.stdout
-    history = run_ws(workspace, "state", "read", "history", session=None).stdout
-    line = next(line for line in history.splitlines() if handoff in line)
-    assert "[retired]" in line and "legacy claimed" in line
+    assert result.returncode == 1
+    assert "legacy_state" in result.stdout
+    assert "legacy fields are not supported" in result.stdout
 
 
 def test_retired_handoff_refuses_further_acknowledgement_and_retirement(workspace):

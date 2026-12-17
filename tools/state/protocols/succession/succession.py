@@ -149,29 +149,27 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
         if name == "current":
             if fields.get("state") != "offered":
                 continue
-            detail = f"{fields['identity']} · written_by {fields['written_by']} · {_age_from_id(value)}"
             lines.append(
                 {
                     "section": "Successions",
-                    "order": (0, value),
+                    "order": (fields["identity"], value),
                     "status": "offered",
                     "id": value,
                     "title": title,
-                    "detail": detail,
+                    "time": _age_from_id(value),
                 }
             )
         else:
             if fields.get("state") not in ("accepted", "withdrawn"):
                 continue
-            detail = f"{fields['identity']} · {_age_from_resolved(fields.get('resolved_at'))}"
             lines.append(
                 {
                     "section": "Successions",
-                    "order": (0, value),
+                    "order": (lib.stamp_sort_key(fields.get("resolved_at")), value),
                     "status": fields["state"],
                     "id": value,
                     "title": title,
-                    "detail": detail,
+                    "time": _age_from_resolved(fields.get("resolved_at")),
                 }
             )
     return lines

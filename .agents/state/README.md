@@ -37,6 +37,10 @@ state. The kernel writes it; check validates it; state reads it only for `sessio
 their manifests; each protocol decides which of its records appear and in what order. Views carry
 a generation marker and are never hand-edited.
 
+Every item is one index line: `- [status] ID — title · <RFC 3339 time>`. The record owns the
+details. `current` orders by the shared attention-first philosophy and `history` by
+`resolved_at` forward; see [`docs/reference/state-protocol.md`](../../docs/reference/state-protocol.md#view-owned-order).
+
 ## Rules
 
 - Records are append-only and are never deleted; git is the audit trail.

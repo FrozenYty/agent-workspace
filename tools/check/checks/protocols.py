@@ -268,8 +268,6 @@ def _manifest_problems(item: dict) -> list[str]:
                 seen_views.add(view)
             if not str(section.get("title") or "").strip():
                 problems.append(f"{where}: PROTO-3 section {view!r} needs a title")
-            if not isinstance(section.get("order"), int):
-                problems.append(f"{where}: PROTO-3 section {view!r} needs an integer order")
             if "counts" in section and not isinstance(section["counts"], str):
                 problems.append(f"{where}: PROTO-3 section {view!r} counts must be a string")
     return problems

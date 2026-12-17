@@ -34,4 +34,4 @@ initial: pending
 - receipts and retirement are append-only events in the Events block; `state`, receipts and `resolved_at` agree with that log.
 - a handoff never changes a task, and no task event changes a handoff.
 - a new handoff is created in `pending` with no receipts; creation is not a matrix event.
-- a migrated legacy record carrying `legacy_state` is terminal history with zero receipts and no modern retirement event; it is never a receipt.
+- records carry no task reference or legacy fields; retirement is recorded as one real event, never a compatibility flag.

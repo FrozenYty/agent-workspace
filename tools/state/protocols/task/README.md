@@ -81,8 +81,12 @@ Publishes no events and subscribes to none. Handoffs are not task events.
 ## View
 
 Contributes the `Tasks` section. `current.md` lists every unfinished task once, ordered
-`claimed`, then `waiting`, then `open`; `history.md` lists terminal tasks. A protocol line shows the
-ID, the H1 subject, the session when claimed, and the derived age.
+`open`, then `waiting`, then `claimed`; within a status, ID ascending. `history.md` lists terminal
+tasks by `resolved_at` ascending, then ID ascending.
+
+Each is one line: `- [status] ID — title · time`. The time is RFC 3339 rendered by
+`lib.view_stamp`/`lib.view_id_stamp`: `open` uses the ID time, `claimed` the latest `claim`/`adopt`
+event, `waiting` the latest `wait` event, and history `resolved_at`.
 
 ## Checks
 

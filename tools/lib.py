@@ -396,6 +396,14 @@ def view_id_stamp(value: str | None) -> str:
     return when.astimezone().isoformat(timespec="seconds")
 
 
+def stamp_sort_key(value: str | None) -> tuple[int, datetime | str]:
+    """Return a total-order key for a stored instant; invalid values sort last."""
+    try:
+        return (0, parse_stamp(value))
+    except UsageError:
+        return (1, str(value or ""))
+
+
 def date_of(value: str | None) -> str | None:
     """Return the local date of a stored timestamp, or None when it is not one."""
     try:

@@ -133,11 +133,9 @@ Invariants:
   retirement.
 - Receipts and retirement are append-only events in the handoff's generated Events block, with
   session and timestamp. Event times are non-decreasing, a retirement's `resolved_at` equals its
-  event time, and the lifecycle state and receipts must agree with that log. New records carry
-  none of `task`, `tasks`, `claimed_by` or `dismissed_reason`.
+  event time, and the lifecycle state and receipts must agree with that log. Records carry none
+  of `task`, `tasks`, `claimed_by`, `dismissed_reason` or `legacy_*`.
 - No handoff event changes a task, and no task event changes a handoff.
-- A migrated legacy record carrying `legacy_state` is terminal history with zero receipts and no
-  modern retirement event; it is never a receipt.
 
 Because several sessions may acknowledge or retire one handoff, these transitions are
 read-modify-write operations. State commands and the folds, reads and checks that inspect their
@@ -180,12 +178,13 @@ their existing prefixes and area.
 
 Views:
 
-- `current.md` lists every `pending` and `acknowledged` handoff, with `written_by`, receipts,
-  state and ID time. There is no grouping by task and no newest-only selection.
-- `history.md` lists every `retired` handoff with retirement actor, reason, retained receipts and
-  resolution time; a migrated legacy line shows its legacy state.
-- Task views are unchanged and never show handoffs. Handoff titles remain their own H1 without
-  `Handoff — `; nothing in the view claims a task relation.
+- Views are compact index lines: `- [status] ID — title · <RFC 3339 time>`; actor, receipts,
+  retirement reason and other record detail stay in the record (ADR 0039).
+- `current.md` lists every `pending` and `acknowledged` handoff, `pending` first and then ID
+  ascending. There is no grouping by task and no newest-only selection.
+- `history.md` lists every `retired` handoff by `resolved_at` ascending, then ID ascending.
+- Task views never show handoffs. Handoff titles remain their own H1 without `Handoff — `;
+  nothing in the view claims a task relation.
 - Handoff counts: current is the number of pending plus acknowledged handoffs; history is the total
   number of retired handoffs.
 
@@ -198,27 +197,26 @@ Checks:
   handoff must point at an open task is gone.
 - Views and folds derive only within each protocol.
 
-### Migration
+### Normalization
 
-Implementation includes a one-time migration of existing handoff records; it does not rewrite their
-prose or invent receipts:
+Existing handoff records were normalized once; there is no compatibility layer and no
+`legacy_*` field in the protocol:
 
-- The old scalar `task` becomes legacy metadata only (`legacy_task`) and is not read by the new
-  protocol, views or checks. New records have no task field.
-- Old `pending` becomes `pending` with zero receipts.
-- Old `claimed` and `dismissed` become `retired` with zero receipts and `legacy_state` set to the
-  old value. They get no retention actor or receipt event; the old claim was applied by a task
-  command or a direct claim and did not record a successor's receipt. Old resolution data is
-  preserved as legacy metadata where it existed.
-- Each migrated handoff gets the generated Events block (empty for legacy terminal records). The
-  bodies and old task records are untouched. The old umbrella task is closed explicitly by its
-  holder rather than by migration.
+- The old scalar `task` is dropped. Bodies and old task records are untouched; the old umbrella
+  task was closed explicitly by its holder rather than by migration.
+- Old `pending` remains `pending` with zero receipts.
+- Old `claimed` and `dismissed` became `retired` with zero receipts. Each received one real
+  retirement event at its old `resolved_at`, with the old claimant as actor and the reason
+  `closed by the former task-bound claim`; no receipt was invented. The old resolution time is
+  preserved.
+- Each handoff has the generated Events block. Legacy fields are rejected by the check; there is
+  no special view or validation branch for old shapes.
 
 ### Accepted boundary
 
 This decision accepts the two independent protocols, the handoff lifecycle
 `pending → acknowledged → retired` with append-only receipts, untouched task semantics and the
-legacy migration rule above. Implementation follows as one reviewed change.
+normalization above. Implementation follows as one reviewed change.
 
 ## Rationale
 
@@ -269,10 +267,10 @@ legacy migration rule above. Implementation follows as one reviewed change.
   acknowledgement of one handoff keeps both receipts instead of racing the read-modify-write. The
   lock is transient under `tmp/cache/state/`; do not clean that cache during a state command, and
   a later command recreates the lock after `tmp cache clean state`.
-- Existing handoffs are migrated as described: old `claimed`/`dismissed` records are terminal
-  legacy history with zero receipts and are not current; old pending remains pending with zero
-  receipts; old tasks are not changed. The old auto-claim, auto-dismiss and finish guard are never
-  implemented.
+- Existing handoffs are normalized as described: old `claimed`/`dismissed` records are retired
+  history with zero receipts and a retirement event at their old resolution time; old pending
+  remains pending with zero receipts; old tasks are not changed. No legacy field or compatibility
+  branch survives. The old auto-claim, auto-dismiss and finish guard are never implemented.
 - Documentation, STMs, the session-lifecycle skill and the end-to-end relay that described or
   exercised task-bound handoffs are updated. Accepted ADRs that record the old flow remain history;
   ADR 0037 is superseded by this one.

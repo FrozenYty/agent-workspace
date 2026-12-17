@@ -48,6 +48,17 @@ def test_view_id_stamp_converts_the_id_utc_stamp():
     assert lib.view_id_stamp("TSK20261214T095524ZAAAA") == lib.view_stamp("2026-12-14T09:55:24Z")
 
 
+def test_stamp_sort_key_orders_instants_and_puts_invalid_last():
+    early = lib.stamp_sort_key("2026-12-14T09:59:37Z")
+    same = lib.stamp_sort_key("2026-12-14T17:59:37+08:00")
+    late = lib.stamp_sort_key("2026-12-14T10:00:00Z")
+    missing = lib.stamp_sort_key(None)
+    malformed = lib.stamp_sort_key("not-a-time")
+    assert early == same
+    assert early < late < missing
+    assert missing[0] == malformed[0] == 1
+
+
 def test_date_of_uses_the_local_date():
     value = "2026-12-14T09:59:37Z"
     assert lib.date_of(value) == lib.parse_stamp(value).astimezone().date().isoformat()

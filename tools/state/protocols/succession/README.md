@@ -51,6 +51,12 @@ must not contain fill placeholders.
 
 Contributes the `Successions` section. `current.md` lists offered successions;
 `history.md` lists accepted and withdrawn ones within the history window.
+Current offers are ordered by `identity`, then ID ascending. History is ordered by
+`resolved_at` ascending, then ID ascending.
+
+Each is one line: `- [status] ID — title · time`. An offered succession uses its ID time; an
+accepted or withdrawn one uses `resolved_at`. The time is rendered by
+`lib.view_id_stamp`/`lib.view_stamp`; the title is the H1 without `Succession — `.
 
 ## Checks
 

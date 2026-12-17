@@ -41,12 +41,10 @@ summary = "One sentence describing when the page applies; present with key."
 [[sections]]
 view = "index"
 title = "Catalog"
-order = 10
 
 [[sections]]
 view = "routes"
 title = "Routes"
-order = 20
 
 [[commands]]
 name = "new"

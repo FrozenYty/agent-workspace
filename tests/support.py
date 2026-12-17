@@ -13,6 +13,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+VIEW_LINE = re.compile(
+    r"^- \[[a-z]+\] [A-Z0-9]{20,} — .+ · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$"
+)
+
+
+def assert_view_line(line: str) -> None:
+    assert VIEW_LINE.match(line), f"not a compact state view line: {line!r}"
 
 
 def _ignore(directory: str, names: list[str]) -> set[str]:

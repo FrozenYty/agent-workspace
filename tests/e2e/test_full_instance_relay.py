@@ -438,7 +438,17 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     handoff_line = next(line for line in history.stdout.splitlines() if handoff in line)
     assert "[done]" in task_line
     assert "[retired]" in handoff_line
-    assert "retired by session-b: task finished; relay complete" in handoff_line
+    assert "retired by" not in handoff_line
+    history_headings = [
+        line[3:] for line in history.stdout.splitlines() if line.startswith("## ") and line != "## Counts"
+    ]
+    assert history_headings == ["Handoffs", "Successions", "Tasks"]
+    count_labels = [
+        line[2:].split(":", 1)[0]
+        for line in history.stdout.splitlines()
+        if line.startswith("- Handoffs:") or line.startswith("- Successions:") or line.startswith("- Tasks:")
+    ]
+    assert count_labels == ["Handoffs", "Successions", "Tasks"]
 
     identity_current = _ok(_run(workspace, "identity", "read", "current"), "final identity current")
     assert f"session-b" in identity_current.stdout

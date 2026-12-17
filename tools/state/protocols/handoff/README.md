@@ -49,19 +49,13 @@ a task, and a task transition never reads or changes a handoff.
 | `written_by` | session | the host session that wrote it |
 | `resolved_at` | timestamp or null | local ISO time when the handoff was retired |
 
-There is no `task`, `tasks`, `claimed_by` or `dismissed_reason` field in new records. `state`,
-receipts and `resolved_at` must agree with the Events block:
+There is no `task`, `tasks`, `claimed_by`, `dismissed_reason` or `legacy_*` field. `state`, receipts
+and `resolved_at` must agree with the Events block:
 
 - pending: zero receipts, no retirement event, `resolved_at` null;
 - acknowledged: at least one receipt, no retirement event, `resolved_at` null;
 - retired: one retirement event and `resolved_at`; receipts before retirement may remain.
-- Event times are non-decreasing, and a non-legacy retirement's `resolved_at` equals its
-  retirement event time. New records must not carry `task`, `tasks`, `claimed_by` or
-  `dismissed_reason`.
-
-A migrated legacy record may carry `legacy_state: claimed` or `legacy_state: dismissed`; it is
-terminal history with zero receipts and no modern retirement event. Legacy fields such as
-`legacy_task` have no protocol meaning.
+- Event times are non-decreasing, and a retirement's `resolved_at` equals its retirement event time.
 
 ## Record
 
@@ -87,7 +81,7 @@ subject. `Events` is generated, last, and only the tool writes it.
 ## Commands
 
 `new`, `acknowledge`, `retire`. `new` takes `--title` and no task ID. `acknowledge` takes one
-handoff ID. `retire` takes one handoff ID and `--reason`. `claim` and `dismiss` no longer exist.
+handoff ID. `retire` takes one handoff ID and `--reason`. There is no `claim` or `dismiss` command.
 
 ## Concurrency
 
@@ -99,14 +93,17 @@ state` removes the lock file; a later command recreates it.
 ## View
 
 Contributes the `Handoffs` section. `current.md` lists every pending or acknowledged handoff; there
-is no per-task grouping and no newest-only selection. A current line carries `written_by`, receipts,
-and the handoff's ID time. `history.md` lists every retired handoff with retirement actor and
-reason, retained receipts, and resolution time. A legacy terminal line shows its legacy state.
-The title is the handoff's own H1 without `Handoff — `; a missing title falls back to the id.
+is no per-task grouping and no newest-only selection. `pending` comes before `acknowledged`, then
+ID ascending. `history.md` lists every retired handoff by `resolved_at` ascending, then ID
+ascending.
+
+Each is one line: `- [status] ID — title · time`. A current handoff uses its ID time; a retired one
+uses `resolved_at`, both rendered by `lib.view_id_stamp`/`lib.view_stamp`. The title is the
+handoff's own H1 without `Handoff — `; a missing title falls back to the id.
 
 ## Checks
 
 The engine contract plus: the five authored sections and Events block exist; the H1 starts with
 `Handoff — `; every state, receipt and retirement agrees with the matrix and Events log; receipt
 sessions are unique and never `written_by`; all event sessions and `written_by` resolve to the
-session registry; no task reference or task state is read.
+session registry; no task reference, task state or `legacy_*` field is accepted.

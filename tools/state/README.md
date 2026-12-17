@@ -64,8 +64,12 @@ latest or what matters. Views carry a generation marker and are never hand-edite
 
 `current.md` lists active records. `history.md` lists terminal records resolved in the last
 `[tools.state].history_days` days; `state read history --all` prints every terminal record. Each
-item is `- [status] ID — title · detail`; Counts is one `label value` line per protocol. The
-history Counts value is the total terminal count, not the number shown in the window.
+item is a compact index line, `- [status] ID — title · <RFC 3339 time>`; the full record owns the
+details. Order within a section stays with the protocol: `current` follows the shared
+attention-first philosophy and `history` is the resolved-time timeline, as specified in
+[`docs/reference/state-protocol.md`](../../docs/reference/state-protocol.md#view-owned-order).
+Sections and Counts are both alphabetical by section title. Counts is one `- Label: value` line per
+protocol; the history Counts value is the total terminal count, not the number shown in the window.
 
 ## Commands
 

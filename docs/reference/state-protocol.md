@@ -101,22 +101,27 @@ order: tuple
 status: str
 id: str
 title: str
-detail: str
+time: str
 ```
 
 The engine formats every item as one line:
 
 ```text
-- [status] id — title · detail
+- [status] id — title · time
 ```
 
-`detail` may be empty. `title` may fall back to the id. A protocol that gives a
-record its own H1 uses it as the title, without a protocol prefix such as
-`Handoff — ` or `Succession — `; related records belong in `detail`, not in the
-title. Only a record without its own title uses its subject. `status` is a display
-label chosen by the protocol; the lifecycle state is separate. A history item
-should use its terminal state as the label; a current item may use a derived
-label such as `claimed` or `waiting`.
+`time` is rendered with `lib.view_stamp` or `lib.view_id_stamp`: RFC 3339 with the
+host offset, seconds present (see [time](time.md)). For `history` it is
+`resolved_at`; for `current` it is the protocol's display time, named in its
+README (ID time for open tasks and current handoffs/successions; the latest
+relevant event time for claimed/waiting tasks). `title` may fall back to the id. A protocol that
+gives a record its own H1 uses it as the title, without a protocol prefix such as
+`Handoff — ` or `Succession — `. Only a record without its own title uses its
+subject. `status` is a display label chosen by the protocol; the lifecycle state
+is separate. A history item should use its terminal state as the label; a current
+item may use a derived label such as `claimed` or `waiting`.
+
+There is no free-form detail: a view is an index, not a copy of the record.
 
 ## Views
 
@@ -130,14 +135,51 @@ engine writes them; protocols contribute sections and items.
 The history header names the window and the number of terminal records in the
 window and in total.
 
+### View-owned order
+
+Order belongs to the view; there is no global sort configuration (ADR 0029). Each
+protocol's `view()` returns an `order` tuple and its README states the current and
+history order. The engine only executes that order within the section.
+
+The shared sorting philosophy is **attention first, age second for current; time
+forward for history**:
+
+1. **Needs a first hand** — no one has taken the next action yet: `open` tasks,
+   `pending` handoffs, `offered` successions.
+2. **Blocked** — someone holds it, but it cannot progress: `waiting` tasks.
+3. **In hand or received** — someone is progressing normally, or the item has
+   already been received: `claimed` tasks, `acknowledged` handoffs.
+
+Within the same attention class, the protocol's natural key orders records: state
+records use ID ascending; an identity-scoped protocol uses its identity address
+first, then ID. `history` is the audit timeline: `resolved_at` ascending, then ID
+ascending. The mappings are:
+
+| Protocol | `current` order | `history` order |
+|---|---|---|
+| task | `open → waiting → claimed`; then ID | `resolved_at`, then ID |
+| handoff | `pending → acknowledged`; then ID | `resolved_at`, then ID |
+| succession | `identity`, then ID | `resolved_at`, then ID |
+
+A new protocol maps each current status to an attention class and chooses its
+natural key; it may not invent an arbitrary order. Its README records the mapping
+and the tests lock it.
+
+### Section order
+
+State view sections are ordered alphabetically by section title. Counts follow the
+same order. Section order is shared view structure, unlike item order, which stays
+with the protocol; `[[sections]]` therefore has `view`, `title` and optional
+`counts`, with no numeric order.
+
 ## Counts
 
-Counts are one line per protocol:
+Counts are one line per protocol, in the same order as the sections:
 
 ```text
 ## Counts
-Tasks 12
-Handoffs 3
+- Handoffs: 3
+- Tasks: 12
 ```
 
 The values describe the view:

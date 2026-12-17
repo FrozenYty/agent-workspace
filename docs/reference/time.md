@@ -48,6 +48,7 @@ and ADR 0021 are the places to revisit.
 | `lib.parse_stamp(value)` | parse one instant; raises on a non-timestamp |
 | `lib.view_stamp(value)` | render a stored instant in a generated view |
 | `lib.view_id_stamp(id)` | render the UTC stamp embedded in an ID |
+| `lib.stamp_sort_key(value)` | sort a stored instant; an invalid value sorts last |
 | `lib.date_of(value)` | take the local date of an instant |
 
 `host.clock.now_local()` is the single clock source; `lib.now_stamp()` is the writer every tool

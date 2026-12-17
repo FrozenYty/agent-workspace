@@ -63,12 +63,10 @@ summary = "The takeover reason, or null."
 [[sections]]
 view = "current"
 title = "Current"
-order = 10
 
 [[sections]]
 view = "history"
 title = "History"
-order = 20
 
 [[commands]]
 name = "assume"

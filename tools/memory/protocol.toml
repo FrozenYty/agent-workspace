@@ -84,12 +84,10 @@ summary = "Why a retired entry left active use; null otherwise."
 [[sections]]
 view = "index"
 title = "Memory index"
-order = 10
 
 [[sections]]
 view = "retired"
 title = "Retired"
-order = 10
 
 [[commands]]
 name = "verify"

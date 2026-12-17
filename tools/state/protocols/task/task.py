@@ -102,10 +102,6 @@ def _last(events: list[dict], verbs: tuple[str, ...]) -> dict | None:
     return None
 
 
-def _last_any(events: list[dict]) -> dict | None:
-    return events[-1] if events else None
-
-
 def _age_from_id(value: str) -> str:
     return lib.view_id_stamp(value)
 
@@ -237,29 +233,30 @@ def view(engine, records: list[dict], name: str, now: str) -> list[dict]:
                 last = _last(events, ("wait",))
                 order = (1, value)
                 status = "waiting"
-                detail = f"waiting for {fields['waiting_for']} · {_age_from_event(last)}"
+                when = _age_from_event(last)
             elif fields.get("claimed_by"):
                 last = _last(events, ("claim", "adopt"))
-                order = (0, value)
-                status = "claimed"
-                detail = f"{fields['claimed_by']} · {_age_from_event(last)}"
-            else:
                 order = (2, value)
+                status = "claimed"
+                when = _age_from_event(last)
+            else:
+                order = (0, value)
                 status = "open"
-                detail = _age_from_id(value)
-            lines.append({"section": "Tasks", "order": order, "status": status, "id": value, "title": subject, "detail": detail})
+                when = _age_from_id(value)
+            lines.append(
+                {"section": "Tasks", "order": order, "status": status, "id": value, "title": subject, "time": when}
+            )
         else:
             if fields.get("progress") not in ("done", "void"):
                 continue
-            last = _last(events, ("finish", "cancel"))
             lines.append(
                 {
                     "section": "Tasks",
-                    "order": (0, value),
+                    "order": (lib.stamp_sort_key(fields.get("resolved_at")), value),
                     "status": fields["progress"],
                     "id": value,
                     "title": subject,
-                    "detail": _age_from_resolved(fields.get("resolved_at")),
+                    "time": _age_from_resolved(fields.get("resolved_at")),
                 }
             )
     return lines

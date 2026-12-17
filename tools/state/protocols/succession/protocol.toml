@@ -72,13 +72,11 @@ summary = "Local ISO timestamp when the offer reached a terminal state; null oth
 [[sections]]
 view = "current"
 title = "Successions"
-order = 30
 counts = "Successions"
 
 [[sections]]
 view = "history"
 title = "Successions"
-order = 30
 counts = "Successions"
 
 [[commands]]

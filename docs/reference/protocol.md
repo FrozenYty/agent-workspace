@@ -79,7 +79,7 @@ name = "<state>"
 summary = "..."
 
 [[fields]]                     # name, type, required, summary; enum fields carry values
-[[sections]]                   # view, title, order; optional counts
+[[sections]]                   # view, title; optional counts
 [[commands]]                   # name, summary, params, mutates, requires_session
 ```
 
@@ -97,7 +97,8 @@ Rules the checker enforces:
   `status_field`, when declared, names a field.
 - `commands` are unique with a summary and valid parameter declarations; single-protocol protocol
   commands do not collide with engine commands.
-- `sections` are unique views with a title and integer order.
+- `sections` are unique views with a title and optional counts string. An engine that renders
+  sections orders them alphabetically by title; no numeric order is declared.
 - exactly one of `prefix` or `identity = "name"` is declared; a prefix is registered in config.
 - a single root protocol has no per-protocol module; a protocol in `protocols/` has an existing
   `entry` module.
