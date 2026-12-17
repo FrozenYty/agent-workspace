@@ -46,6 +46,22 @@ command = "workspace"
   asks to change them. Do not add a `[features]` table; each tool owns its settings under
   `[tools.<name>]`.
 
+## Keep template release metadata
+
+The required `update` tool uses two template-owned facts:
+
+- Root `VERSION` names the template release this checkout is based on, such as `v0.1.0`. Keep it
+  with the checkout; do not invent a local version for instance work. A fork starts from the
+  release it copied.
+- `[tools.update].source` is the Git URL the tool checks for newer releases. The template sets
+  the upstream URL; a fork or private copy should point it at its own published template.
+
+`python tools/tools.py update status` is an explicit read-only network query; `check` stays
+offline and only validates the local version marker and source setting. To move to a later
+release, the Agent follows
+[apply a template update](apply-template-update.md): download snapshots, merge by ownership,
+run the gates, then update `VERSION`.
+
 ## Decide the optional tools
 
 The `## Tools` table in [README](../../README.md) is the map: rows marked `optional` are the

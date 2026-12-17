@@ -21,6 +21,10 @@ description of it, including this page, and **done means a check that can fail**
 6. Before using an area, read its owning tool's README and current view; `docs/reference/roles.md`
    and the table below map owners to areas. Optional tools may be disabled; do not assume one is
    present, and do not create its area or a substitute.
+7. For a template update, `python tools/tools.py update status` is an explicit read-only network
+   query, not part of `check`. `update download` writes only `tmp/cache/update/`; merging from
+   the `from/` and `to/` snapshots is Agent-owned, and `VERSION` changes last. Follow
+   [apply a template update](docs/how-to/apply-template-update.md).
 
 ## Work
 

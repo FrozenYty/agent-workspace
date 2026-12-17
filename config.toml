@@ -35,6 +35,9 @@ LSE = "lease"
 [tools.state]
 history_days = 30
 
+[tools.update]
+source = "https://github.com/FrozenYty/agent-workspace"
+
 [tools.handbook]
 enabled = false
 

@@ -37,6 +37,7 @@ name. The table is the map; each owner README is the manual.
 | check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols, skills and the session registry |
 | state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views; reads the session registry for references |
 | tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
+| update | required | — | template release status and snapshot downloads under `tmp/cache/update`; never merges |
 | handbook | optional | `.agents/handbook/` | local facts, policies and files, self-registered by key |
 | identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |
 | memory | optional | `.agents/memory/` | evidence-backed reusable claims with review, citations and recall checklists |
@@ -76,6 +77,7 @@ python tools/tools.py host check
 python tools/tools.py spec
 python tools/tools.py state read
 python tools/tools.py check
+python tools/tools.py update status
 ```
 
 `host check` shows the workspace ports and whether the session variable resolves; read its
@@ -86,6 +88,10 @@ verification), follow [specialize.md](docs/how-to/specialize.md). The examples u
 command to run. Python bytecode is never written by the tools; runtime scratch lives in `tmp/`,
 and tool-owned caches and probes live under `tmp/cache/<tool>/`. The repository root is
 authored-only: nothing generated belongs there.
+
+`update status` is an explicit, read-only network query about template releases; it is not part
+of `check`. `update download` writes only `tmp/cache/update/`. An Agent merges updates; see
+[apply a template update](docs/how-to/apply-template-update.md).
 
 ## What this is not
 
@@ -106,6 +112,8 @@ authored-only: nothing generated belongs there.
 - [Host facts](docs/reference/host-facts.md) — what a specialization fills in.
 - [Workspace contract](AGENTS.md) — the session-facing rules.
 - [Roadmap](docs/roadmap.md) — what is still open.
+- [Apply a template update](docs/how-to/apply-template-update.md) — Agent-owned merge from
+  downloaded release snapshots.
 
 ## For maintainers
 

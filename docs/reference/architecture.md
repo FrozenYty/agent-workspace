@@ -11,6 +11,7 @@ tool. `python tools/tools.py spec` is the machine-readable source for commands a
 agent-workspace/
 ├── AGENTS.md                the checkout-run workspace contract
 ├── README.md                what the workbench is and how to run it
+├── VERSION                  template release tag this checkout is based on
 ├── config.toml              host, internal identifier, ids, tool enablement/settings
 ├── docs/                    explanation, reference, how-to, decisions
 ├── .agents/                 the agent's own areas
@@ -25,6 +26,7 @@ agent-workspace/
 │   ├── check/               aggregate check
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
+│   ├── update/              template release status and snapshot downloads
 │   ├── handbook/            optional local knowledge tool
 │   ├── identity/            optional identity tool
 │   └── memory/              optional memory tool
@@ -96,6 +98,7 @@ reference and owner README.
 | check | Aggregate check; docs, cache, protocol/STM, skill and session-registry contracts | [tools/check/README.md](../../tools/check/README.md) |
 | state | State records, protocol adapters and views; reads the session registry for references | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
+| update | Template release status and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
 | handbook | Optional self-registering local knowledge; single `handbook-page` protocol | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | Optional persona cards and session lease; single `lease` protocol; anonymous until assumed | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |

@@ -69,13 +69,13 @@ def test_spec_has_version_and_tools(workspace):
     assert data["root"] == "workspace"
     assert data["version"] == "0.1.0"
     names = {entry["name"] for entry in data["tools"]}
-    assert {"check", "host", "state", "tmp"} <= names
+    assert {"check", "host", "state", "tmp", "update"} <= names
     assert "identity" not in names
     assert "memory" not in names
 
 
 def test_spec_and_help_use_canonical_tool_order(workspace):
-    required = ["host", "check", "state", "tmp"]
+    required = ["host", "check", "state", "tmp", "update"]
     spec = json.loads(run_ws(workspace, "spec", session=None).stdout)
     assert [tool["name"] for tool in spec["tools"]] == required
     assert _help_tools(workspace) == required
@@ -99,7 +99,19 @@ def test_new_tools_insert_by_foundation_order_and_name(workspace):
         config.read_text(encoding="utf-8") + "\n[tools.aaa]\nenabled = true\n",
         encoding="utf-8",
     )
-    expected = ["host", "gate", "check", "audit", "state", "tmp", "aaa", "handbook", "identity", "memory"]
+    expected = [
+        "host",
+        "gate",
+        "check",
+        "audit",
+        "state",
+        "tmp",
+        "update",
+        "aaa",
+        "handbook",
+        "identity",
+        "memory",
+    ]
     spec = json.loads(run_ws(workspace, "spec", session=None).stdout)
     assert [tool["name"] for tool in spec["tools"]] == expected
     assert _help_tools(workspace) == expected

@@ -5,6 +5,9 @@ When a local discovery is true for every instance, it belongs in the template. M
 keep the two histories separate.
 
 To create a specialization first, see [specialize this checkout](specialize.md).
+To move a specialization to a tagged template release, see
+[apply a template update](apply-template-update.md); the update tool downloads snapshots and an
+Agent merges them.
 
 ## Before you start
 
@@ -43,7 +46,8 @@ python -B -m pytest
    `git -C <template> format-patch -1 --stdout | git apply -`.
 3. When the trees differ, apply the same edit by hand instead of forcing a merge.
 4. Name the source in the specialization's commit message:
-   `sync: <template>@<sha> — <change>`.
+   `sync: <template>@<sha> — <change>`, or `sync: <template>@vX.Y.Z — <change>` when the
+   template release tag is the recorded boundary.
 5. Run the specialization's `check` and commit the result.
 
 ## Rules

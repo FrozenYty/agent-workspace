@@ -26,7 +26,7 @@ SESSION_A = "session-a"
 SESSION_B = "session-b"
 SESSION_ENV = "E2E_SESSION_ID"
 SESSIONS = (SESSION_A, SESSION_B)
-EXPECTED_TOOLS = ["host", "check", "state", "tmp", "handbook", "identity", "memory"]
+EXPECTED_TOOLS = ["host", "check", "state", "tmp", "update", "handbook", "identity", "memory"]
 TASK_TITLE = "Relay the first e2e task"
 HANDBOOK_TITLE = "Relay policy"
 HANDBOOK_KEY = "relay"
@@ -82,7 +82,7 @@ def _specialize(workspace: Path) -> None:
     assert not (workspace / ".agents" / "identity").exists()
     assert not (workspace / ".agents" / "memory").exists()
     _ok(_run(workspace, "check"), "baseline check")
-    assert _spec_names(workspace) == ["host", "check", "state", "tmp"]
+    assert _spec_names(workspace) == ["host", "check", "state", "tmp", "update"]
 
     config = workspace / "config.toml"
     text = config.read_text(encoding="utf-8")
