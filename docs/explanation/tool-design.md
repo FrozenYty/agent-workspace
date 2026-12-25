@@ -10,7 +10,7 @@ This page explains why the tool layer is shaped the way it is; the local contrac
 host       standard-library ports: files, clock, environment, session, lock
 kernel     discovery, manifest validation, command tree, dispatch
 tools      programs that own commands and checks
-areas      state, tmp, and optional tool-owned areas
+areas      handbook, state, tmp, and optional tool-owned areas
 ```
 
 The host knows no record, identity or tool. The kernel knows no domain rule. A tool may use the host
@@ -98,6 +98,12 @@ tools. Optionality is not encoded in a record's name, a skill's name or a fallba
 Each optional tool's owner README owns its effects, steps and disabling; the policy and
 `## Enablement` contract are in
 [`optional-tools.md`](../reference/optional-tools.md).
+
+Handbook is deliberately not in that set. It is the only durable home for owner-authored local
+facts, policies and reference files, so the capability is always available; its empty state is
+valid and setup never creates a page. The required read step in `AGENTS.md` is what turns its
+generated routes into an operative contract. See
+[ADR 0043](../decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md).
 
 ## What does not belong here
 

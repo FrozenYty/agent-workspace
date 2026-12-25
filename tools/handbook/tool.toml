@@ -2,7 +2,6 @@ schema = 1
 name = "handbook"
 summary = "User-owned local facts, policies and files, self-registered by key."
 entry = "handbook.py"
-optional = true
 protocol = "protocol.toml"
 
 [[commands]]

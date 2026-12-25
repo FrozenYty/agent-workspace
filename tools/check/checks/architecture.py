@@ -276,7 +276,9 @@ def _enablement_problems(name: str, path: Path) -> list[str]:
     return issues
 
 
-def _config_problems(expected: list[str]) -> list[str]:
+def _config_problems(
+    expected: list[str], optional: dict[str, bool]
+) -> list[str]:
     issues: list[str] = []
     config = lib.load_config()
     known = set(expected)
@@ -291,6 +293,16 @@ def _config_problems(expected: list[str]) -> list[str]:
             issues.append(
                 f"config.toml: ARCH-3 [tools] order is {actual!r}, expected {wanted!r}"
             )
+        for name, table in tools.items():
+            if (
+                name in optional
+                and not optional[name]
+                and isinstance(table, dict)
+                and "enabled" in table
+            ):
+                issues.append(
+                    f"config.toml: ARCH-3 [tools.{name}] is required; `enabled` is only for optional tools"
+                )
     prefixes = config.get("ids", {}).get("prefixes", {})
     if isinstance(prefixes, dict):
         unknown = [name for name in prefixes if name not in known]
@@ -308,9 +320,10 @@ def _config_problems(expected: list[str]) -> list[str]:
 def problems() -> list[str]:
     found, issues = _manifests()
     expected = lib.canonical_tool_order(found)
+    optional = {name: flag for name, (_, flag) in found.items()}
     issues.extend(_tool_table_problems(found, expected))
     issues.extend(_owner_document_problems())
-    issues.extend(_config_problems(expected))
+    issues.extend(_config_problems(expected, optional))
     for name, (_, optional) in sorted(found.items()):
         readme = TOOLS / name / "README.md"
         if not readme.is_file():

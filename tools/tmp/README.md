@@ -2,7 +2,9 @@
 
 The tmp tool owns the workspace's regenerable work area: scratch entries, tool-owned caches and
 transient tool probes. It is not a record system: entries exist to be used and discarded, not to
-be tracked. The area is gitignored and never backed up.
+be tracked. The area is gitignored and never backed up. It owns only workspace-owned temporary
+material; harness-owned runtime temp lives outside the workspace (see [Not this tool's temp](#not-this-tools-temp)
+and [ADR 0044](../../docs/decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md)).
 
 ## Shape
 
@@ -60,9 +62,28 @@ python tools/tools.py tmp cache clean --all
 - `list` is the single read surface; there is no per-kind list command.
 - `index` regenerates `tmp/index.md`; mutating kind commands do it automatically.
 - `check` validates layout, kind entries and the generated index.
-- `scratch` entries are disposable; `discard` names exactly one ID.
+- `scratch` entries are disposable; `discard` names exactly one ID. A scratch note that says
+  "promoted" means the durable part was deliberately authored in its owner area (for example a
+  handbook page), not that the scratch directory becomes a record.
 - `cache` is keyed by tool or owner name; delete one tool or all with `--all`.
 - No `--dry-run`: the exact target is the confirmation; `tmp list` is the preview.
+
+## Not this tool's temp
+
+- **System temp for an agent probe** is the narrow exception: transient material that must not
+  enter the workspace may use the system temporary directory. The agent removes its own probe;
+  nothing in `tmp/` or a durable record depends on it. It is not a cache entry and does not appear
+  in `tmp list`.
+- **Harness-owned runtime temp** — for example DSH change snapshots, spill files, sandbox private
+  temp, screenshot helpers and locks — belongs to the harness, lives outside the workspace and is
+  not workspace scratch. Do not redirect it into `tmp/`, copy it into an area, cite it as durable
+  evidence, or clean it with `tmp` commands. See
+  [ADR 0044](../../docs/decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md).
+- **Durable local facts, policies and owner files** belong to `.agents/handbook/`, never to
+  `tmp/`. `tmp` is disposable; a handbook page survives `tmp` cleanup and is read through its
+  routes. See [tools/handbook/README.md](../handbook/README.md).
+- `tmp check`, `tmp cache clean` and `check` operate only inside this checkout. They cannot see
+  and must not touch the OS temp directory or a harness cache.
 
 ## Caches and bytecode
 

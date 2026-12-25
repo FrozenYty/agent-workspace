@@ -5,6 +5,9 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Fixture amended by [ADR 0043](0043-handbook-is-required-and-its-routes-are-read-before-work.md):
+> handbook is required baseline and the relay enables only identity and memory as optional tools.
+
 ## Context
 
 The reference suite has unit tests, integration tests, and optional-combination workflows, all

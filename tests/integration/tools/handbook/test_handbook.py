@@ -2,11 +2,10 @@ from pathlib import Path
 
 import pytest
 
-from tests.support import enable, run_ws, tool_names
+from tests.support import run_ws, tool_names
 
 
 def _setup(workspace: Path) -> Path:
-    enable(workspace, "handbook")
     result = run_ws(workspace, "handbook", "index", session=None)
     assert result.ok, result.stdout + result.stderr
     return workspace / ".agents" / "handbook"
@@ -31,9 +30,67 @@ def _append(handbook: Path, page_id: str, text: str) -> None:
     page.write_text(body + "\n" + text + "\n", encoding="utf-8")
 
 
-def test_handbook_is_absent_by_default(workspace):
-    assert "handbook" not in tool_names(workspace)
+def test_handbook_is_required_and_empty_by_default(workspace):
+    assert "handbook" in tool_names(workspace)
     assert not (workspace / ".agents" / "handbook").exists()
+    listed = run_ws(workspace, "handbook", "list", session=None)
+    assert listed.ok, listed.stdout + listed.stderr
+    assert "routes: 0" in listed.stdout
+    checked = run_ws(workspace, "handbook", "check", session=None)
+    assert checked.ok, checked.stdout + checked.stderr
+    assert "0 problem(s)" in checked.stdout
+    aggregate = run_ws(workspace, "check", session=None)
+    assert aggregate.ok, aggregate.stdout + aggregate.stderr
+    assert not (workspace / ".agents" / "handbook").exists()
+
+
+def test_indexed_empty_handbook_is_valid(workspace):
+    handbook = _setup(workspace)
+    assert (handbook / "entries").is_dir()
+    assert not [path for path in (handbook / "entries").iterdir() if path.is_dir()]
+    listed = run_ws(workspace, "handbook", "list", session=None)
+    assert listed.ok, listed.stdout + listed.stderr
+    assert "routes: 0" in listed.stdout
+    assert run_ws(workspace, "handbook", "check", session=None).ok
+    assert run_ws(workspace, "check", session=None).ok
+
+
+def test_new_creates_the_area_and_views_without_a_prior_index(workspace):
+    result = _new(
+        workspace,
+        "--title",
+        "Reading notes",
+        "--key",
+        "reading",
+        "--when",
+        "Before recommending a reading.",
+    )
+    assert result.ok, result.stdout + result.stderr
+    handbook = workspace / ".agents" / "handbook"
+    assert (handbook / "index.md").is_file()
+    assert (handbook / "routes.md").is_file()
+    assert run_ws(workspace, "handbook", "check", session=None).ok
+    assert run_ws(workspace, "check", session=None).ok
+
+
+def test_index_preserves_owner_pages_and_files(workspace):
+    handbook = _setup(workspace)
+    assert _new(
+        workspace, "--title", "Git", "--key", "git", "--when", "Before git."
+    ).ok
+    page_id = _first_page(handbook)
+    page_dir = handbook / "entries" / page_id
+    (page_dir / "local.txt").write_text("owner reference\n", encoding="utf-8")
+    _append(handbook, page_id, "See [the reference](local.txt).")
+    before_page = _page(handbook, page_id).read_bytes()
+    before_file = (page_dir / "local.txt").read_bytes()
+
+    result = run_ws(workspace, "handbook", "index", session=None)
+    assert result.ok, result.stdout + result.stderr
+    assert _page(handbook, page_id).read_bytes() == before_page
+    assert (page_dir / "local.txt").read_bytes() == before_file
+    assert page_id in (handbook / "routes.md").read_text(encoding="utf-8")
+    assert run_ws(workspace, "check", session=None).ok
 
 
 def test_key_registers_a_page_in_catalog_and_routes(workspace):
@@ -108,6 +165,37 @@ def test_archive_changes_status_without_moving_the_page(workspace):
     assert "status: active" in page.read_text(encoding="utf-8")
     assert page_id in (handbook / "routes.md").read_text(encoding="utf-8")
     assert run_ws(workspace, "handbook", "check", session=None).ok
+
+
+def test_archive_and_restore_preserve_page_bytes_except_status(workspace):
+    handbook = _setup(workspace)
+    assert _new(
+        workspace,
+        "--title",
+        "Git",
+        "--key",
+        "git",
+        "--when",
+        "Before git.",
+    ).ok
+    page_id = _first_page(handbook)
+    page = _page(handbook, page_id)
+    raw = page.read_text(encoding="utf-8")
+    raw = raw.replace(
+        "status: active\nkey: git\nwhen: Before git.",
+        "status: active\nwhen: Before git.\nkey: git",
+        1,
+    )
+    page.write_text(raw + "\n\n  \n", encoding="utf-8", newline="\n")
+    before = page.read_bytes()
+    assert run_ws(workspace, "handbook", "check", session=None).ok
+
+    assert run_ws(workspace, "handbook", "archive", page_id, session=None).ok
+    after_archive = page.read_bytes()
+    assert after_archive == before.replace(b"status: active", b"status: archived", 1)
+
+    assert run_ws(workspace, "handbook", "restore", page_id, session=None).ok
+    assert page.read_bytes() == before
 
 
 def test_duplicate_key_is_refused(workspace):

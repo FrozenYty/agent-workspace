@@ -51,7 +51,7 @@ def test_canonical_tool_order_is_base_then_required_then_optional():
         "memory": (None, True),
         "state": (None, False),
         "host": (10, False),
-        "handbook": (None, True),
+        "handbook": (None, False),
         "identity": (None, True),
         "tmp": (None, False),
         "update": (None, False),
@@ -60,10 +60,10 @@ def test_canonical_tool_order_is_base_then_required_then_optional():
     assert lib.canonical_tool_order(metadata) == [
         "host",
         "check",
+        "handbook",
         "state",
         "tmp",
         "update",
-        "handbook",
         "identity",
         "memory",
     ]

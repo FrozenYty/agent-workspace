@@ -11,6 +11,11 @@ A tool is optional when its `tool.toml` declares `optional = true`. Optional too
 disabled, and **whether to enable one is entirely the owner's choice**. There is no use-case
 criterion, ranking, or assistant-side judgment that turns a tool on.
 
+- A tool without `optional = true` is required: the kernel always discovers it, it has no
+  `[tools.<name>].enabled` switch, and its owner README has no `## Enablement` section. Required
+  does not imply content: handbook is required while its pages are owner-authored and an empty
+  or absent handbook is valid; identity and memory remain the optional tools. See
+  [ADR 0043](../decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md).
 - `optional` controls enablement, not ordering. Order is canonical and derived from manifests;
   see [architecture.md](architecture.md).
 - A tool that was never enabled contributes no commands, no area and no checks; a disabled tool
@@ -68,7 +73,9 @@ write secrets, or commit/push without the owner's request.
 There is no setup ledger. A checkout is **unspecialized** only while it still matches the template
 defaults: `[host].name = "generic"`, `[host].session_env = "WORKSPACE_SESSION_ID"`,
 `[repo].command = "workspace"`, `[ids].prefix_length = 3`, no optional tool is enabled in
-`config.toml`, and no optional area exists. Any other state is **specialized**.
+`config.toml`, no optional area exists, and no owner-authored handbook area exists (the template
+ships none). Any other state is **specialized**; in particular, a checkout whose only local
+content is `.agents/handbook/` is not an unspecialized template.
 
 - Unspecialized + an owner request to configure: run the setup pass in
   [start.md](../how-to/start.md).

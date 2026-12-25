@@ -195,10 +195,26 @@ def set_status(page_id: str, status: str) -> Page:
     if status not in STATUSES:
         raise lib.UsageError(f"handbook: unknown status {status!r}")
     page = find(page_id)
-    fields = {"status": status}
-    if page.key:
-        fields["key"] = page.key
-    if page.when:
-        fields["when"] = page.when
-    lib.write_text_atomic(page.path / PAGE_NAME, lib.render_markdown(fields, page.body))
+    text = page.path.joinpath(PAGE_NAME).read_text(encoding="utf-8")
+    lines = text.splitlines(keepends=True)
+    if not lines or lines[0].strip() != "---":
+        raise lib.UsageError(f"handbook: {page.id}/page.md has no frontmatter")
+    try:
+        end = next(index for index in range(1, len(lines)) if lines[index].strip() == "---")
+    except StopIteration as exc:
+        raise lib.UsageError(f"handbook: {page.id}/page.md frontmatter is not closed") from exc
+    changed = 0
+    for index in range(1, end):
+        key, separator, _value = lines[index].partition(":")
+        if separator and key.strip() == "status":
+            ending = "\n" if lines[index].endswith("\n") else ""
+            lines[index] = f"status: {status}{ending}"
+            changed += 1
+    if changed != 1:
+        raise lib.UsageError(
+            f"handbook: {page.id}/page.md must contain exactly one status field"
+        )
+    # Archive/restore own only the status value: field order, body whitespace and user
+    # files stay byte-for-byte as the owner wrote them.
+    lib.write_text_atomic(page.path / PAGE_NAME, "".join(lines))
     return find(page_id)

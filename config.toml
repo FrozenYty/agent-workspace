@@ -14,6 +14,9 @@ prefix_length = 3
 
 # Prefixes are grouped by the tool that owns them; groups follow the system
 # layers, and each group follows its protocol/kind declaration order.
+[ids.prefixes.handbook]
+HBK = "handbook"
+
 [ids.prefixes.state]
 TSK = "task"
 HND = "handoff"
@@ -21,9 +24,6 @@ SUC = "succession"
 
 [ids.prefixes.tmp]
 SCR = "scratch"
-
-[ids.prefixes.handbook]
-HBK = "handbook"
 
 [ids.prefixes.identity]
 PER = "persona"
@@ -37,9 +37,6 @@ history_days = 30
 
 [tools.update]
 source = "https://github.com/FrozenYty/agent-workspace"
-
-[tools.handbook]
-enabled = false
 
 [tools.identity]
 enabled = false

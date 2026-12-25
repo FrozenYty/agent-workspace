@@ -15,16 +15,17 @@ no area. The map lists every tool, enabled or not; `spec` lists only enabled too
 |---|---|---|---|---|
 | host | required (foundation) | — | Filesystem, clock, environment, session and advisory-lock ports. | [tools/host/README.md](../../tools/host/README.md) |
 | check | required (foundation) | — | Aggregates tool checks and owns the repository contracts, including the session registry; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
+| handbook | required | `.agents/handbook/` | Owner-authored local facts, policies and files, self-registered by key; routes are read at start; empty is valid. | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views; reads the session registry for references. | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | required | `tmp/` | Managed scratch entries and tool-owned caches/probes; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | update | required | — | Reports template release status and downloads `from`/`to` snapshots under `tmp/cache/update/`; no protocol and no merge. | [tools/update/README.md](../../tools/update/README.md) |
-| handbook | optional | `.agents/handbook/` | User-owned local facts, policies and files, self-registered by key. | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | optional | `.agents/identity/` | Durable persona cards and their session lease; a session is anonymous until it assumes one. | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | optional | `.agents/memory/` | Evidence-backed reusable claims with review, citations and session recall checklists. | [tools/memory/README.md](../../tools/memory/README.md) |
 
 The Role column is a map, not a manual: the owner README and the protocol reference own the exact
 shape, commands and refusals. Optional tools are off by default and are enabled only by the
-owner's explicit choice; see the [optional-tool policy](optional-tools.md).
+owner's explicit choice; see the [optional-tool policy](optional-tools.md). Handbook is required:
+its area may be empty or absent, and its content is always owner-authored.
 
 ## Ownership
 
@@ -32,10 +33,11 @@ owner's explicit choice; see the [optional-tool policy](optional-tools.md).
 - Every write has one owner and one deterministic location: durable records and views in the
   owning area, regenerable tool output under `tmp/cache/<tool>/`; the repository root is
   authored-only. Tool output is not a place to store durable work.
-- `host`, `check`, `state`, `tmp` and `update` always exist. An optional area exists only after its tool is enabled and its
-  owning command creates it; a tool that was never enabled has no area. Disabling a tool removes
-  its commands and protocol registration, but does not delete an already authored area or its
-  records. Data deletion is a separate owner decision; follow the tool README's
+- `host`, `check`, `handbook`, `state`, `tmp` and `update` always exist. A handbook area may be
+  absent until its owner authors or indexes pages. An optional area exists only after its tool is
+  enabled and its owning command creates it; a tool that was never enabled has no area. Disabling
+  a tool removes its commands and protocol registration, but does not delete an already authored
+  area or its records. Data deletion is a separate owner decision; follow the tool README's
   `Disable and roll back`.
 - Records are authored or appended through their owning tool; generated views are read, never
   hand-edited. Use the host for files, time and session identity.
@@ -54,5 +56,8 @@ owner's explicit choice; see the [optional-tool policy](optional-tools.md).
   area, or create a local substitute for a disabled tool.
 - Current work truth belongs to the state records; other durable records and disposable scratch
   belong to their owners in the table. Each owner README defines its own record rules.
+- Durable local facts, policies and owner files belong to handbook; scratch, downloads and
+  experiments belong to `tmp/scratch`, and caches/logs to `tmp/cache/<tool>/`. A handbook page is
+  not scratch, and a scratch entry is never promoted by copying it into handbook.
 - A generated view is a convenience over authored records; when it disagrees with its owner
   command, run the command rather than editing the view.

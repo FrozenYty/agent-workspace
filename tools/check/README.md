@@ -29,6 +29,9 @@ tools/check/
 
 - every discovered tool's exported `check(ctx)` result;
 - the docs layout, page H1s, ADR numbering and supersession links;
+- docs/router navigation: `ROUTE-1` every how-to is named in the router, `ROUTE-2` the README
+  links the router, `ROUTE-3` the AGENTS Start section contains a numbered step that reads
+  `.agents/handbook/routes.md` as a required step before acting;
 - Python bytecode and tool caches outside `tmp/`;
 - every tool's `protocol` posture: `none`, one root protocol, or `protocols/`;
 - protocol manifests and their paired STMs: names, states, initial/terminal, events and commands;
@@ -42,10 +45,10 @@ tools/check/
 - the tool order contract: `ARCH-1` checks the `## Tools` tables in architecture, README and
   roles (membership, canonical order, required/optional claims); `ARCH-2` checks every tool has
   an owner `README.md`; `ARCH-3` checks `[tools.<name>]` and `[ids.prefixes]` in `config.toml`
-  (known names and canonical order); `ARCH-4` checks every optional tool's `## Enablement`
-  contract: the required H3 structure, non-empty sections, paired `[tools.<name>]`/flag blocks,
-  the Markdown policy link, and that non-optional tools do not declare it. `ARCH-4` skips code
-  fences when parsing headings and links.
+  (known names, canonical order, and no `enabled` key for a required tool); `ARCH-4` checks
+  every optional tool's `## Enablement` contract: the required H3 structure, non-empty sections,
+  paired `[tools.<name>]`/flag blocks, the Markdown policy link, and that non-optional tools do
+  not declare it. `ARCH-4` skips code fences when parsing headings and links.
 
 A broken tool check is reported as `CHECK-1` or `CHECK-2`; it does not hide the
 remaining checks. The ownership decision is recorded in

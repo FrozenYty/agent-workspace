@@ -1,7 +1,7 @@
 # Specialize this checkout
 
-A specialization is one configured checkout: its own `config.toml`, optional areas and session
-binding. It is not a package install and it does not copy another workspace's records.
+A specialization is one configured checkout: its own `config.toml`, areas and session binding.
+It is not a package install and it does not copy another workspace's records.
 
 This page is the manual procedure and command reference. If an AI assistant is running the setup,
 it follows [start.md](start.md); both use the [optional-tool policy](../reference/optional-tools.md).
@@ -20,7 +20,7 @@ To take a change that is true for every instance back to the template, see
 - Do not install `tests/requirements.txt`: the behavior suite belongs to maintainers, not to a
   configured workspace.
 - Do not create records, personas, pages or entries to "test" the setup. Read-only verification
-  is enough; an empty state is valid.
+  is enough; an empty state and an absent or zero-page handbook are valid.
 
 ## Choose the workspace facts
 
@@ -84,6 +84,12 @@ is no use-case criterion, no required rationale and no assistant-side selection:
   records that make a simple disable unsafe; follow their `Disable and roll back` instructions
   rather than assuming a clean rollback to the template.
 
+Handbook is not in this optional set. It is required and always available; it has no
+`[tools.handbook]` enablement block. Its content is owner-authored: starting with no area or zero
+pages is valid, and setup never creates a page or runs `handbook new` to prove the tool exists.
+To use the handbook later, read its `routes.md` at start and author a page when the owner has a
+durable local fact, policy or reference file.
+
 ## Verify the host
 
 ```text
@@ -102,19 +108,23 @@ Every base port should be `ok`. Read the `session.id` row, not only the exit cod
 ```text
 python tools/tools.py spec
 python tools/tools.py state read
+python tools/tools.py handbook list
+python tools/tools.py handbook check
 python tools/tools.py check
 ```
 
 - `spec` must list exactly the tools and commands enabled in this workspace.
 - `state read` prints the current view; an empty state is valid at the start.
+- `handbook list` prints `routes: 0` for an empty handbook; `handbook check` passes with an absent
+  area or zero pages. Do not author a page merely to make verification look populated.
 - Run the `Verify` commands in each enabled tool's `## Enablement` and read their observable
   result.
 - `check` proves the layout, contracts and enabled tools; it must exit 0. It is necessary, not a
   substitute for the owner README checks. Do not edit generated views to make it pass.
-- Do not run pytest for a configuration-only specialization. The behavior suite is for a clean
-  reference checkout and assumes a pristine template; a configured workspace is verified by
-  read-only checks and the enabled tools' `Verify` steps. If code or tests changed, AGENTS.md
-  requires pytest.
+- A configuration-only specialization is verified by read-only checks and the enabled tools'
+  `Verify` steps; pytest is the reference behavior gate and normalizes a temporary copy, so it
+  can still run there but is not part of specialization. If code or tests changed, AGENTS.md
+  requires pytest. See [ADR 0036](../decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).
 
 ## Done when
 
@@ -122,6 +132,8 @@ python tools/tools.py check
 - [ ] `host check` has no base failure, and its `session.id` row is `ok` or the limitation is
       explicitly reported.
 - [ ] `spec` reflects exactly the chosen optional tools; no disabled optional tool appears.
+- [ ] The required handbook is available, its existing routes were read when present, and no page
+      was authored for setup.
 - [ ] Each enabled tool's `Verify` passes and `check` exits 0.
 - [ ] No optional area exists for a tool that was never enabled.
 - [ ] No user record of any kind was created to prove the setup; empty generated views are the

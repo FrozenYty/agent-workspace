@@ -5,6 +5,11 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Amended by [ADR 0043](0043-handbook-is-required-and-its-routes-are-read-before-work.md):
+> handbook is required and no longer belongs to the optional set; this owner-choice policy
+> continues to govern the remaining optional tools (identity and memory). A checkout with an
+> owner-authored `.agents/handbook/` area is also specialized for the setup-state heuristic.
+
 ## Context
 
 The workspace needs a first-use path that a new owner can run through an AI assistant without

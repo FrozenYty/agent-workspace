@@ -33,3 +33,36 @@ def test_the_readme_must_link_the_docs_router(workspace):
     result = _check(workspace)
     assert result.returncode != 0
     assert "ROUTE-2" in result.stdout
+
+
+def test_agents_start_must_require_handbook_routes(workspace):
+    agents = workspace / "AGENTS.md"
+    text = agents.read_text(encoding="utf-8")
+    assert ".agents/handbook/routes.md" in text
+    agents.write_text(
+        text.replace(".agents/handbook/routes.md", ".agents/handbook/"),
+        encoding="utf-8",
+        newline="\n",
+    )
+    result = _check(workspace)
+    assert result.returncode != 0
+    assert "ROUTE-3" in result.stdout
+    assert ".agents/handbook/routes.md" in result.stdout
+
+
+def test_agents_start_must_read_handbook_routes_before_acting(workspace):
+    agents = workspace / "AGENTS.md"
+    text = agents.read_text(encoding="utf-8")
+    agents.write_text(
+        text.replace(
+            "3. Read `.agents/handbook/routes.md` when it exists",
+            "3. Skip `.agents/handbook/routes.md` when it exists",
+            1,
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    result = _check(workspace)
+    assert result.returncode != 0
+    assert "ROUTE-3" in result.stdout
+    assert "required step before acting" in result.stdout

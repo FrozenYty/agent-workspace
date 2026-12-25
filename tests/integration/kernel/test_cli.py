@@ -81,7 +81,7 @@ def test_help_lists_core_tools_and_session(workspace):
     assert result.ok, result.stderr
     assert "workspace — the workspace root command" in result.stdout
     assert "session: session-help" in result.stdout
-    for tool in ("check", "host", "state", "tmp"):
+    for tool in ("check", "handbook", "host", "state", "tmp"):
         assert tool in result.stdout
 
 
@@ -92,27 +92,27 @@ def test_spec_has_version_and_tools(workspace):
     assert data["root"] == "workspace"
     assert data["version"] == (workspace / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
     names = {entry["name"] for entry in data["tools"]}
-    assert {"check", "host", "state", "tmp", "update"} <= names
+    assert {"check", "handbook", "host", "state", "tmp", "update"} <= names
     assert "identity" not in names
     assert "memory" not in names
 
 
 def test_spec_and_help_use_canonical_tool_order(workspace):
-    required = ["host", "check", "state", "tmp", "update"]
+    required = ["host", "check", "handbook", "state", "tmp", "update"]
     spec = json.loads(run_ws(workspace, "spec", session=None).stdout)
     assert [tool["name"] for tool in spec["tools"]] == required
     assert _help_tools(workspace) == required
 
-    for tool in ("handbook", "identity", "memory"):
+    for tool in ("identity", "memory"):
         enable(workspace, tool)
-    expected = required + ["handbook", "identity", "memory"]
+    expected = required + ["identity", "memory"]
     spec = json.loads(run_ws(workspace, "spec", session=None).stdout)
     assert [tool["name"] for tool in spec["tools"]] == expected
     assert _help_tools(workspace) == expected
 
 
 def test_new_tools_insert_by_foundation_order_and_name(workspace):
-    for tool in ("handbook", "identity", "memory"):
+    for tool in ("identity", "memory"):
         enable(workspace, tool)
     _add_tool(workspace, "audit", optional=False)
     _add_tool(workspace, "aaa", optional=True)
@@ -127,11 +127,11 @@ def test_new_tools_insert_by_foundation_order_and_name(workspace):
         "gate",
         "check",
         "audit",
+        "handbook",
         "state",
         "tmp",
         "update",
         "aaa",
-        "handbook",
         "identity",
         "memory",
     ]

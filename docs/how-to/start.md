@@ -12,7 +12,9 @@ the policy and reply rules before opening the conversation.
 - Read `../../AGENTS.md`, `../../README.md`, [roles.md](../reference/roles.md),
   [optional-tools.md](../reference/optional-tools.md), and [specialize.md](specialize.md).
   Use the [docs router](../README.md) when the owner asks about a topic whose owner is not
-  obvious.
+  obvious. When `.agents/handbook/routes.md` exists, read it and open the active pages whose
+  `when` matches this setup work; an absent or empty handbook is valid, and setup never authors a
+  page.
 - Confirm this is the workspace checkout and Python 3.11 or newer is available. Run the baseline
   read-only checks:
   `python tools/tools.py check`, `python tools/tools.py host check`,
@@ -23,7 +25,8 @@ the policy and reply rules before opening the conversation.
 - If the checkout is already specialized and the owner did not ask to reconfigure, stop: setup
   is not re-offered automatically. Use the read-only specialization heuristic in
   [optional-tools.md](../reference/optional-tools.md) (template defaults plus enabled tools and
-  areas; there is no ledger). If the owner asks to reconfigure, change only what they ask for,
+  areas, including a handbook area or any owner-authored local content; there is no ledger). If
+  the owner asks to reconfigure, change only what they ask for,
   preserve existing choices and data, and do not re-offer tools they already declined; if the
   request names no change, ask what should change. Skip the optional pass and follow the
   requested tool's `## Enablement`.
@@ -47,6 +50,8 @@ list and offers: report what was checked and the exact requested change, then fo
 - the tools in canonical order, grouped as foundation, required, and optional, with one neutral
   line each from the `## Tools` map and owner READMEs. Do not rank them or imply the owner needs
   any optional tool;
+- the required handbook is always available and starts empty: no area or page is pre-created,
+  it is not offered as an optional choice, and setup never calls `handbook new`;
 - the itemized list of every optional tool, with one neutral line each from its
   `## Enablement` **Effects** section (what enabling changes, what stays empty, what is retained
   if disabled). Say that all are off by default and the owner chooses;
@@ -107,6 +112,9 @@ undecided tool on.
   steps in each chosen tool's `## Enablement`: config, folds, indexes, checks.
 - Do not hand-create an area, generated view, or any user record. Empty generated areas/views
   created by the documented enablement commands are allowed; user records are not.
+- Do not create, fill or index a handbook page during setup. An absent handbook area or zero
+  pages is valid; the required handbook needs no enabling and no empty generated views to be
+  legal. Reading its routes (when present) is part of the contract, not a setup record.
 - Set the host binding first and keep the session honest; if it is unresolved, stop before
   applying and explain what remains. Do not enable a session-dependent capability and pretend it
   works.
@@ -124,9 +132,11 @@ Use read-only verification; never create a synthetic record or persona to prove 
 2. Run `python tools/tools.py spec`; it must contain exactly the chosen tools in canonical order,
    with no disabled optional tool.
 3. Run `python tools/tools.py state read`; an empty state is valid.
-4. Run each enabled tool's `## Enablement` **Verify** commands and read their observable result.
-5. Run `python tools/tools.py check`; it must exit 0. Never edit generated views to make it pass.
-6. For an enabled tool that owns personas or leases, confirm the owner knows the session is
+4. Run `python tools/tools.py handbook check`; an absent area is valid and must report no
+   problem. Never create a page to make this pass.
+5. Run each enabled tool's `## Enablement` **Verify** commands and read their observable result.
+6. Run `python tools/tools.py check`; it must exit 0. Never edit generated views to make it pass.
+7. For an enabled tool that owns personas or leases, confirm the owner knows the session is
    anonymous until a persona is assumed; do not create or assume one unless the owner asks
    through its lifecycle.
 
@@ -161,6 +171,8 @@ describe an unverified session as verified.
 - `spec` matches the chosen tools in canonical order; no disabled optional tool appears.
 - Each enabled tool's **Verify** result and `check` pass; no area exists for a tool that was never
   enabled (data from a tool disabled after use remains as its README describes).
+- The required handbook remains empty unless the owner asked for content; no handbook page was
+  created to prove setup, and any existing routes that applied were read.
 - No user record of any kind was created by setup; only documented empty generated areas/views
   may exist.
 - The owner knows what is enabled, what is empty, and how to disable each enabled tool.

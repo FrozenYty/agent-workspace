@@ -23,11 +23,11 @@ manifest (`stm = "stm.md"`); it is not a synonym for a protocol.
 
 | Tool | Posture | Protocol(s) |
 |---|---|---|
-| state | `protocols` | task, handoff, succession |
-| memory | `protocol.toml` | memory-entry |
-| identity | `protocol.toml` | lease |
 | handbook | `protocol.toml` | handbook-page |
-| host, check, tmp | `none` | — |
+| state | `protocols` | task, handoff, succession |
+| identity | `protocol.toml` | lease |
+| memory | `protocol.toml` | memory-entry |
+| host, check, tmp, update | `none` | — |
 
 A single-protocol tool needs no per-protocol module: its engine implements the protocol.
 A multi-protocol surface gives each protocol a module under `protocols/<protocol>/`. Engine

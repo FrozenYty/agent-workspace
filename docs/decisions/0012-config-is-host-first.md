@@ -5,6 +5,10 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Amended by later settings: `[tools.state]` carries `history_days` and `[tools.update]` carries
+> `source`; `tmp` and required `handbook` still have no tunable table. The rule that a table appears
+> only for a real setting is unchanged.
+
 ## Context
 
 The first config put `[host]` after repository and capability sections, and split optional

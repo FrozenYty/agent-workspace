@@ -3,7 +3,7 @@
 - **Status:** Superseded
 - **Date:** 2026-12-12
 - **Supersedes:** —
-- **Superseded by:** 0026
+- **Superseded by:** 0026, 0043
 
 ## Context
 

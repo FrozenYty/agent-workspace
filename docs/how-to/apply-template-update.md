@@ -50,13 +50,19 @@ Use the local, `from/` and `to/` trees to decide every conflict. A path belongs 
 | Category | Paths | Rule |
 |---|---|---|
 | template-owned | `tools/`, `tests/`, `docs/`, `.agents/skills/`, `.github/`, `README.md`, `AGENTS.md`, `LICENSE`, `.gitattributes`, `pytest.ini`, `VERSION` | Take `to/` changes; re-apply local template edits intentionally. `VERSION` is copied last. |
-| instance-owned | `config.toml`, `.agents/state/entries/`, optional areas (`.agents/handbook/`, `.agents/identity/`, `.agents/memory/`), `.agents/sessions.md`, `tmp/` | Never copy over. Merge `config.toml` by hand; keep local records and settings. |
+| instance-owned | `config.toml`, `.agents/state/entries/`, `.agents/handbook/` (pages, user files and its generated index/routes), optional areas (`.agents/identity/`, `.agents/memory/`), `.agents/sessions.md`, `tmp/` | Never copy over. Merge `config.toml` by hand; keep local records and settings. |
 | generated | state views such as `.agents/state/current.md` and `history.md`, tool indexes/views | Do not merge or hand-edit. Regenerate with the owning command. |
 | local-only | files that exist only because this instance added them | Keep them; take `to/` only if it adds the same path. |
 
 `.agents/state/README.md` and other policy pages under `docs/` are template-owned, but if this
 instance deliberately edited one, treat it as a conflict and merge it by hand. Do not copy a
 template README over a locally owned decision without reading it.
+
+A template change may make an optional tool required and retire its enablement switch (ADR 0043
+did this for handbook). Remove the legacy `[tools.<name>] enabled` block from local `config.toml`;
+keep the existing area, pages and files, and treat its generated views as generated and
+instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
+check now always runs; an existing empty or absent area stays valid.
 
 ## Merge
 
@@ -83,8 +89,8 @@ template README over a locally owned decision without reading it.
    python -B -m pytest
    ```
 
-   Pytest is required when code or tests changed; it is the reference suite, so run it in a
-   pristine copy or as the owner's procedure requires.
+   Pytest is required when code or tests changed; it is the reference suite and normalizes a
+   temporary copy, so it can run from the configured checkout or as the owner's procedure requires.
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text

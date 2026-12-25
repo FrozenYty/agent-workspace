@@ -1,9 +1,10 @@
-"""The first end-to-end journey: a fully enabled instance relays one task.
+"""The first end-to-end journey: a full instance relays one task.
 
-The fixture explicitly enables every optional tool to exercise the whole stack; the template
-default remains off and this is not a recommendation. Setup follows the manual specialization
-path and each owner README's Enablement steps. No model, network or live workspace is involved;
-the session binding uses a custom environment variable to prove the instance's own host facts.
+The fixture enables the remaining optional tools (identity and memory) to exercise the whole
+stack; handbook is required and starts empty. The template default remains off for the optional
+tools and this is not a recommendation. Setup follows the manual specialization path and each
+optional owner README's Enablement steps. No model, network or live workspace is involved; the
+session binding uses a custom environment variable to prove the instance's own host facts.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ SESSION_A = "session-a"
 SESSION_B = "session-b"
 SESSION_ENV = "E2E_SESSION_ID"
 SESSIONS = (SESSION_A, SESSION_B)
-EXPECTED_TOOLS = ["host", "check", "state", "tmp", "update", "handbook", "identity", "memory"]
+EXPECTED_TOOLS = ["host", "check", "handbook", "state", "tmp", "update", "identity", "memory"]
 TASK_TITLE = "Relay the first e2e task"
 HANDBOOK_TITLE = "Relay policy"
 HANDBOOK_KEY = "relay"
@@ -82,14 +83,15 @@ def _specialize(workspace: Path) -> None:
     assert not (workspace / ".agents" / "identity").exists()
     assert not (workspace / ".agents" / "memory").exists()
     _ok(_run(workspace, "check"), "baseline check")
-    assert _spec_names(workspace) == ["host", "check", "state", "tmp", "update"]
+    assert _spec_names(workspace) == ["host", "check", "handbook", "state", "tmp", "update"]
+    empty_handbook = _ok(_run(workspace, "handbook", "list"), "empty handbook list")
+    assert "routes: 0" in empty_handbook.stdout
 
     config = workspace / "config.toml"
     text = config.read_text(encoding="utf-8")
     replacements = {
         'name = "generic"': 'name = "e2e relay"',
         'session_env = "WORKSPACE_SESSION_ID"': f'session_env = "{SESSION_ENV}"',
-        "[tools.handbook]\nenabled = false": "[tools.handbook]\nenabled = true",
         "[tools.identity]\nenabled = false": "[tools.identity]\nenabled = true",
         "[tools.memory]\nenabled = false": "[tools.memory]\nenabled = true",
     }
@@ -98,8 +100,7 @@ def _specialize(workspace: Path) -> None:
         text = text.replace(old, new, 1)
     config.write_text(text, encoding="utf-8", newline="\n")
 
-    _ok(_run(workspace, "handbook", "index"), "handbook index")
-    _ok(_run(workspace, "handbook", "check"), "handbook check")
+    _ok(_run(workspace, "handbook", "check"), "empty handbook check")
     _ok(_run(workspace, "state", "fold"), "state fold")
     _ok(_run(workspace, "identity", "fold"), "identity fold")
     _ok(_run(workspace, "state", "check"), "state check")

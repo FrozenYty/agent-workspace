@@ -12,18 +12,22 @@ description of it, including this page, and **done means a check that can fail**
    follow `docs/how-to/start.md` first; optional-tool policy is
    `docs/reference/optional-tools.md`.
 2. Run `python tools/tools.py state read`. Read the current view and any hand-off before writing.
-3. Run `python tools/tools.py spec` to see the commands enabled in this instance. Run
+3. Read `.agents/handbook/routes.md` when it exists and open each active page whose `when`
+   applies to the work you are about to do, before acting. This is a required read step; an
+   absent routes file means no local policy is registered. Do not author a page merely to
+   satisfy it; handbook content is owner-owned.
+4. Run `python tools/tools.py spec` to see the commands enabled in this instance. Run
    `python tools/tools.py check` before you change anything, so a pre-existing failure is not
    attributed to your work.
-4. Use `.agents/skills/` when a task matches a method. A skill is self-contained; optional
+5. Use `.agents/skills/` when a task matches a method. A skill is self-contained; optional
    capabilities are checked in its `Before you start` section, not assumed. A skill may check
    `spec`; it never enables a tool.
-5. Read `docs/reference/host-facts.md` before changing host configuration, and
+6. Read `docs/reference/host-facts.md` before changing host configuration, and
    `docs/how-to/specialize.md` before making a new instance.
-6. Before using an area, read its owning tool's README and current view; `docs/reference/roles.md`
+7. Before using an area, read its owning tool's README and current view; `docs/reference/roles.md`
    and the table below map owners to areas. Optional tools may be disabled; do not assume one is
    present, and do not create its area or a substitute.
-7. For a template update, `python tools/tools.py update status` is an explicit read-only network
+8. For a template update, `python tools/tools.py update status` is an explicit read-only network
    query, not part of `check`. `update download` writes only `tmp/cache/update/`; merging from
    the `from/` and `to/` snapshots is Agent-owned, and `VERSION` changes last. Follow
    [apply a template update](docs/how-to/apply-template-update.md).
@@ -35,10 +39,15 @@ description of it, including this page, and **done means a check that can fail**
   another session's record.
 - Put each artifact in the area that owns it (see the table below and `docs/reference/roles.md`);
   each owner README defines what belongs there. Do not use another tool's area as a substitute.
+- Durable local facts, policies and files belong in `.agents/handbook/`; disposable task material
+  belongs in `tmp/scratch`, and tool caches in `tmp/cache/<tool>/`. Never use a handbook page as
+  scratch or treat `tmp/` as a durable record.
 - Before creating a file, name its owner and deterministic location from the table below. A
   temporary probe is still a file: create a `tmp/scratch` entry for work that belongs in the
-  workspace, or use the system temporary directory when it must not enter it; never write directly
-  into `tmp/` or the repository root.
+  workspace, or use the system temporary directory only when it must not enter it; never write
+  directly into `tmp/` or the repository root. Harness-owned runtime temp (snapshots, spill files,
+  sandbox private temp) is not workspace scratch: do not redirect it into `tmp/`, and do not clean
+  it with `tmp` commands. See [ADR 0044](docs/decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md).
 - Read a tool's current view before acting on its records. A lease is not a knowledge store; when
   a tool owns personas or leases, read its current view before assuming, releasing or taking over.
 - A generated view is read, not edited. Run the owning command.
@@ -59,9 +68,9 @@ not tools.
 
 | Area | Holds | Availability |
 |---|---|---|
-| `.agents/state/` | current work truth and its generated views | always |
-| `tmp/` | managed disposable work: `scratch/` entries via `tmp scratch new` and tool-owned caches/probes under `cache/<tool>/`; root holds only `index.md` and kind dirs | always |
-| `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key | optional |
+| `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key; routes are read at Start; empty is valid | required |
+| `.agents/state/` | current work truth and its generated views | required |
+| `tmp/` | managed disposable work: `scratch/` entries via `tmp scratch new` and tool-owned caches/probes under `cache/<tool>/`; root holds only `index.md` and kind dirs | required |
 | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed; not a knowledge store | optional |
 | `.agents/memory/` | evidence-backed reusable claims with review | optional |
 | `.agents/skills/` | one self-contained method per directory | always |
@@ -84,6 +93,9 @@ Do not leave a stray file at the repository root. The root is authored-only (plu
   checks the package contract.
 - No cache or probe beside source. Python bytecode is never written; tool-owned caches and
   transient probes live under `tmp/cache/<tool>/`. The repository root is authored-only.
+- Handbook is required, but its content is owner-authored: an absent area or zero pages is valid,
+  and setup or update never creates a page. Keep durable local facts, policies and files there;
+  scratch, drafts, downloads and generated caches stay in `tmp/`.
 - Optional tools are off by default and enabled only by the owner's explicit choice; never infer
   consent from a task, role, silence, or earlier setup. A disabled optional tool contributes no
   commands and no checks; a tool that was never enabled has no area, and disabling does not delete

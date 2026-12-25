@@ -5,6 +5,10 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Fixture amended by [ADR 0043](0043-handbook-is-required-and-its-routes-are-read-before-work.md):
+> normalization also removes the owner-authored handbook area and any legacy handbook enablement
+> block; the remaining optional tools are identity and memory.
+
 ## Context
 
 The reference behavior suite copied the checkout into a temporary directory. On the template that

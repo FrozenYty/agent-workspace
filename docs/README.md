@@ -27,6 +27,7 @@ lives, and every owner document or reference owns its exact rule.
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
 | look up a skill's evaluation cases | [reference/skill-evals/](reference/skill-evals/) |
 | look up a local fact or policy | [../tools/handbook/README.md](../tools/handbook/README.md) |
+| read the required local routes before acting | [../AGENTS.md](../AGENTS.md) |
 | add or change a protocol or its STM | [reference/protocol.md](reference/protocol.md) |
 | add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
 | author or change memory kinds, sources and entries | [reference/memory-protocol.md](reference/memory-protocol.md) |
@@ -46,6 +47,8 @@ shape without reading all of it, start with:
 - [0032 — Onboarding is generic and optional is owner choice](decisions/0032-onboarding-is-generic-and-optional-is-owner-choice.md)
 - [0040 — State protocols own their semantics](decisions/0040-state-protocols-own-their-semantics.md)
 - [0041 — Template releases use annotated SemVer tags and Agent-merged snapshots](decisions/0041-template-releases-use-annotated-semver-tags-and-agent-merged-snapshots.md)
+- [0043 — Handbook is required and its routes are read before work](decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md)
+- [0044 — Harness runtime temp stays outside the workspace](decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md)
 
 ## Type directories
 

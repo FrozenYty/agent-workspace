@@ -1,7 +1,7 @@
 # agent-workspace
 
 A checkout-run workspace for you and your AI assistant: durable records of current work,
-optional tool-owned areas, disposable scratch, and the checks that keep the tree honest. It is
+tool-owned areas, disposable scratch, and the checks that keep the tree honest. It is
 a workbench and a record of experience, not a Python package or a service.
 
 > **Using an AI assistant?** Copy the [prompt below](#start-with-your-ai-assistant) into it; the
@@ -46,17 +46,18 @@ name. The table is the map; each owner README is the manual.
 |---|---|---|---|
 | host | required (foundation) | — | filesystem, clock, session and advisory-lock ports |
 | check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols, skills and the session registry |
+| handbook | required | `.agents/handbook/` | local facts, policies and files, self-registered by key; routes are read at start; empty is valid |
 | state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views; reads the session registry for references |
 | tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
 | update | required | — | template release status and snapshot downloads under `tmp/cache/update`; never merges |
-| handbook | optional | `.agents/handbook/` | local facts, policies and files, self-registered by key |
 | identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |
 | memory | optional | `.agents/memory/` | evidence-backed reusable claims with review, citations and recall checklists |
 
 The `Area` column identifies the tools that own an area; tools without one are infrastructure.
 Optional tools are off by default. Whether to enable one is entirely the owner's choice; the
 assistant offers each one and never infers, preselects, or decides. The policy, discovery rules,
-and enablement contract are in [optional-tools.md](docs/reference/optional-tools.md).
+and enablement contract are in [optional-tools.md](docs/reference/optional-tools.md). Handbook is
+not one of those choices: it is always available, starts empty, and its pages remain owner-authored.
 
 ## Start with your AI assistant
 
@@ -76,7 +77,9 @@ The assistant checks the checkout, explains the tools and each optional tool's e
 your choices one at a time, and applies only what you explicitly choose. It does not enable an
 optional tool from a task description, create sample records or personas, install operating
 system or harness software, add a git remote, write secrets, or commit/push without your request.
-You can skip optional tools or say "default" and enable them later.
+You can skip optional tools or say "default" and enable them later. The required handbook starts
+with no area or pages; setup never authors a page for you. Add local facts and policies when you
+have them, and readers consult its routes before acting.
 
 ## Run it manually
 
@@ -97,9 +100,9 @@ python tools/tools.py update status
 instance. `check` is the structural gate. For the manual setup steps (host facts, optional tools,
 verification), follow [specialize.md](docs/how-to/specialize.md). The examples use
 `python tools/tools.py`; `workspace` is an internal identifier generated views print, not a
-command to run. Python bytecode is never written by the tools; runtime scratch lives in `tmp/`,
-and tool-owned caches and probes live under `tmp/cache/<tool>/`. The repository root is
-authored-only: nothing generated belongs there.
+command to run. Python bytecode is never written by the tools; workspace runtime scratch lives in
+`tmp/`, and tool-owned caches and probes live under `tmp/cache/<tool>/`. Harness-owned runtime temp
+stays outside the workspace. The repository root is authored-only: nothing generated belongs there.
 
 `update status` is an explicit, read-only network query about template releases; it is not part
 of `check`. `update download` writes only `tmp/cache/update/`; the template source is
@@ -137,7 +140,8 @@ appropriate; follow `docs/how-to/apply-template-update.md`."
 
 ## For maintainers
 
-The behavior suite belongs to the reference template, not to a configured workspace:
+The behavior suite is the reference behavior gate. It normalizes a temporary copy of the
+checkout, so it can run on the template or on a configured workspace:
 
 ```text
 python -m pip install -r tests/requirements.txt
@@ -146,9 +150,10 @@ python -B tools/tools.py check
 ```
 
 `check` is the structural gate over the current tree; pytest is the reference implementation's
-behavior gate and assumes a pristine copy. A configured workspace only needs `check` (and the
-owner-README checks named by its optional tools). CI runs both gates on the template. Design
-reasons are in [docs/explanation/philosophy.md](docs/explanation/philosophy.md) and
+behavior gate and resets instance-owned configuration and records only in its temporary copy. A
+configured workspace can run both; it needs `check` for its own configuration and records. CI
+runs both gates on the template. Design reasons are in
+[docs/explanation/philosophy.md](docs/explanation/philosophy.md) and
 [tool-design.md](docs/explanation/tool-design.md); decisions are in [docs/decisions/](docs/decisions/).
 
 ## License

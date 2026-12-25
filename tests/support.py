@@ -75,6 +75,11 @@ def _set_config_value(text: str, section: str, key: str, value: str) -> str:
     return text[: match.start()] + block + text[match.end() :]
 
 
+def _remove_config_block(text: str, section: str) -> str:
+    pattern = re.compile(rf"(?ms)^\[{re.escape(section)}\]\s*\n.*?(?=^\[|\Z)")
+    return pattern.sub("", text)
+
+
 def normalize_reference(root: Path) -> None:
     """Reset instance-owned configuration and data so the reference suite sees template defaults."""
     optionals = optional_tools(root)
@@ -85,12 +90,18 @@ def normalize_reference(root: Path) -> None:
     text = _set_config_value(text, "repo", "command", '"workspace"')
     for tool in optionals:
         text = _set_config_value(text, f"tools.{tool}", "enabled", "false")
+    # handbook became required in ADR 0043; older specializations may still carry its switch.
+    text = _remove_config_block(text, "tools.handbook")
     config.write_text(text, encoding="utf-8", newline="\n")
 
     for tool in optionals:
         area = root / ".agents" / tool
         if area.is_dir():
             shutil.rmtree(area)
+
+    handbook = root / ".agents" / "handbook"
+    if handbook.is_dir():
+        shutil.rmtree(handbook)
 
     entries = root / ".agents" / "state" / "entries"
     if entries.is_dir():

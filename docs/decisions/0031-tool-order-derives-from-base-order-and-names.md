@@ -5,6 +5,10 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Amended by [ADR 0043](0043-handbook-is-required-and-its-routes-are-read-before-work.md):
+> handbook is now required, so the canonical order is `host`, `check`, `handbook`, `state`, `tmp`,
+> `update`, `identity`, `memory`. The derivation rule is unchanged.
+
 ## Context
 
 The workspace has a canonical tool order: `host`, `check`, `state`, `tmp`, `handbook`,

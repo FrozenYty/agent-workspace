@@ -17,6 +17,7 @@ agent-workspace/
 ├── .agents/                 the agent's own areas
 │   ├── sessions.md          workspace session registry (check-owned contract; kernel writes)
 │   ├── skills/              self-contained method packages
+│   ├── handbook/            owner-authored local facts and policies (empty/absent is valid)
 │   ├── state/               records of what is true now
 │   └── <optional areas>/    created by their owning commands after enabling
 ├── tools/                   programs, source only
@@ -24,10 +25,10 @@ agent-workspace/
 │   ├── lib.py               shared record, ID and view helpers
 │   ├── host/                foundation tool
 │   ├── check/               aggregate check
+│   ├── handbook/            required local knowledge tool
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
 │   ├── update/              template release status and snapshot downloads
-│   ├── handbook/            optional local knowledge tool
 │   ├── identity/            optional identity tool
 │   └── memory/              optional memory tool
 ├── tests/                   reference behavior suite: unit, integration, e2e
@@ -35,9 +36,11 @@ agent-workspace/
 └── tmp/                     runtime scratch and tool output, gitignored, never backed up
 ```
 
-The public template seeds no optional area. An optional area appears only after its
-tool is enabled and its owning command runs; disabling the tool does not delete an
-existing area. See [optional-tools.md](optional-tools.md) and the owner READMEs.
+The public template seeds no optional area and no handbook content. Handbook is required but
+its area may be absent or have zero pages; it appears only when its owner authors or indexes
+pages. An optional area appears only after its tool is enabled and its owning command runs;
+disabling the tool does not delete an existing area. See [optional-tools.md](optional-tools.md)
+and the owner READMEs.
 
 ## Layers
 
@@ -45,7 +48,7 @@ existing area. See [optional-tools.md](optional-tools.md) and the owner READMEs.
 host            filesystem, clock, environment, session (+ advisory lock)
 lib / kernel    shared record and session-registry helpers, discovery, manifest validation, dispatch
 tools           discovered from tools/*/tool.toml (current map: the Tools table below)
-areas           state, tmp, and optional tool-owned areas (current map: the Tools table)
+areas           handbook, state, tmp, and optional tool-owned areas (current map: the Tools table)
 ```
 
 `host` imports the standard library only and knows no workspace record, identity
@@ -96,10 +99,10 @@ reference and owner README.
 |---|---|---|
 | host | Base ports: filesystem, clock, environment, session, advisory lock | [tools/host/README.md](../../tools/host/README.md) |
 | check | Aggregate check; docs, cache, protocol/STM, skill and session-registry contracts | [tools/check/README.md](../../tools/check/README.md) |
+| handbook | Required local facts, policies and files; single `handbook-page` protocol; empty is valid | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | State records, protocol adapters and views; reads the session registry for references | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | update | Template release status and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
-| handbook | Optional self-registering local knowledge; single `handbook-page` protocol | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | identity | Optional persona cards and session lease; single `lease` protocol; anonymous until assumed | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 
@@ -111,6 +114,10 @@ area, a state record or a generated view; the file `.agents/sessions.md` is its 
 
 ## Optionality
 
+- Handbook is required, not optional: its tool, commands and protocol are always discovered. Its
+  content is owner-authored, so an absent area or zero pages is valid and setup never creates a
+  page. See [tools/handbook/README.md](../../tools/handbook/README.md) and
+  [ADR 0043](../decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md).
 - `optional = true` in a tool manifest means the kernel skips it unless
   `[tools.<name>].enabled` is true. Optional enablement is the owner's explicit choice; see
   [optional-tools.md](optional-tools.md).
@@ -127,10 +134,15 @@ area, a state record or a generated view; the file `.agents/sessions.md` is its 
 | Class | Examples | Tracked | Mutability |
 |---|---|---|---|
 | authored policy | `README.md`, ADRs, docs | yes | reviewed |
-| authored record | state entries, identity cards, lease entries, memory entries, handbook pages, recall checklists, NOTE, ledgers, the workspace session registry, other tool-authored records | yes | append or in-place with history |
+| authored record | state entries, identity cards, lease entries, memory entries, handbook pages, recall checklists, ledgers, the workspace session registry, other tool-authored records | yes | append or in-place with history |
 | generated view | `current.md`, `history.md`, `index.md`, `routes.md`, `retired.md` and other owner-generated views | yes | regenerated by the tool |
-| runtime scratch | `tmp/scratch`, `tmp/index.md` | no | disposable |
+| runtime scratch | `tmp/scratch/` (including its `NOTE.md`), `tmp/index.md` | no | disposable |
 | tool output | `tmp/cache/<tool>/` — caches, probes, logs | no | tool-owned; delete freely |
+
+Harness-owned runtime temp (for example DSH change snapshots, spill files and sandbox private
+temp) is not a workspace file class: it lives outside the checkout and is owned and cleaned by
+the harness or OS, never by `tmp` commands. See
+[ADR 0044](../decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md).
 
 ## Cross-cutting contracts
 
@@ -150,4 +162,6 @@ area, a state record or a generated view; the file `.agents/sessions.md` is its 
 
 `python tools/tools.py check` is the green gate for a checkout; `python tools/tools.py spec` is
 the interface listing.
-`pytest` is the reference implementation's behavior gate and assumes a pristine template.
+`pytest` is the reference implementation's behavior gate; it normalizes a temporary copy and can
+run on a configured checkout as well as the template. See
+[ADR 0036](../decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).

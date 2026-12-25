@@ -19,6 +19,8 @@ ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit whe
 NUMBERED_H2 = re.compile(r"^## \d+\.")
 ROUTER = DOCS / "README.md"
 README = lib.ROOT / "README.md"
+AGENTS = lib.ROOT / "AGENTS.md"
+HANDBOOK_ROUTES = ".agents/handbook/routes.md"
 
 
 def problems() -> list[str]:
@@ -75,7 +77,47 @@ def _navigation_problems() -> list[str]:
             )
     if README.exists() and "docs/README.md" not in README.read_text(encoding="utf-8", errors="replace"):
         found.append("README.md: ROUTE-2 the root README must link the docs router")
+    if AGENTS.exists():
+        agents_text = AGENTS.read_text(encoding="utf-8", errors="replace")
+        start = agents_text.split("## Start", 1)[1] if "## Start" in agents_text else ""
+        start = start.split("\n## ", 1)[0]
+        steps = _numbered_steps(start)
+        route_steps = [step for step in steps if HANDBOOK_ROUTES in step]
+        if not route_steps:
+            found.append(
+                f"AGENTS.md: ROUTE-3 Start must require reading {HANDBOOK_ROUTES}"
+            )
+        elif not any(_required_route_step(step) for step in route_steps):
+            found.append(
+                f"AGENTS.md: ROUTE-3 the Start step for {HANDBOOK_ROUTES} must read it as a "
+                "required step before acting"
+            )
     return found
+
+
+def _numbered_steps(text: str) -> list[str]:
+    steps: list[str] = []
+    current: list[str] | None = None
+    for line in text.splitlines():
+        match = re.match(r"^\d+\.\s+(.*)$", line)
+        if match:
+            if current is not None:
+                steps.append(" ".join(current))
+            current = [match.group(1).strip()]
+        elif current is not None and line.strip() and not line.startswith("## "):
+            current.append(line.strip())
+    if current is not None:
+        steps.append(" ".join(current))
+    return steps
+
+
+def _required_route_step(step: str) -> bool:
+    text = step.lower()
+    return (
+        text.startswith("read ")
+        and "before acting" in text
+        and "required read step" in text
+    )
 
 
 def _subject_problems() -> list[str]:

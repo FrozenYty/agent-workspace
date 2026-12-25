@@ -14,9 +14,9 @@ pytest            reference behavior in a normalized temporary copy
 
 `check` verifies structure and contracts for the current checkout, including its instance-owned
 configuration, records and optional areas. `pytest` verifies what the CLI does in a reference tree:
-each test copies the checkout to a temporary directory, then resets instance-owned configuration
+the fixture copies the checkout to a temporary directory, then resets instance-owned configuration
 and data in that copy to template defaults. Tools, tests, docs and skills remain as checked out.
-The fixture never writes to the real workspace.
+The fixture never writes to the real workspace. Pure unit tests skip the copy and subprocess.
 
 A configured workspace can run both. A pytest failure points at reference tools, tests, docs,
 skills or the fixture rather than at the instance's configuration or records; use `check` for the
@@ -28,6 +28,8 @@ current instance.
 
 - host name `generic`, session environment `WORKSPACE_SESSION_ID`, repository command `workspace`;
 - optional tools disabled and their `.agents/<tool>` areas removed;
+- the owner-authored handbook area removed and any legacy `[tools.handbook]` enablement block
+  removed; handbook remains available as a required, empty tool;
 - state entries cleared and the generated views folded;
 - session registry rows cleared.
 
@@ -38,12 +40,15 @@ specialization enables or creates it explicitly in its temporary copy.
 ## Optional tools and the normalized baseline
 
 Normalization disables optional tools only as a deterministic starting baseline for the reference
-suite; it does not remove enabled coverage. The optional-tool tests enable their tool explicitly,
+suite; it does not remove enabled coverage. Handbook is required and is cleared to its legal empty
+state just like state records are cleared. The optional-tool tests enable their tool explicitly,
 `tests/integration/workflows/test_optional_combinations.py` covers enabled combinations, and
-[`tests/e2e/test_full_instance_relay.py`](e2e/test_full_instance_relay.py) enables every optional
-tool and runs the final `check`. [`tests/integration/instance/test_optional_gating.py`](integration/instance/test_optional_gating.py)
-covers the disabled default. A user's particular enabled configuration is verified by `check`,
-not by running the reference suite against the live instance.
+[`tests/e2e/test_full_instance_relay.py`](e2e/test_full_instance_relay.py) enables the remaining
+optional tools (identity and memory) and runs the final `check`.
+[`tests/integration/instance/test_optional_gating.py`](integration/instance/test_optional_gating.py)
+covers the disabled default, required handbook visibility and absent areas. A user's particular
+enabled configuration is verified by `check`, not by running the reference suite against the live
+instance. ADR 0043 records the required-handbook fixture change.
 
 ## Layout
 
@@ -89,10 +94,10 @@ or harness behavior; live agent behavior belongs to
 not as a CI gate. See [ADR 0033](../docs/decisions/0033-e2e-is-a-deterministic-instance-relay.md).
 
 The first e2e, `tests/e2e/test_full_instance_relay.py`, specializes a temporary copy with all
-optional tools explicitly enabled, then relays one task across two sessions with independent task
-and handoff records, persona succession, memory search/use and a handbook policy page, ending in
-a green `check`.
-Enabling all optional tools is a fixture choice for coverage, not the template default or a
+remaining optional tools explicitly enabled, then relays one task across two sessions with
+independent task and handoff records, persona succession, memory search/use and a handbook policy
+page, ending in a green `check`. Handbook is required baseline and starts empty; enabling the
+remaining optional tools is a fixture choice for coverage, not the template default or a
 recommendation.
 
 E2E rules:

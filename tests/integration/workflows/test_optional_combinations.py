@@ -16,6 +16,7 @@ def test_identity_enabled_memory_disabled(workspace):
     fill_card(workspace, identity)
 
     visible = tool_names(workspace)
+    assert "handbook" in visible
     assert "identity" in visible
     assert "memory" not in visible
     assert not (workspace / ".agents" / "memory").exists()
