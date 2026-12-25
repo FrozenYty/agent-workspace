@@ -18,15 +18,12 @@ from pathlib import Path
 import lib
 
 ROOT = lib.ROOT
-VERSION_FILE = ROOT / "VERSION"
 CACHE_ROOT = ROOT / "tmp" / "cache" / "update"
 MERGE_GUIDE = "docs/how-to/apply-template-update.md"
 GIT_TIMEOUT = 120
 
-SEMVER_RE = re.compile(
-    r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
-    r"(?:-(?P<prerelease>[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
-)
+# One tag contract for display/spec validation and release selection.
+SEMVER_RE = lib.VERSION_TAG_RE
 PEELED = "^{}"
 
 
@@ -77,12 +74,7 @@ def _parse_version(value: str) -> Version:
 
 
 def _local_version(ctx) -> Version:
-    if not ctx.host.fs.exists(VERSION_FILE):
-        raise lib.UsageError("VERSION is missing at the workspace root")
-    text = ctx.host.fs.read_text(VERSION_FILE).strip()
-    if not text or "\n" in text or "\r" in text:
-        raise lib.UsageError("VERSION must contain one vMAJOR.MINOR.PATCH[-prerelease] tag")
-    return _parse_version(text)
+    return _parse_version(lib.read_version_tag())
 
 
 def _source(ctx) -> str:

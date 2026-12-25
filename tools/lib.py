@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+VERSION_FILE = ROOT / "VERSION"
 HOST_DIR = Path(__file__).resolve().parent / "host"
 if str(HOST_DIR) not in sys.path:
     sys.path.insert(0, str(HOST_DIR))
@@ -25,6 +26,10 @@ import host_core as host_module  # noqa: E402  (the host port has no workspace i
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+VERSION_TAG_RE = re.compile(
+    r"^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-(?P<prerelease>[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
+)
 STAMP_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 ID_SUFFIX_RE = re.compile(r"^[A-Z0-9]{3}\d{8}T\d{6}Z([0-9A-Z]{4})$")
 SUFFIX_BASE = len(ALPHABET)
@@ -58,6 +63,39 @@ def root_command(config: dict) -> str:
         return config["repo"]["command"]
     except KeyError as exc:  # pragma: no cover - configuration is validated upstream
         raise UsageError("config.toml: [repo].command is required") from exc
+
+
+def read_version_tag(path: Path | None = None) -> str:
+    """Read the one local version record: root ``VERSION``, an annotated SemVer tag.
+
+    The tag keeps its leading ``v``. ``display_version`` is the bare SemVer spelling used
+    by the command surface. ``update`` uses the same reader so version display, spec,
+    and release comparison cannot drift from the file or from one another.
+    """
+    source = path or VERSION_FILE
+    try:
+        text = source.read_text(encoding="utf-8").strip()
+    except FileNotFoundError as exc:
+        raise UsageError("VERSION is missing at the workspace root") from exc
+    except (OSError, UnicodeError) as exc:
+        raise UsageError(f"VERSION cannot be read: {exc}") from exc
+    if not text or "\n" in text or "\r" in text:
+        raise UsageError("VERSION must contain one vMAJOR.MINOR.PATCH[-prerelease] tag")
+    match = VERSION_TAG_RE.fullmatch(text)
+    if match is None:
+        raise UsageError(f"version {text!r} is not a vMAJOR.MINOR.PATCH[-prerelease] tag")
+    prerelease = match.group("prerelease")
+    if prerelease and any(
+        part.isdigit() and len(part) > 1 and part.startswith("0")
+        for part in prerelease.split(".")
+    ):
+        raise UsageError(f"version {text!r} has a leading zero in a prerelease identifier")
+    return text
+
+
+def display_version(path: Path | None = None) -> str:
+    """Return the version for ``--version`` and ``spec.version``: the root tag without ``v``."""
+    return read_version_tag(path)[1:]
 
 
 def canonical_tool_order(metadata: dict[str, tuple[int | None, bool]]) -> list[str]:

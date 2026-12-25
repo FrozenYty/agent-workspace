@@ -16,9 +16,6 @@ if str(TOOLS_DIR) not in sys.path:
 
 import lib  # noqa: E402  (path is prepared above)
 
-VERSION = "0.1.0"
-
-
 @dataclass
 class Command:
     path: tuple[str, ...]
@@ -162,7 +159,7 @@ def discover(config: dict) -> dict[str, Tool]:
 
 
 def spec(config: dict, tools: dict[str, Tool], only: str | None = None) -> dict:
-    result: dict = {"root": lib.root_command(config), "version": VERSION, "tools": []}
+    result: dict = {"root": lib.root_command(config), "version": lib.display_version(), "tools": []}
     for name, tool in tools.items():
         if only is not None and name != only:
             continue
@@ -248,11 +245,11 @@ def dispatch(ctx: Context, tool: Tool, rest: list[str], command: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    if argv and argv[0] in ("--version", "version"):
-        print(f"workspace {VERSION}")
-        return 0
     command = "workspace"
     try:
+        if argv and argv[0] in ("--version", "version"):
+            print(f"workspace {lib.display_version()}")
+            return 0
         config = lib.load_config()
         command = lib.root_command(config)
         tools = discover(config)

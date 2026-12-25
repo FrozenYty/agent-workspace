@@ -50,7 +50,30 @@ def _add_tool(workspace, name: str, *, optional: bool = False, base_order: int |
 def test_version_is_printed_without_loading_tools(workspace):
     result = run_ws(workspace, "--version", session=None)
     assert result.ok, result.stderr
-    assert result.stdout.strip() == "workspace 0.1.0"
+    version = (workspace / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
+    assert result.stdout.strip() == f"workspace {version}"
+
+
+def test_version_surfaces_follow_the_root_version_file(workspace):
+    (workspace / "VERSION").write_text("v0.7.3-rc.2\n", encoding="utf-8")
+    result = run_ws(workspace, "--version", session=None)
+    assert result.ok, result.stderr
+    assert result.stdout.strip() == "workspace 0.7.3-rc.2"
+    spec = run_ws(workspace, "spec", session=None)
+    assert spec.ok, spec.stderr
+    assert json.loads(spec.stdout)["version"] == "0.7.3-rc.2"
+
+
+def test_version_surfaces_report_a_missing_or_invalid_version(workspace):
+    path = workspace / "VERSION"
+    for value in (None, "v0.1", "v0.1.0-01"):
+        if value is None:
+            path.unlink()
+        else:
+            path.write_text(value + "\n", encoding="utf-8")
+        result = run_ws(workspace, "--version", session=None)
+        assert result.returncode == 2
+        assert "version" in result.stderr.lower()
 
 
 def test_help_lists_core_tools_and_session(workspace):
@@ -67,7 +90,7 @@ def test_spec_has_version_and_tools(workspace):
     assert result.ok, result.stderr
     data = json.loads(result.stdout)
     assert data["root"] == "workspace"
-    assert data["version"] == "0.1.0"
+    assert data["version"] == (workspace / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
     names = {entry["name"] for entry in data["tools"]}
     assert {"check", "host", "state", "tmp", "update"} <= names
     assert "identity" not in names
