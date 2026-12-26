@@ -110,7 +110,7 @@ That check never contacts the network, inspects tags or touches the cache.
   `git tag -a vX.Y.Z -m "..."`, and pushing the tag. GitHub Releases are optional and are not
   read by this tool.
 
-The template is currently `v0.1.1`.
+The template is currently `v0.2.0`.
 
 ## Merge is Agent-owned
 

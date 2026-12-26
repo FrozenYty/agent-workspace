@@ -62,8 +62,8 @@ command list.
 
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
 --version`, `python tools/tools.py version` and `spec.version` read that file through
-`lib.display_version()` and report the tag without its leading `v` (for example `0.1.1` for
-`VERSION` `v0.1.1`). `update status` reads the same file and keeps the tag spelling. No code
+`lib.display_version()` and report the tag without its leading `v` (for example `0.2.0` for
+`VERSION` `v0.2.0`). `update status` reads the same file and keeps the tag spelling. No code
 constant or second version file is maintained; a missing or invalid `VERSION` is a usage error
 on these surfaces. The display rule is [ADR 0042](../docs/decisions/0042-version-surfaces-read-the-root-version.md).
 
