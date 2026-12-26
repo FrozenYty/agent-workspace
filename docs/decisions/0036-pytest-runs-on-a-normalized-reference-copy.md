@@ -8,6 +8,11 @@
 > Fixture amended by [ADR 0043](0043-handbook-is-required-and-its-routes-are-read-before-work.md):
 > normalization also removes the owner-authored handbook area and any legacy handbook enablement
 > block; the remaining optional tools are identity and memory.
+>
+> Execution amended by [ADR 0045](0045-inject-the-workspace-root-and-run-tests-in-process.md):
+> tools run in-process against the normalized copy by default; real subprocesses cover only the
+> entry/process contract; the fixture keeps `tests/` (docs link into it) and skips `.github/`.
+> The normalized-copy and normalization rules remain in force.
 
 ## Context
 

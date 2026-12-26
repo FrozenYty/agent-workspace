@@ -5,17 +5,36 @@ from __future__ import annotations
 import re
 import sys
 sys.dont_write_bytecode = True
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
 import lib
 
-AREA = lib.ROOT / ".agents" / "memory"
-ENTRIES = AREA / "entries"
-USES = AREA / "uses.md"
-RECALLS = AREA / "recalls"
-INDEX = AREA / "index.md"
-RETIRED_VIEW = AREA / "retired.md"
+
+@dataclass(frozen=True)
+class Paths:
+    """Workspace locations owned by memory, resolved from one root at call time."""
+
+    area: Path
+    entries: Path
+    uses: Path
+    recalls: Path
+    index: Path
+    retired: Path
+
+
+def paths(root: Path) -> Paths:
+    area = Path(root) / ".agents" / "memory"
+    return Paths(
+        area=area,
+        entries=area / "entries",
+        uses=area / "uses.md",
+        recalls=area / "recalls",
+        index=area / "index.md",
+        retired=area / "retired.md",
+    )
+
 
 FIELDS = (
     "kinds",
@@ -40,8 +59,8 @@ LINK_RE = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
 
 
-def today() -> date:
-    return lib.host().clock.today()
+def today(engine) -> date:
+    return engine.host.clock.today()
 
 
 def parse_date(value: str) -> date:
@@ -63,13 +82,14 @@ def parse_triggers(value: str | None) -> list[str]:
     return [item.strip() for item in value.split("|") if item.strip()]
 
 
-def scan_all() -> tuple[list[dict], list[str]]:
-    fs = lib.host().fs
-    if not fs.exists(ENTRIES):
+def scan_all(engine) -> tuple[list[dict], list[str]]:
+    fs = engine.fs
+    entries = engine.paths.entries
+    if not fs.exists(entries):
         return [], []
     records: list[dict] = []
     problems: list[str] = []
-    for path in sorted(fs.list_dir(ENTRIES)):
+    for path in sorted(fs.list_dir(entries)):
         if path.suffix != ".md":
             continue
         try:
@@ -88,8 +108,8 @@ def scan_all() -> tuple[list[dict], list[str]]:
     return records, problems
 
 
-def load_all() -> list[dict]:
-    records, problems = scan_all()
+def load_all(engine) -> list[dict]:
+    records, problems = scan_all(engine)
     if problems:
         raise lib.UsageError(problems[0])
     return records
@@ -212,7 +232,7 @@ def evidence_text(entry: dict, engine) -> str:
     return "\n\n".join(chunk for chunk in chunks if chunk)
 
 
-def _link_problems(entry: dict) -> list[str]:
+def _link_problems(entry: dict, engine) -> list[str]:
     problems: list[str] = []
     where = entry["path"].name
     fence: str | None = None
@@ -240,7 +260,7 @@ def _link_problems(entry: dict) -> list[str]:
                 continue
             candidate = (entry["path"].parent / raw).resolve()
             try:
-                candidate.relative_to(lib.ROOT.resolve())
+                candidate.relative_to(engine.root.resolve())
             except ValueError:
                 problems.append(f"{where}: REF-2 link escapes the repository: {target}")
                 continue
@@ -249,14 +269,14 @@ def _link_problems(entry: dict) -> list[str]:
     return problems
 
 
-def save(entry: dict) -> None:
+def save(entry: dict, engine) -> None:
     entry["body"] = entry["body"].rstrip() + "\n"
     entry["title"] = h1_of(entry)
-    lib.host().fs.write_text_atomic(entry["path"], lib.render_markdown(entry["fm"], entry["body"]))
+    engine.fs.write_text_atomic(entry["path"], lib.render_markdown(entry["fm"], entry["body"]))
 
 
-def find(name: str) -> dict:
-    for entry in load_all():
+def find(name: str, engine) -> dict:
+    for entry in load_all(engine):
         if entry["name"] == name:
             return entry
     raise lib.UsageError(f"memory: no entry {name!r}")
@@ -303,7 +323,7 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
         problems.append(f"{where}: SHAPE-2 H1 date must be YYYY-MM-DD")
     else:
         try:
-            if parse_date(date_value) > today():
+            if parse_date(date_value) > today(engine):
                 problems.append(f"{where}: SHAPE-2 H1 date is in the future")
         except lib.UsageError:
             problems.append(f"{where}: SHAPE-3 H1 date must be YYYY-MM-DD")
@@ -363,13 +383,13 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
             problems.append(f"{where}: SHAPE-1 {field} must be YYYY-MM-DD or null")
         elif value is not None:
             try:
-                if parse_date(value) > today():
+                if parse_date(value) > today(engine):
                     problems.append(f"{where}: SHAPE-1 {field} is in the future")
             except lib.UsageError:
                 problems.append(f"{where}: SHAPE-1 {field} must be a valid date")
     if verified_by is not None and not SESSION_RE.match(str(verified_by)):
         problems.append(f"{where}: SHAPE-1 verified_by must be session-...")
-    elif verified_by is not None and str(verified_by) not in lib.read_session_ledger(lib.host()):
+    elif verified_by is not None and str(verified_by) not in lib.read_session_ledger(engine.host):
         problems.append(f"{where}: REF-1 verified_by {verified_by!r} is not in the session registry")
 
     parts = body_parts(body)
@@ -418,10 +438,10 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
                 if not re.search(check["pattern"], evidence):
                     problems.append(f"{where}: SHAPE-3 {check['message']}")
 
-    problems.extend(_link_problems(entry))
+    problems.extend(_link_problems(entry, engine))
     if "<!-- fill:" in body:
         problems.append(f"{where}: SHAPE-3 body contains a fill placeholder")
-    size = lib.host().fs.stat(entry["path"]).size
+    size = engine.fs.stat(entry["path"]).size
     maximum = int(engine.config.get("tools", {}).get("memory", {}).get("max_entry_bytes", 0))
     if maximum and size > maximum:
         problems.append(f"{where}: SHAPE-4 entry is {size} bytes; max is {maximum}")
@@ -430,7 +450,7 @@ def problems(entry: dict, engine, due: bool) -> list[str]:
         anchor = verified_on or date_value
         if anchor:
             try:
-                age = (today() - parse_date(anchor)).days
+                age = (today(engine) - parse_date(anchor)).days
             except lib.UsageError:
                 age = 0
             review_days = int(engine.config.get("tools", {}).get("memory", {}).get("review_days", 0))

@@ -114,7 +114,7 @@ def handle(engine, verb: str, argv: list[str]) -> int:
         root = _root(engine)
         engine.fs.mkdir(root)
         for _ in range(100):
-            value = lib.new_id("SCR", int(engine.config["ids"]["prefix_length"]), root)
+            value = engine.new_id("SCR", int(engine.config["ids"]["prefix_length"]), root)
             if not engine.fs.exists(root / value):
                 break
         else:

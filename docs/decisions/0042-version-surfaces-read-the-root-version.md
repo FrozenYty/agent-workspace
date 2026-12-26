@@ -5,6 +5,10 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Helper spelling updated by [ADR 0045](0045-inject-the-workspace-root-and-run-tests-in-process.md):
+> `read_version_tag(path)` / `display_version(path)` take an explicit VERSION path; the root-bound
+> kernel and update tool supply `<ctx.root>/VERSION`. The version-record decision is unchanged.
+
 ## Context
 
 ADR 0041 made the root `VERSION` file the only local version record and introduced the `update`
@@ -20,15 +24,15 @@ it the same way the update tool does, and fail visibly when it is missing or mal
 
 ## Decision
 
-- Remove the code constant. `tools/lib.py` owns `VERSION_TAG_RE`, `read_version_tag()` and
-  `display_version()`: they read the root `VERSION`, accept one annotated SemVer tag line
+- Remove the code constant. `tools/lib.py` owns `VERSION_TAG_RE`, `read_version_tag(path)` and
+  `display_version(path)`: they read the given workspace `VERSION`, accept one annotated SemVer tag line
   (`vMAJOR.MINOR.PATCH[-prerelease]`, including the prerelease leading-zero rule), and return the
   tag or its display form without the leading `v`.
 - `python tools/tools.py --version`, `python tools/tools.py version` and `spec.version` read
-  `VERSION` through `lib.display_version()`; they report bare SemVer (`0.1.1`) while the file and
+  the root `VERSION` through `lib.display_version(<root>/VERSION)`; they report bare SemVer (`0.1.1`) while the file and
   `update status` keep the tag spelling (`v0.1.1`). `--version` still runs before config and tool
   loading; missing or invalid `VERSION` exits 2 with the workspace error instead of a traceback.
-- `tools/update/update.py` uses the same tag regex and reader (`lib.read_version_tag()`), then
+- `tools/update/update.py` uses the same tag regex and reader (`lib.read_version_tag(<root>/VERSION)`), then
   parses the returned tag for SemVer ordering. Release comparison, the displayed version and
   `spec.version` cannot disagree about the version value.
 - Tests derive the expected display from the workspace's `VERSION` instead of hard-coding `0.1.0`.

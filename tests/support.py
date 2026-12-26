@@ -2,17 +2,26 @@
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import stat
 import tomllib
+from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT / "tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+import kernel  # noqa: E402  (path is prepared above)
+
 VIEW_LINE = re.compile(
     r"^- \[[a-z]+\] [A-Z0-9]{20,} — .+ · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$"
 )
@@ -25,7 +34,9 @@ def assert_view_line(line: str) -> None:
 def _ignore(directory: str, names: list[str]) -> set[str]:
     ignored = {name for name in names if name in {".git", "__pycache__", ".pytest_cache"}}
     if Path(directory) == ROOT:
-        ignored.add("tmp")
+        # The fixture should not copy live scratch or CI metadata; docs link into
+        # tests/, so the suite must stay in the normalized workspace copy.
+        ignored.update({"tmp", ".github"})
     return ignored
 
 
@@ -49,6 +60,60 @@ def copy_workspace(destination: Path) -> Path:
     shutil.copytree(ROOT, target, ignore=IGNORE)
     normalize_reference(target)
     return target
+
+
+class ReferenceWorkspace:
+    """A normalized baseline plus an in-place reset between tests.
+
+    Pytest's per-test ``tmp_path`` still isolates per-test data; the shared behavior
+    workspace is reset to the exact normalized bytes before and after every use. This
+    avoids recreating ~200 files for every test while preserving a fresh logical
+    workspace and much less filesystem churn on Windows.
+    """
+
+    def __init__(self, root: Path):
+        self.root = root
+        self._dirs: set[Path] = set()
+        self._files: dict[Path, bytes] = {}
+        for path in sorted(root.rglob("*")):
+            relative = path.relative_to(root)
+            if path.is_symlink():
+                continue
+            if path.is_dir():
+                self._dirs.add(relative)
+            elif path.is_file():
+                self._files[relative] = path.read_bytes()
+
+    def _clear_tree(self) -> None:
+        for path in sorted(self.root.rglob("*"), key=lambda item: len(item.parts), reverse=True):
+            relative = path.relative_to(self.root)
+            try:
+                if path.is_symlink() or path.is_file():
+                    if relative not in self._files:
+                        try:
+                            path.chmod(stat.S_IWRITE | stat.S_IREAD)
+                        except OSError:
+                            pass
+                        path.unlink()
+                elif path.is_dir() and relative not in self._dirs:
+                    path.rmdir()
+            except OSError:
+                # A later pass still has a chance after its children are handled.
+                pass
+
+    def reset(self) -> None:
+        self._clear_tree()
+        for relative in sorted(self._dirs, key=lambda item: len(item.parts)):
+            (self.root / relative).mkdir(parents=True, exist_ok=True)
+        for relative, expected in self._files.items():
+            target = self.root / relative
+            try:
+                current = target.read_bytes()
+            except OSError:
+                current = None
+            if current != expected:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(expected)
 
 
 def optional_tools(root: Path) -> list[str]:
@@ -104,8 +169,10 @@ def normalize_reference(root: Path) -> None:
         shutil.rmtree(handbook)
 
     entries = root / ".agents" / "state" / "entries"
+    had_entries = entries.is_dir() and any(entries.iterdir())
     if entries.is_dir():
         shutil.rmtree(entries)
+    if had_entries:
         folded = run_ws(root, "state", "fold", session=None)
         if not folded.ok:
             raise AssertionError(f"fixture: state fold failed: {folded.stderr}")
@@ -122,6 +189,8 @@ def run_ws(
     *args: str,
     session: str | None = "session-test",
     env: dict[str, str] | None = None,
+    real_cli: bool = False,
+    cwd: Path | None = None,
 ) -> Result:
     child_env = dict(os.environ)
     child_env.update(
@@ -130,23 +199,24 @@ def run_ws(
             "PYTHONDONTWRITEBYTECODE": "1",
         }
     )
-    command = [sys.executable, "-B"]
-    if os.environ.get("WS_COVERAGE") == "1":
-        coverage_root = ROOT / "tmp" / "cache" / "coverage"
-        coverage_root.mkdir(parents=True, exist_ok=True)
-        child_env["COVERAGE_FILE"] = str(coverage_root / ".coverage")
-        child_env["COVERAGE_RCFILE"] = str(ROOT / "tests" / "coverage.ini")
-        command.extend(["-m", "coverage", "run", "--parallel-mode"])
-    command.extend(["tools/tools.py", *args])
     if session is None:
         child_env.pop("WORKSPACE_SESSION_ID", None)
     else:
         child_env["WORKSPACE_SESSION_ID"] = session
     if env:
         child_env.update(env)
+    if not real_cli:
+        out = io.StringIO()
+        err = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            returncode = kernel.Kernel(root, env=child_env).run(list(args))
+        return Result(tuple(args), returncode, out.getvalue(), err.getvalue())
+    command = [sys.executable, "-B"]
+    entry = Path(root).resolve() / "tools" / "tools.py"
+    command.extend([str(entry), *args])
     completed = subprocess.run(
         command,
-        cwd=root,
+        cwd=str(Path(cwd).resolve() if cwd is not None else Path(root).resolve()),
         env=child_env,
         capture_output=True,
         text=True,

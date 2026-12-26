@@ -1,12 +1,15 @@
-"""Shared helpers for the workspace tools; host-specific code lives in tools/host/.
+"""Pure shared helpers for the workspace tools; host-specific code lives in tools/host/.
 
-Session-registry storage helpers live here: the kernel registers sessions, the check tool owns
-the cross-area contract and reports registry problems, and tools read the registry for their
-session references. The lock is the kernel writer's runtime under tmp/cache/kernel/.
+This module owns no workspace root, host or mutable process state. Root-bound helpers
+take the explicit ``ctx.host``; session-registry storage uses the root carried by that
+host. The kernel writes the registry, the check tool owns its contract, and tools read
+it for session references.
 """
 
 from __future__ import annotations
 
+import hashlib
+import importlib.util
 import json
 import re
 import secrets
@@ -15,14 +18,6 @@ sys.dont_write_bytecode = True
 import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-VERSION_FILE = ROOT / "VERSION"
-HOST_DIR = Path(__file__).resolve().parent / "host"
-if str(HOST_DIR) not in sys.path:
-    sys.path.insert(0, str(HOST_DIR))
-
-import host_core as host_module  # noqa: E402  (the host port has no workspace imports)
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
@@ -35,6 +30,30 @@ ID_SUFFIX_RE = re.compile(r"^[A-Z0-9]{3}\d{8}T\d{6}Z([0-9A-Z]{4})$")
 SUFFIX_BASE = len(ALPHABET)
 SUFFIX_MAX = SUFFIX_BASE**4 - 1
 SUFFIX_WINDOW = 4096
+
+# Imported code is immutable for a test process; workspace data is always read fresh.
+# Keying by source content lets identical tool code serve many temporary roots while an
+# edited executable still reloads. No config, manifest or record is cached here.
+_CODE_CACHE: dict[tuple[str, str], object] = {}
+
+
+def load_code_module(module_name: str, path: Path) -> object:
+    """Load Python code by content, independent of the workspace root it came from."""
+    resolved = Path(path).resolve()
+    digest = hashlib.sha256(resolved.read_bytes()).hexdigest()
+    key = (module_name, digest)
+    cached = _CODE_CACHE.get(key)
+    if cached is not None:
+        sys.modules[module_name] = cached
+        return cached
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    if spec is None or spec.loader is None:
+        raise UsageError(f"cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    _CODE_CACHE[key] = module
+    return module
 
 
 class WorkspaceError(Exception):
@@ -53,11 +72,6 @@ class Refused(WorkspaceError):
     exit_code = 3
 
 
-def load_config() -> dict:
-    with (ROOT / "config.toml").open("rb") as handle:
-        return tomllib.load(handle)
-
-
 def root_command(config: dict) -> str:
     try:
         return config["repo"]["command"]
@@ -65,14 +79,14 @@ def root_command(config: dict) -> str:
         raise UsageError("config.toml: [repo].command is required") from exc
 
 
-def read_version_tag(path: Path | None = None) -> str:
+def read_version_tag(path: Path) -> str:
     """Read the one local version record: root ``VERSION``, an annotated SemVer tag.
 
     The tag keeps its leading ``v``. ``display_version`` is the bare SemVer spelling used
     by the command surface. ``update`` uses the same reader so version display, spec,
     and release comparison cannot drift from the file or from one another.
     """
-    source = path or VERSION_FILE
+    source = Path(path)
     try:
         text = source.read_text(encoding="utf-8").strip()
     except FileNotFoundError as exc:
@@ -93,7 +107,7 @@ def read_version_tag(path: Path | None = None) -> str:
     return text
 
 
-def display_version(path: Path | None = None) -> str:
+def display_version(path: Path) -> str:
     """Return the version for ``--version`` and ``spec.version``: the root tag without ``v``."""
     return read_version_tag(path)[1:]
 
@@ -149,8 +163,6 @@ def protocol_commands(manifest_path: Path, handlers: dict[tuple[str, ...], objec
     return commands
 
 
-SESSIONS = ROOT / ".agents" / "sessions.md"
-SESSION_LOCK = ROOT / "tmp" / "cache" / "kernel" / "sessions.lock"
 SESSION_LOCK_TIMEOUT = 5.0
 SESSION_ROWS = (
     "# Sessions",
@@ -162,28 +174,36 @@ SESSION_ROWS = (
 SESSION_ROW_RE = re.compile(r"^\| `([^`]+)` \| (\S+) \|$")
 
 
-def read_session_rows(host_obj=None) -> list[tuple[str, str]]:
-    host_obj = host_obj or host()
-    if not host_obj.fs.exists(SESSIONS):
+def _sessions_file(host_obj) -> Path:
+    return host_obj.fs.root / ".agents" / "sessions.md"
+
+
+def _session_lock_file(host_obj) -> Path:
+    return host_obj.fs.root / "tmp" / "cache" / "kernel" / "sessions.lock"
+
+
+def read_session_rows(host_obj) -> list[tuple[str, str]]:
+    sessions = _sessions_file(host_obj)
+    if not host_obj.fs.exists(sessions):
         return []
     rows: list[tuple[str, str]] = []
-    for line in host_obj.fs.read_text(SESSIONS).splitlines():
+    for line in host_obj.fs.read_text(sessions).splitlines():
         match = SESSION_ROW_RE.match(line.strip())
         if match:
             rows.append((match.group(1), match.group(2)))
     return rows
 
 
-def read_session_ledger(host_obj=None) -> dict[str, str]:
+def read_session_ledger(host_obj) -> dict[str, str]:
     return dict(read_session_rows(host_obj))
 
 
-def session_ledger_problems(host_obj=None) -> list[str]:
-    host_obj = host_obj or host()
-    if not host_obj.fs.exists(SESSIONS):
+def session_ledger_problems(host_obj) -> list[str]:
+    sessions = _sessions_file(host_obj)
+    if not host_obj.fs.exists(sessions):
         return ["sessions.md: the ledger is missing"]
     problems: list[str] = []
-    text = host_obj.fs.read_text(SESSIONS)
+    text = host_obj.fs.read_text(sessions)
     if not is_english(text):
         problems.append("sessions.md: LANG-1 the ledger is not English")
     previous: datetime | None = None
@@ -223,8 +243,9 @@ def _append_session(host_obj, session: str) -> None:
     rows = read_session_rows(host_obj)
     if any(existing == session for existing, _ in rows):
         return
-    if host_obj.fs.exists(SESSIONS):
-        text = host_obj.fs.read_text(SESSIONS)
+    sessions = _sessions_file(host_obj)
+    if host_obj.fs.exists(sessions):
+        text = host_obj.fs.read_text(sessions)
     else:
         text = "\n".join(SESSION_ROWS) + "\n"
     if text and not text.endswith("\n"):
@@ -241,40 +262,27 @@ def _append_session(host_obj, session: str) -> None:
                 "sessions.md: first_seen would move backwards from "
                 f"{rows[-1][1]} to {now}; check the host clock"
             )
-    host_obj.fs.write_text_atomic(SESSIONS, text + _session_row(session, now) + "\n")
+    host_obj.fs.write_text_atomic(sessions, text + _session_row(session, now) + "\n")
 
 
 def ensure_session(host_obj, session: str) -> None:
     if not session:
         return
-    try:
-        with host_obj.lock.exclusive(SESSION_LOCK, timeout=SESSION_LOCK_TIMEOUT):
-            _append_session(host_obj, session)
-    except host_module.HostUnavailable as exc:
-        raise WorkspaceError(f"sessions.md: {exc}") from exc
-
-
-def session_id(config: dict) -> str | None:
-    return host(config).session.id
-
-
-def host(config: dict | None = None) -> host_module.Host:
-    if config is None:
-        config = load_config()
-    return host_module.current_or_build(ROOT, config.get("host", {}))
+    with host_obj.lock.exclusive(_session_lock_file(host_obj), timeout=SESSION_LOCK_TIMEOUT):
+        _append_session(host_obj, session)
 
 
 def now_stamp() -> str:
-    """The one writer: an RFC 3339 timestamp with the host's explicit offset."""
-    return host().clock.now_local()
+    """The plain wall-clock timestamp form used by standalone helpers and tests.
+
+    Workspace commands use ``ctx.now_stamp()`` so their host clock stays explicit.
+    """
+    return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 def now_utc() -> datetime:
-    return host().clock.now_utc()
-
-
-def write_text_atomic(path: Path, text: str) -> None:
-    host().fs.write_text_atomic(path, text)
+    """The plain UTC clock used by standalone ID helpers and tests."""
+    return datetime.now(timezone.utc)
 
 
 def parse_markdown(text: str) -> tuple[dict, str]:
@@ -496,13 +504,21 @@ class IdAllocator:
         return new_id(prefix, length, self.entries, reserved=self.reserved)
 
 
-def new_id(prefix: str, length: int, entries: Path, reserved: set[str] | None = None) -> str:
+def new_id(
+    prefix: str,
+    length: int,
+    entries: Path,
+    reserved: set[str] | None = None,
+    *,
+    now: datetime | None = None,
+    randbelow=None,
+) -> str:
     if len(prefix) != length:
         raise UsageError(f"id: prefix {prefix!r} is not {length} characters")
     existing = ids_in(entries)
     pending = set(reserved or ())
     stamps = [stamp for value in existing | pending if (stamp := id_timestamp(value))]
-    stamp = now_utc().strftime("%Y%m%dT%H%M%SZ")
+    stamp = (now or now_utc()).strftime("%Y%m%dT%H%M%SZ")
     if stamps and stamp < max(stamps):
         stamp = max(stamps)
     used = [
@@ -515,7 +531,7 @@ def new_id(prefix: str, length: int, entries: Path, reserved: set[str] | None = 
     if low > SUFFIX_MAX:
         raise WorkspaceError("id: the four-character suffix space is exhausted for this second; retry in the next second")
     cap = min(low + SUFFIX_WINDOW - 1, SUFFIX_MAX)
-    value = low + secrets.randbelow(cap - low + 1)
+    value = low + (randbelow or secrets.randbelow)(cap - low + 1)
     candidate = f"{prefix}{stamp}{suffix_text(value)}"
     if candidate in existing or candidate in pending:
         raise WorkspaceError("id: allocated a duplicate candidate; retry")

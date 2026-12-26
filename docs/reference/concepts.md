@@ -12,6 +12,7 @@ a question.
 | owner / AI assistant | The owner chooses; the assistant reads, acts and reports. The assistant does not infer consent. | [start](../how-to/start.md) |
 | session | One harness run identified by the session binding; the workspace session registry records it. | [host facts](host-facts.md) |
 | tool | A program discovered from `tools/*/tool.toml` and invoked through `python tools/tools.py <tool>`. `spec` lists the enabled surface. | [roles](roles.md) |
+| kernel / context | The root-bound runtime and the per-invocation view passed to handlers/checks. Tools obtain their workspace root, config, host and time from `ctx`; nothing is a module-level workspace global. | [architecture](architecture.md), [tool design](../explanation/tool-design.md) |
 | area | A durable directory owned by one tool, such as `.agents/state/`, `.agents/handbook/` or `tmp/`. Infrastructure tools such as `host`, `check` and `update` own no area. | [roles](roles.md) |
 | record | A Markdown file with frontmatter owned by a protocol; its frontmatter and events are authoritative. | [roles](roles.md) |
 | protocol / STM | A stateful record contract (protocol) and its state transition matrix (STM). `task`, `handoff` and `succession` are state protocols; `protocol = "none"` means no record lifecycle. | [protocol](protocol.md), [state protocol](state-protocol.md) |

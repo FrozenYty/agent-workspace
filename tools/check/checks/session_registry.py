@@ -9,6 +9,6 @@ sys.dont_write_bytecode = True
 import lib
 
 
-def problems() -> list[str]:
+def problems(ctx) -> list[str]:
     """Return registry problems; the single row/order implementation lives in lib."""
-    return lib.session_ledger_problems()
+    return lib.session_ledger_problems(ctx.host)

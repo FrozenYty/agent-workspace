@@ -52,19 +52,20 @@ def _citation_table(text: str) -> tuple[list[dict], list[str]]:
     return rows, problems
 
 
-def citation_rows() -> list[dict]:
-    fs = lib.host().fs
-    if not fs.exists(entry_mod.USES):
+def citation_rows(engine) -> list[dict]:
+    fs = engine.fs
+    uses = engine.paths.uses
+    if not fs.exists(uses):
         return []
-    rows, _ = _citation_table(fs.read_text(entry_mod.USES))
+    rows, _ = _citation_table(fs.read_text(uses))
     return rows
 
 
-def citation_stats() -> tuple[dict[str, int], dict[str, int]]:
+def citation_stats(engine) -> tuple[dict[str, int], dict[str, int]]:
     counts: dict[str, int] = {}
     last: dict[str, int] = {}
     seen: set[tuple[str, str, str]] = set()
-    for row in citation_rows():
+    for row in citation_rows(engine):
         name = row["entry"]
         if not name:
             continue
@@ -81,17 +82,17 @@ def citation_stats() -> tuple[dict[str, int], dict[str, int]]:
     return counts, last
 
 
-def citation_counts() -> dict[str, int]:
-    return citation_stats()[0]
+def citation_counts(engine) -> dict[str, int]:
+    return citation_stats(engine)[0]
 
 
-def cited_by_session(session: str) -> set[str]:
-    return {row["entry"] for row in citation_rows() if row["session"] == session and row["entry"]}
+def cited_by_session(engine, session: str) -> set[str]:
+    return {row["entry"] for row in citation_rows(engine) if row["session"] == session and row["entry"]}
 
 
-def find_citation(entry: str, session: str, decision: str) -> dict | None:
+def find_citation(engine, entry: str, session: str, decision: str) -> dict | None:
     key = citation_key(entry, session, decision)
-    for row in citation_rows():
+    for row in citation_rows(engine):
         if citation_key(row["entry"], row["session"], row["decision"]) == key:
             return row
     return None
@@ -113,7 +114,7 @@ def tags(engine, kinds: list[str]) -> str:
 
 
 def render_index(engine, entries: list[dict]) -> str:
-    counts, last = citation_stats()
+    counts, last = citation_stats(engine)
     active = [item for item in entries if item["fm"].get("status") in ("candidate", "verified")]
     active.sort(key=lambda item: rank_key(item, counts, last))
     lines = [
@@ -128,7 +129,7 @@ def render_index(engine, entries: list[dict]) -> str:
 
 
 def render_retired(engine, entries: list[dict]) -> str:
-    counts, last = citation_stats()
+    counts, last = citation_stats(engine)
     retired = [item for item in entries if item["fm"].get("status") == "retired"]
     retired.sort(key=lambda item: rank_key(item, counts, last))
     retired.sort(key=lambda item: item["fm"].get("retired_on") or "", reverse=True)
@@ -147,10 +148,11 @@ def render_retired(engine, entries: list[dict]) -> str:
 
 
 def write_views(engine, entries: list[dict]) -> None:
-    fs = lib.host().fs
-    fs.mkdir(entry_mod.AREA)
-    fs.write_text_atomic(entry_mod.INDEX, render_index(engine, entries))
-    fs.write_text_atomic(entry_mod.RETIRED_VIEW, render_retired(engine, entries))
+    fs = engine.fs
+    paths = engine.paths
+    fs.mkdir(paths.area)
+    fs.write_text_atomic(paths.index, render_index(engine, entries))
+    fs.write_text_atomic(paths.retired, render_retired(engine, entries))
 
 
 def _search_line(item: dict, queries: list[str]) -> str:
@@ -172,9 +174,9 @@ def _search_line(item: dict, queries: list[str]) -> str:
 
 def search(engine, words: list[str]) -> tuple[list[dict], dict[str, int]]:
     queries = [word.casefold() for word in words if word]
-    counts, last = citation_stats()
+    counts, last = citation_stats(engine)
     hits: list[dict] = []
-    for item in sorted(entry_mod.load_all(), key=lambda value: rank_key(value, counts, last)):
+    for item in sorted(entry_mod.load_all(engine), key=lambda value: rank_key(value, counts, last)):
         haystack = "\n".join(
             [
                 item["name"],
@@ -205,23 +207,25 @@ def uses_header() -> str:
     )
 
 
-def append_citation(date_value: str, name: str, session: str, decision: str, evidence: str) -> None:
-    fs = lib.host().fs
-    if not fs.exists(entry_mod.USES):
-        fs.mkdir(entry_mod.AREA)
-        fs.write_text_atomic(entry_mod.USES, uses_header())
-    text = fs.read_text(entry_mod.USES).rstrip() + "\n"
+def append_citation(engine, date_value: str, name: str, session: str, decision: str, evidence: str) -> None:
+    fs = engine.fs
+    uses = engine.paths.uses
+    if not fs.exists(uses):
+        fs.mkdir(engine.paths.area)
+        fs.write_text_atomic(uses, uses_header())
+    text = fs.read_text(uses).rstrip() + "\n"
     text += f"| {date_value} | {name} | {session} | {decision} | {evidence} |\n"
-    fs.write_text_atomic(entry_mod.USES, text)
+    fs.write_text_atomic(uses, text)
 
 
 def uses_problems(engine, entries: list[dict]) -> list[str]:
-    fs = lib.host().fs
-    if not fs.exists(entry_mod.USES):
+    fs = engine.fs
+    uses = engine.paths.uses
+    if not fs.exists(uses):
         return []
-    rows, problems = _citation_table(fs.read_text(entry_mod.USES))
+    rows, problems = _citation_table(fs.read_text(uses))
     names = {item["name"] for item in entries}
-    sessions = lib.read_session_ledger(lib.host())
+    sessions = lib.read_session_ledger(engine.host)
     seen: dict[tuple[str, str, str], int] = {}
     for row in rows:
         prefix = f"uses.md: line {row['line']}"
@@ -243,7 +247,7 @@ def uses_problems(engine, entries: list[dict]) -> list[str]:
                 except lib.UsageError:
                     problems.append(f"{prefix}: SHAPE-1 citation row date must be a valid date")
                 else:
-                    if parsed > entry_mod.today():
+                    if parsed > entry_mod.today(engine):
                         problems.append(f"{prefix}: SHAPE-1 citation row date is in the future")
         if row["entry"] and row["session"] and row["decision"]:
             key = citation_key(row["entry"], row["session"], row["decision"])
@@ -257,8 +261,8 @@ def uses_problems(engine, entries: list[dict]) -> list[str]:
     return problems
 
 
-def never_cited(entries: list[dict]) -> int:
-    counts = citation_counts()
+def never_cited(engine, entries: list[dict]) -> int:
+    counts = citation_counts(engine)
     return sum(
         1
         for item in entries

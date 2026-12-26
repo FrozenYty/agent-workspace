@@ -52,8 +52,9 @@ description of it, including this page, and **done means a check that can fail**
   a tool owns personas or leases, read its current view before assuming, releasing or taking over.
 - A generated view is read, not edited. Run the owning command.
 - One writer per generated file or shared scope. If you cannot separate two writes, sequence them.
-- Use the host for workspace files, time and session identity. Do not read the session environment
-  or replace workspace files directly.
+- Use the supplied `ctx`/host for workspace files, time and session identity; tools never create
+  module-level workspace state. Do not read the session environment or replace workspace files
+  directly.
 - Commit only when the request calls for it. Run `check` again after the final change; run pytest
   when behavior changed.
 - Record work that outlives the session with a hand-off through the state area. A successor must be
@@ -114,11 +115,17 @@ Always run:
 python tools/tools.py check
 ```
 
-When code or tests changed, also run:
+When code or tests changed, run the affected pytest targets. Run the full parallel suite:
 
 ```text
-python -B -m pytest
+python -B -m pytest -q -n 8
 ```
+
+for shared core/kernel/host/test-harness changes (`tools/kernel.py`, `tools/lib.py`, `tools/host/`,
+`tests/support.py`, `tests/conftest.py`, `pytest.ini`), local code/test conflicts or edits, and
+before a release. CI runs the full suite. For a template update, follow
+[apply a template update](docs/how-to/apply-template-update.md): a clean template-owned merge does
+not default to full pytest; changed tools get their targeted tests, and `check` always runs.
 
 `check` is the structural gate over the current tree. `pytest` is the reference implementation's
 behavior gate; a configured workspace that only changed config, records or skills does not need

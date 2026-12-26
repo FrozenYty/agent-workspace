@@ -20,6 +20,45 @@ example `identity_views.py` or `memory_entry.py` — so that the tool's top-leve
 collide with another tool's helper. A package directory is its own namespace; modules inside it,
 such as `check/checks/docs.py`, need no tool prefix.
 
+`tools/tools.py` is the thin process entry, `tools/kernel.py` is the root-bound kernel, and
+`tools/lib.py` is the pure shared-helper module. They are infrastructure, not tools: they have no
+manifest and no area.
+
+## Runtime and context
+
+The kernel is bound to one workspace root. The production entry resolves that root from the
+checkout; a test passes the root of its temporary copy. No workspace root, host, config, session
+or tool registry is a module global. The full rationale is
+[ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md).
+
+Handlers receive `ctx`; everything root- or host-bound comes from it:
+
+- `ctx.root` / `ctx.path(...)` — the workspace data root;
+- `ctx.config` — the freshly read config for this invocation;
+- `ctx.host` — the root-bound host ports (`fs`, `clock`, `env`, `session`, `lock`);
+- `ctx.session`, `ctx.tools`, `ctx.tool`;
+- `ctx.now_stamp()`, `ctx.now_utc()`, `ctx.new_id(...)` — host-clock/ID helpers.
+
+Rules for every tool and helper:
+
+- do not create module-level workspace paths (`ROOT`, `AREA`, `TMP_ROOT`, `DIR`, ...), import-time
+  workspace I/O or a cached host/config/session. `Path(__file__)` may locate only your own code
+  and code-owned Python helper imports;
+- read mutable contracts and data (manifests, protocols, STMs, kinds, sources, READMEs, docs,
+  records) through `ctx.root` at call time, not through `Path(__file__)`. The same imported code
+  serves different temporary roots in one process;
+- use `ctx.host`/`ctx.config`/`ctx.now_*`/`ctx.new_id` rather than `os.environ`, `Path.cwd()`,
+  `datetime.now()` or module-level state for workspace decisions. Do not change cwd or global env.
+  (A tool's own external-command adapter, such as `update`'s git runner, may still build its
+  subprocess environment; that is process plumbing, not workspace/session identity.)
+- pass `ctx` (or explicit host/root values) into helpers; helpers do not reach back to globals;
+- read current config/manifests/data on every invocation. Only imported Python code may be
+  cached (by source content); never cache workspace state between calls.
+
+The workspace checkout is the trusted code+data root for this template. This runtime seam is not
+a sandbox and does not support an untrusted-workspace server; those cases need a separate code
+root/effect policy.
+
 ## Adapter architecture
 
 A tool that grows capability is a **fixed engine plus discovered adapters**. The engine owns the
@@ -61,9 +100,9 @@ command list.
 ## Root version
 
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
---version`, `python tools/tools.py version` and `spec.version` read that file through
-`lib.display_version()` and report the tag without its leading `v` (for example `0.2.0` for
-`VERSION` `v0.2.0`). `update status` reads the same file and keeps the tag spelling. No code
+--version`, `python tools/tools.py version` and `spec.version` read that root file through the
+pure `lib.display_version(path)` helper and report the tag without its leading `v` (for example
+`0.2.0` for `VERSION` `v0.2.0`). `update status` reads the same file and keeps the tag spelling. No code
 constant or second version file is maintained; a missing or invalid `VERSION` is a usage error
 on these surfaces. The display rule is [ADR 0042](../docs/decisions/0042-version-surfaces-read-the-root-version.md).
 
@@ -130,7 +169,8 @@ protocol = "protocols"      several protocols: protocols/<name>/protocol.toml + 
 A tool module exports:
 
 - `HANDLERS: dict[tuple[str, ...], callable]` — static command handlers;
-- `extra_commands()` — optional adapter-discovered commands, if the tool has adapters;
+- `extra_commands(ctx)` — optional adapter-discovered commands, if the tool has adapters;
+- `spec(ctx)` — optional tool-specific spec additions;
 - `check(ctx) -> list[str]` — optional, read-only area checks.
 
 A command receives `(ctx, argv)` and returns an exit code. A handler that mutates must say so in its
@@ -142,6 +182,8 @@ the printed surface.
 - A tool may use `tools/lib.py` and the host through `ctx`; it does not import another tool's
   internals.
 - A tool never reads the session environment directly or replaces files directly. Use the host.
+- A tool has no ambient workspace state: root-bound paths, config and time come from `ctx`, and
+  module import has no workspace side effect. The runtime rules above are part of the contract.
 - Area rules live in the tool's `check(ctx)`. Repository-wide contracts belong under
   `tools/check/checks/`, not in a tool and not in `check.py`.
 - A tool that needs a new record type or evidence source adds an adapter directory with a manifest;
@@ -181,7 +223,9 @@ top-level `.cache`. See
 ## Adding a tool
 
 1. Create the directory, manifest, entry module and README.
-2. Add one handler per static command and `check(ctx)` if the tool owns area rules.
+2. Add one handler per static command and `check(ctx)` if the tool owns area rules. Follow the
+   runtime rules: take root/config/host/time from `ctx`, pass `ctx`/host into helpers, read mutable
+   contracts via `ctx.root`, and define no module-level workspace state.
 3. If the tool writes anything, declare every write location in its owner README and add a test
    that commands leave no residue outside them: durable output in its area, regenerable output
    under `tmp/cache/<tool>/`. The directory key is the tool name; no registry entry is needed.
@@ -196,7 +240,9 @@ top-level `.cache`. See
    rows in canonical order if it has them. If it owns an area, add a row to the `AGENTS.md` area
    table (manual today).
 8. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
-9. Add a behavior test when the new branch can fail.
+9. Add an in-process behavior test when the new branch can fail (see `tests/README.md`); a real
+   subprocess test is only for entry/process behavior. Tests must prove workspace data changes are
+   observed and that two roots do not leak when the tool has stateful caches.
 
 If the tool needs another tool's internals, the boundary is wrong: move the shared help into
 `lib`, or keep the capability in its owner. A one-off task, a document or a second spelling of an

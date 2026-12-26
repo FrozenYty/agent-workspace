@@ -13,13 +13,14 @@ if str(IDENTITY_MODULE_DIR) not in sys.path:
 import lib
 
 from identity_common import (
-    CURRENT,
-    ENTRIES,
-    HISTORY,
-    IDENTITY_DIR,
     SUC_RE,
     created,
+    current_view,
+    entries_dir,
     history_days,
+    history_view,
+    identity_dir,
+    protocol_path,
 )
 import identity_card as card
 import identity_lease as lease
@@ -45,41 +46,41 @@ def _first(argv: list[str]) -> str:
 
 
 def _require_card_valid(ctx, identity: str) -> dict:
-    record = card.load_card(identity)
-    schema = card.kind(ctx.config, str(record["fm"].get("kind", "")))
-    problems = card.problems(record, schema)
+    record = card.load_card(ctx, identity)
+    schema = card.kind(ctx, str(record["fm"].get("kind", "")))
+    problems = card.problems(ctx, record, schema)
     if problems:
         raise lib.Refused(f"identity: card {identity} is invalid; run identity check")
     return record
 
 
-def problems(config: dict) -> list[str]:
+def problems(ctx) -> list[str]:
     problems: list[str] = []
-    fs = lib.host().fs
-    if not fs.exists(IDENTITY_DIR):
+    fs = ctx.host.fs
+    if not fs.exists(identity_dir(ctx)):
         return ["identity: DECL-1 .agents/identity is missing"]
     try:
-        card.load_kinds(config)
-        schema = card.kind(config, "persona")
+        card.load_kinds(ctx)
+        schema = card.kind(ctx, "persona")
     except lib.UsageError as exc:
         return [f"identity: {exc}"]
     cards: list[dict] = []
     card_map: dict[str, dict] = {}
-    scanned_cards, card_parse_problems = card.scan_cards()
+    scanned_cards, card_parse_problems = card.scan_cards(ctx)
     problems.extend(card_parse_problems)
     for record in scanned_cards:
         cards.append(record)
         card_map[record["name"]] = record
-        problems.extend(card.problems(record, schema))
-    entries, lease_parse_problems = lease.scan_entries()
+        problems.extend(card.problems(ctx, record, schema))
+    entries, lease_parse_problems = lease.scan_entries(ctx)
     problems.extend(lease_parse_problems)
-    sessions = lib.read_session_ledger()
+    sessions = lib.read_session_ledger(ctx.host)
     for entry in entries:
-        problems.extend(lease.problems(entry, card_map, sessions))
+        problems.extend(lease.problems(ctx, entry, card_map, sessions))
     problems.extend(lease.relations(entries))
-    expected_current = views.render_current(cards, entries)
-    expected_history = views.render_history(entries, history_days(config))
-    for path, expected in ((CURRENT, expected_current), (HISTORY, expected_history)):
+    expected_current = views.render_current(ctx, cards, entries)
+    expected_history = views.render_history(ctx, entries, history_days(ctx.config))
+    for path, expected in ((current_view(ctx), expected_current), (history_view(ctx), expected_history)):
         if not fs.exists(path):
             problems.append(f"{path.name}: GEN-1 the view is missing; run identity fold")
         else:
@@ -97,12 +98,13 @@ def cmd_new(ctx, argv: list[str]) -> int:
     display = display.strip()
     if not display:
         raise lib.UsageError("identity new: --display must not be empty")
-    schema = card.kind(ctx.config, "persona")
-    fs = lib.host().fs
-    fs.mkdir(ENTRIES)
-    value = lib.new_id(schema.prefix, int(ctx.config["ids"]["prefix_length"]), ENTRIES)
-    fs.write_text_atomic(ENTRIES / f"{value}.md", card.card_text(display, schema))
-    views.fold(ctx.config)
+    schema = card.kind(ctx, "persona")
+    fs = ctx.host.fs
+    entries = entries_dir(ctx)
+    fs.mkdir(entries)
+    value = ctx.new_id(schema.prefix, int(ctx.config["ids"]["prefix_length"]), entries)
+    fs.write_text_atomic(entries / f"{value}.md", card.card_text(display, schema))
+    views.fold(ctx)
     print(value)
     return 0
 
@@ -110,8 +112,8 @@ def cmd_new(ctx, argv: list[str]) -> int:
 def cmd_list(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("identity list: takes no arguments")
-    latest = lease.latest_by_identity(lease.entries())
-    cards = card.all_cards()
+    latest = lease.latest_by_identity(lease.entries(ctx))
+    cards = card.all_cards(ctx)
     if not cards:
         print("identity: no identities")
         return 0
@@ -127,8 +129,8 @@ def cmd_list(ctx, argv: list[str]) -> int:
 def cmd_show(ctx, argv: list[str]) -> int:
     if len(argv) != 1:
         raise lib.UsageError("identity show: exactly one ID is required")
-    record = card.load_card(argv[0])
-    entry = lease.latest(record["name"])
+    record = card.load_card(ctx, argv[0])
+    entry = lease.latest(ctx, record["name"])
     print(f"ID: {record['name']}")
     print(f"Created: {created(record['name'])}")
     print(f"Display: {record['h1']}")
@@ -151,7 +153,7 @@ def cmd_assume(ctx, argv: list[str]) -> int:
     if not session:
         raise lib.UsageError("identity: [host].session_env is not set")
     _require_card_valid(ctx, identity)
-    entries = lease.entries()
+    entries = lease.entries(ctx)
     if lease.session_bound(session, entries):
         raise lib.Refused("identity assume: the current session already holds an identity")
     latest = lease.latest_by_identity(entries).get(identity)
@@ -166,8 +168,8 @@ def cmd_assume(ctx, argv: list[str]) -> int:
             raise lib.Refused("identity assume: succession does not match the latest release")
     elif succession and not SUC_RE.match(succession):
         raise lib.UsageError("identity assume: --succession must be a SUC ID")
-    lease.create(identity, None, session, succession, None)
-    views.fold(ctx.config)
+    lease.create(ctx, identity, None, session, succession, None)
+    views.fold(ctx)
     print(f"identity: assumed {identity} as {session}")
     return 0
 
@@ -180,7 +182,7 @@ def cmd_release(ctx, argv: list[str]) -> int:
     if not session:
         raise lib.UsageError("identity: [host].session_env is not set")
     _require_card_valid(ctx, identity)
-    latest = lease.latest(identity)
+    latest = lease.latest(ctx, identity)
     if latest is None or not latest["fm"].get("to"):
         raise lib.Refused("identity release: the identity is not active")
     if latest["fm"].get("to") != session:
@@ -189,8 +191,8 @@ def cmd_release(ctx, argv: list[str]) -> int:
     assert succession is not None
     if not SUC_RE.match(succession):
         raise lib.UsageError("identity release: --succession must be a SUC ID")
-    lease.create(identity, session, None, succession, None)
-    views.fold(ctx.config)
+    lease.create(ctx, identity, session, None, succession, None)
+    views.fold(ctx)
     print(f"identity: released {identity}")
     return 0
 
@@ -203,7 +205,7 @@ def cmd_takeover(ctx, argv: list[str]) -> int:
     if not session:
         raise lib.UsageError("identity: [host].session_env is not set")
     _require_card_valid(ctx, identity)
-    entries = lease.entries()
+    entries = lease.entries(ctx)
     if lease.session_bound(session, entries):
         raise lib.Refused("identity takeover: the current session already holds an identity")
     latest = lease.latest_by_identity(entries).get(identity)
@@ -219,8 +221,8 @@ def cmd_takeover(ctx, argv: list[str]) -> int:
     succession = _flag(argv, "succession", required=False)
     if succession and not SUC_RE.match(succession):
         raise lib.UsageError("identity takeover: --succession must be a SUC ID")
-    lease.create(identity, latest["fm"]["to"], session, succession, reason)
-    views.fold(ctx.config)
+    lease.create(ctx, identity, latest["fm"]["to"], session, succession, reason)
+    views.fold(ctx)
     print(f"identity: took over {identity}")
     return 0
 
@@ -229,8 +231,8 @@ def cmd_history(ctx, argv: list[str]) -> int:
     if len(argv) != 1:
         raise lib.UsageError("identity history: exactly one ID is required")
     identity = argv[0]
-    card.load_card(identity)
-    rows = [entry for entry in lease.entries() if entry["fm"].get("identity") == identity]
+    card.load_card(ctx, identity)
+    rows = [entry for entry in lease.entries(ctx) if entry["fm"].get("identity") == identity]
     if not rows:
         print("identity: no lease entries")
         return 0
@@ -243,7 +245,7 @@ def cmd_history(ctx, argv: list[str]) -> int:
 def cmd_fold(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("identity fold: takes no arguments")
-    views.fold(ctx.config)
+    views.fold(ctx)
     print("identity: fold written")
     return 0
 
@@ -279,7 +281,7 @@ def cmd_read(ctx, argv: list[str]) -> int:
         raise lib.UsageError("identity read: --days applies to history")
     if view == "history" and (all_rows or days_value is not None):
         if all_rows:
-            print(views.render_history(lease.entries(), history_days(ctx.config), show_all=True), end="")
+            print(views.render_history(ctx, lease.entries(ctx), history_days(ctx.config), show_all=True), end="")
             return 0
         try:
             days = int(days_value or "")
@@ -287,19 +289,20 @@ def cmd_read(ctx, argv: list[str]) -> int:
             raise lib.UsageError("identity read: --days must be a positive integer") from exc
         if days <= 0:
             raise lib.UsageError("identity read: --days must be a positive integer")
-        print(views.render_history(lease.entries(), days), end="")
+        print(views.render_history(ctx, lease.entries(ctx), days), end="")
         return 0
-    path = CURRENT if view == "current" else HISTORY
-    if not lib.host().fs.exists(path):
+    path = current_view(ctx) if view == "current" else history_view(ctx)
+    fs = ctx.host.fs
+    if not fs.exists(path):
         raise lib.UsageError(f"identity read: {path.name} is missing; run identity fold")
-    sys.stdout.write(lib.host().fs.read_text(path))
+    sys.stdout.write(fs.read_text(path))
     return 0
 
 
 def cmd_check(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("identity check: takes no arguments")
-    found = problems(ctx.config)
+    found = problems(ctx)
     for problem in found:
         print(problem)
     print(f"identity check: {len(found)} problem(s)")
@@ -307,7 +310,7 @@ def cmd_check(ctx, argv: list[str]) -> int:
 
 
 def check(ctx) -> list[str]:
-    return problems(ctx.config)
+    return problems(ctx)
 
 
 HANDLERS = {
@@ -324,5 +327,5 @@ HANDLERS = {
 }
 
 
-def extra_commands() -> list[dict]:
-    return lib.protocol_commands(Path(__file__).resolve().parent / "protocol.toml", HANDLERS)
+def extra_commands(ctx) -> list[dict]:
+    return lib.protocol_commands(protocol_path(ctx), HANDLERS)

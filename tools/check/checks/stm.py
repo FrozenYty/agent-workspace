@@ -59,10 +59,10 @@ def _matrix_labels(rows: list[list[str]]) -> tuple[list[str], bool, set[str]]:
     return states, initial_label, terminal_labels
 
 
-def _matrix_problems(path: Path) -> list[str]:
+def _matrix_problems(path: Path, root: Path) -> list[str]:
     problems: list[str] = []
     text = path.read_text(encoding="utf-8")
-    where = path.relative_to(lib.ROOT).as_posix()
+    where = path.relative_to(root).as_posix()
     lines = text.splitlines()
     first = lines[0].strip() if lines else ""
     if not first.startswith("# matrix: "):
@@ -136,9 +136,9 @@ def _matrix_problems(path: Path) -> list[str]:
     return problems
 
 
-def _agreement(path: Path, text: str, manifest: dict) -> list[str]:
+def _agreement(path: Path, text: str, manifest: dict, root: Path) -> list[str]:
     problems: list[str] = []
-    where = path.relative_to(lib.ROOT).as_posix()
+    where = path.relative_to(root).as_posix()
     protocol = manifest.get("protocol")
     if not isinstance(protocol, str):
         return problems
@@ -161,9 +161,9 @@ def _agreement(path: Path, text: str, manifest: dict) -> list[str]:
     return problems
 
 
-def _events(path: Path, text: str, manifest: dict) -> list[str]:
+def _events(path: Path, text: str, manifest: dict, root: Path) -> list[str]:
     problems: list[str] = []
-    where = path.relative_to(lib.ROOT).as_posix()
+    where = path.relative_to(root).as_posix()
     _, rows = _table(text)
     if not rows:
         return problems
@@ -176,14 +176,15 @@ def _events(path: Path, text: str, manifest: dict) -> list[str]:
     return problems
 
 
-def problems() -> list[str]:
-    found, _ = protocols.discover()
+def problems(ctx) -> list[str]:
+    root = ctx.root
+    found, _ = protocols.discover(ctx)
     problems: list[str] = []
     for item in found:
         path = item["stm"]
         manifest_path = item["manifest"]
         if not path.exists():
-            problems.append(f"{path.relative_to(lib.ROOT).as_posix()}: STM-2 stm.md is missing")
+            problems.append(f"{path.relative_to(root).as_posix()}: STM-2 stm.md is missing")
             continue
         try:
             with manifest_path.open("rb") as handle:
@@ -191,7 +192,7 @@ def problems() -> list[str]:
         except (OSError, tomllib.TOMLDecodeError):
             continue
         text = path.read_text(encoding="utf-8")
-        problems.extend(_matrix_problems(path))
-        problems.extend(_agreement(path, text, manifest))
-        problems.extend(_events(path, text, manifest))
+        problems.extend(_matrix_problems(path, root))
+        problems.extend(_agreement(path, text, manifest, root))
+        problems.extend(_events(path, text, manifest, root))
     return problems

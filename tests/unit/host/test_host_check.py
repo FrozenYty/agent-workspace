@@ -1,4 +1,4 @@
-from tools.host import host_core
+import host_core
 
 
 def test_host_check_reports_a_probe_that_cannot_be_cleaned(tmp_path, monkeypatch):

@@ -10,7 +10,6 @@ from pathlib import Path
 
 import lib
 
-TOOLS = lib.ROOT / "tools"
 PROTOCOL_VALUES = ("none", "protocol.toml", "protocols")
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 PARAM_KINDS = ("flag", "value", "option", "positional")
@@ -31,11 +30,12 @@ def _tool_commands(tool: Path) -> set[tuple[str, ...]]:
     return {tuple(command.get("path", [])) for command in data.get("commands", []) if isinstance(command, dict)}
 
 
-def discover() -> tuple[list[dict], list[str]]:
+def discover(ctx) -> tuple[list[dict], list[str]]:
     """Return protocol locations allowed by each tool's posture, plus posture problems."""
+    tools = ctx.root / "tools"
     found: list[dict] = []
     problems: list[str] = []
-    for manifest_path in sorted(TOOLS.glob("*/tool.toml")):
+    for manifest_path in sorted(tools.glob("*/tool.toml")):
         tool = manifest_path.parent
         tool_name = tool.name
         where = f"tools/{tool_name}/tool.toml"
@@ -103,7 +103,7 @@ def discover() -> tuple[list[dict], list[str]]:
     return found, problems
 
 
-def _manifest_problems(item: dict) -> list[str]:
+def _manifest_problems(item: dict, ctx) -> list[str]:
     where = item["where"]
     data, error = _load_manifest(item["manifest"])
     if error or data is None:
@@ -137,12 +137,13 @@ def _manifest_problems(item: dict) -> list[str]:
 
     prefix = data.get("prefix")
     identity = data.get("identity")
+    config = ctx.config
     if prefix is not None and identity is not None:
         problems.append(f"{where}: PROTO-3 declare prefix or identity, not both")
     elif prefix is not None:
-        if not isinstance(prefix, str) or len(prefix) != int(lib.load_config().get("ids", {}).get("prefix_length", 3)):
+        if not isinstance(prefix, str) or len(prefix) != int(config.get("ids", {}).get("prefix_length", 3)):
             problems.append(f"{where}: PROTO-3 prefix must use the configured id length")
-        elif prefix not in lib.prefix_registry(lib.load_config()):
+        elif prefix not in lib.prefix_registry(config):
             problems.append(f"{where}: PROTO-3 prefix {prefix!r} is not registered in config.toml")
     elif identity != "name":
         problems.append(f"{where}: PROTO-3 declare a registered prefix or identity = \"name\"")
@@ -289,9 +290,9 @@ def _manifest_problems(item: dict) -> list[str]:
     return problems
 
 
-def problems() -> list[str]:
-    found, found_problems = discover()
+def problems(ctx) -> list[str]:
+    found, found_problems = discover(ctx)
     problems = list(found_problems)
     for item in found:
-        problems.extend(_manifest_problems(item))
+        problems.extend(_manifest_problems(item, ctx))
     return problems

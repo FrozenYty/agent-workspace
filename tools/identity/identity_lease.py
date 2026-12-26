@@ -10,7 +10,15 @@ from pathlib import Path
 
 import lib
 
-from identity_common import FILL, ID_RE, LEASE_RE, LEASES, LEASE_SCHEMA, SESSION_RE, SUC_RE
+from identity_common import (
+    FILL,
+    ID_RE,
+    LEASE_RE,
+    SESSION_RE,
+    SUC_RE,
+    leases_dir,
+    protocol_path,
+)
 
 
 @dataclass(frozen=True)
@@ -24,8 +32,8 @@ class LeaseField:
 LEASE_TYPES = ("lease-id", "timestamp", "identity", "session", "succession", "text")
 
 
-def load_schema() -> list[LeaseField]:
-    with LEASE_SCHEMA.open("rb") as handle:
+def load_schema(ctx) -> list[LeaseField]:
+    with protocol_path(ctx).open("rb") as handle:
         data = tomllib.load(handle)
     if data.get("schema") != 1:
         raise lib.UsageError("identity/protocol.toml: schema must be 1")
@@ -55,13 +63,14 @@ def load_schema() -> list[LeaseField]:
     return fields
 
 
-def scan_entries() -> tuple[list[dict], list[str]]:
-    fs = lib.host().fs
-    if not fs.exists(LEASES):
+def scan_entries(ctx) -> tuple[list[dict], list[str]]:
+    fs = ctx.host.fs
+    leases = leases_dir(ctx)
+    if not fs.exists(leases):
         return [], []
     result: list[dict] = []
     problems: list[str] = []
-    for path in sorted(fs.list_dir(LEASES)):
+    for path in sorted(fs.list_dir(leases)):
         if path.suffix != ".md":
             continue
         if not LEASE_RE.match(path.stem):
@@ -75,13 +84,13 @@ def scan_entries() -> tuple[list[dict], list[str]]:
     return result, problems
 
 
-def entries() -> list[dict]:
-    result, _ = scan_entries()
+def entries(ctx) -> list[dict]:
+    result, _ = scan_entries(ctx)
     return result
 
 
-def load(value: str) -> dict:
-    for entry in entries():
+def load(ctx, value: str) -> dict:
+    for entry in entries(ctx):
         if entry["name"] == value:
             return entry
     raise lib.UsageError(f"identity: no lease {value!r}")
@@ -119,16 +128,18 @@ def session_bound(session: str, items: list[dict]) -> bool:
     return any(entry["fm"].get("to") == session for entry in active(items).values())
 
 
-def latest(identity: str) -> dict | None:
-    return latest_by_identity(entries()).get(identity)
+def latest(ctx, identity: str) -> dict | None:
+    return latest_by_identity(entries(ctx)).get(identity)
 
 
-def create(identity: str, from_session: str | None, to_session: str | None, succession: str | None, reason: str | None) -> str:
-    value = lib.new_id("LSE", int(lib.load_config()["ids"]["prefix_length"]), LEASES)
-    lib.host().fs.mkdir(LEASES)
+def create(ctx, identity: str, from_session: str | None, to_session: str | None, succession: str | None, reason: str | None) -> str:
+    leases = leases_dir(ctx)
+    value = ctx.new_id("LSE", int(ctx.config["ids"]["prefix_length"]), leases)
+    fs = ctx.host.fs
+    fs.mkdir(leases)
     values = {
         "id": value,
-        "at": lib.now_stamp(),
+        "at": ctx.now_stamp(),
         "identity": identity,
         "from": from_session,
         "to": to_session,
@@ -136,20 +147,20 @@ def create(identity: str, from_session: str | None, to_session: str | None, succ
         "reason": reason,
     }
     fields: dict[str, object] = {}
-    for field in load_schema():
+    for field in load_schema(ctx):
         if field.name not in values:
             raise lib.UsageError(f"identity/protocol.toml: field {field.name!r} has no writer")
         fields[field.name] = values[field.name]
     body = f"# Lease — {identity}\n"
-    lib.host().fs.write_text_atomic(LEASES / f"{value}.md", lib.render_markdown(fields, body))
+    fs.write_text_atomic(leases / f"{value}.md", lib.render_markdown(fields, body))
     return value
 
 
-def problems(entry: dict, cards: dict[str, dict], sessions: dict[str, str]) -> list[str]:
+def problems(ctx, entry: dict, cards: dict[str, dict], sessions: dict[str, str]) -> list[str]:
     where = entry["path"].name
     fm = entry["fm"]
     result: list[str] = []
-    fields = load_schema()
+    fields = load_schema(ctx)
     expected = [field.name for field in fields]
     if set(fm) != set(expected):
         result.append(f"{where}: SHAPE-1 lease fields are not exact")
@@ -171,7 +182,7 @@ def problems(entry: dict, cards: dict[str, dict], sessions: dict[str, str]) -> l
             except lib.UsageError:
                 result.append(f"{where}: SHAPE-1 at must be an RFC 3339 timestamp with an offset")
             else:
-                if at > lib.host().clock.now_utc():
+                if at > ctx.now_utc():
                     result.append(f"{where}: SHAPE-1 at is in the future")
         elif field.type == "identity":
             if not ID_RE.match(str(value)):

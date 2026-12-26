@@ -10,18 +10,17 @@ from pathlib import Path
 
 import lib
 
-ARCHITECTURE = lib.ROOT / "docs" / "reference" / "architecture.md"
-README = lib.ROOT / "README.md"
-ROLES = lib.ROOT / "docs" / "reference" / "roles.md"
-DOCUMENTS = (
-    ("docs/reference/architecture.md", ARCHITECTURE),
-    ("README.md", README),
-    ("docs/reference/roles.md", ROLES),
-)
-TOOLS = lib.ROOT / "tools"
 ENABLEMENT_SECTIONS = ("Effects", "Enable", "Verify", "Disable and roll back")
 OPTIONAL_ENABLEMENT_SECTION = "When disabled"
 POLICY_LINK = "../../docs/reference/optional-tools.md"
+
+
+def _documents(root: Path) -> tuple[tuple[str, Path], ...]:
+    return (
+        ("docs/reference/architecture.md", root / "docs" / "reference" / "architecture.md"),
+        ("README.md", root / "README.md"),
+        ("docs/reference/roles.md", root / "docs" / "reference" / "roles.md"),
+    )
 
 
 def _documented(path: Path) -> tuple[list[str], dict[str, str]]:
@@ -76,12 +75,12 @@ def _required_flag(value: str) -> bool | None:
     return None
 
 
-def _manifests() -> tuple[dict[str, tuple[int | None, bool]], list[str]]:
+def _manifests(root: Path) -> tuple[dict[str, tuple[int | None, bool]], list[str]]:
     found: dict[str, tuple[int | None, bool]] = {}
     base_orders: dict[int, str] = {}
     problems: list[str] = []
-    for path in sorted(TOOLS.glob("*/tool.toml")):
-        relative = path.relative_to(lib.ROOT).as_posix()
+    for path in sorted((root / "tools").glob("*/tool.toml")):
+        relative = path.relative_to(root).as_posix()
         try:
             with path.open("rb") as handle:
                 data = tomllib.load(handle)
@@ -112,9 +111,11 @@ def _manifests() -> tuple[dict[str, tuple[int | None, bool]], list[str]]:
     return found, problems
 
 
-def _tool_table_problems(found: dict[str, tuple[int | None, bool]], expected: list[str]) -> list[str]:
+def _tool_table_problems(
+    found: dict[str, tuple[int | None, bool]], expected: list[str], root: Path
+) -> list[str]:
     issues: list[str] = []
-    for relative, path in DOCUMENTS:
+    for relative, path in _documents(root):
         documented, required = _documented(path)
         if not documented:
             issues.append(f"{relative}: ARCH-1 Tools table is missing")
@@ -146,9 +147,9 @@ def _tool_table_problems(found: dict[str, tuple[int | None, bool]], expected: li
     return issues
 
 
-def _owner_document_problems() -> list[str]:
+def _owner_document_problems(root: Path) -> list[str]:
     issues: list[str] = []
-    for path in sorted(TOOLS.glob("*/tool.toml")):
+    for path in sorted((root / "tools").glob("*/tool.toml")):
         if not (path.parent / "README.md").is_file():
             name = path.parent.name
             issues.append(f"tools/{name}/README.md: ARCH-2 owner document is missing")
@@ -277,10 +278,9 @@ def _enablement_problems(name: str, path: Path) -> list[str]:
 
 
 def _config_problems(
-    expected: list[str], optional: dict[str, bool]
+    expected: list[str], optional: dict[str, bool], config: dict
 ) -> list[str]:
     issues: list[str] = []
-    config = lib.load_config()
     known = set(expected)
     tools = config.get("tools", {})
     if isinstance(tools, dict):
@@ -317,15 +317,16 @@ def _config_problems(
     return issues
 
 
-def problems() -> list[str]:
-    found, issues = _manifests()
+def problems(ctx) -> list[str]:
+    root = ctx.root
+    found, issues = _manifests(root)
     expected = lib.canonical_tool_order(found)
     optional = {name: flag for name, (_, flag) in found.items()}
-    issues.extend(_tool_table_problems(found, expected))
-    issues.extend(_owner_document_problems())
-    issues.extend(_config_problems(expected, optional))
+    issues.extend(_tool_table_problems(found, expected, root))
+    issues.extend(_owner_document_problems(root))
+    issues.extend(_config_problems(expected, optional, ctx.config))
     for name, (_, optional) in sorted(found.items()):
-        readme = TOOLS / name / "README.md"
+        readme = root / "tools" / name / "README.md"
         if not readme.is_file():
             continue
         if optional:

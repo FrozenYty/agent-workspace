@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import shutil
 import sys
@@ -13,9 +12,11 @@ from pathlib import Path
 
 import lib
 
-TMP_ROOT = lib.ROOT / "tmp"
-KINDS_DIR = Path(__file__).resolve().parent / "kinds"
 CLEAN_MODES = {"entry", "key", "key-or-all", "all"}
+
+
+def _kinds_dir(ctx) -> Path:
+    return ctx.root / "tools" / "tmp" / "kinds"
 
 
 @dataclass
@@ -35,23 +36,18 @@ class Kind:
 
 
 def _load_module(name: str, path: Path) -> object:
-    spec = importlib.util.spec_from_file_location(f"tmp_kind_{name}", path)
-    if spec is None or spec.loader is None:
-        raise lib.UsageError(f"tmp kind {name}: cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    return lib.load_code_module(f"tmp_kind_{name}", path)
 
 
-def load_kinds(config: dict) -> list[Kind]:
+def load_kinds(ctx) -> list[Kind]:
+    config = ctx.config
     registered = lib.prefix_registry(config)
     length = int(config.get("ids", {}).get("prefix_length", 3))
     kinds: dict[str, Kind] = {}
     commands: set[str] = set()
     directories: set[str] = set()
     orders: set[int] = set()
-    for manifest in sorted(KINDS_DIR.glob("*/kind.toml")):
+    for manifest in sorted(_kinds_dir(ctx).glob("*/kind.toml")):
         with manifest.open("rb") as handle:
             data = tomllib.load(handle)
         where = f"tmp/kinds/{manifest.parent.name}/kind.toml"
@@ -151,12 +147,13 @@ def load_kinds(config: dict) -> list[Kind]:
 
 
 class Engine:
-    def __init__(self, config: dict):
-        self.config = config
-        self.host = lib.host()
-        self.fs = self.host.fs
-        self.kinds = load_kinds(config)
-        self.root = self.fs.root / "tmp"
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.config = ctx.config
+        self.host = ctx.host
+        self.fs = ctx.host.fs
+        self.kinds = load_kinds(ctx)
+        self.root = ctx.root / "tmp"
         self._kind = {kind.name: kind for kind in self.kinds}
 
     def kind(self, name: str) -> Kind:
@@ -166,6 +163,9 @@ class Engine:
 
     def kind_dir(self, kind: Kind) -> Path:
         return self.root / kind.directory
+
+    def new_id(self, prefix: str, length: int, entries: Path) -> str:
+        return self.ctx.new_id(prefix, length, entries)
 
     def list_text(self) -> str:
         lines: list[str] = []
@@ -227,14 +227,14 @@ class Engine:
 def dump(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("tmp list: takes no arguments")
-    print(Engine(ctx.config).list_text())
+    print(Engine(ctx).list_text())
     return 0
 
 
 def cmd_index(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("tmp index: takes no arguments")
-    Engine(ctx.config).write_index()
+    Engine(ctx).write_index()
     print("tmp: index written")
     return 0
 
@@ -242,7 +242,7 @@ def cmd_index(ctx, argv: list[str]) -> int:
 def cmd_check(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("tmp check: takes no arguments")
-    problems = Engine(ctx.config).problems()
+    problems = Engine(ctx).problems()
     for problem in problems:
         print(problem)
     print(f"tmp check: {len(problems)} problem(s)")
@@ -250,7 +250,7 @@ def cmd_check(ctx, argv: list[str]) -> int:
 
 
 def run_kind(ctx, kind_name: str, verb: str, argv: list[str]) -> int:
-    engine = Engine(ctx.config)
+    engine = Engine(ctx)
     kind = engine.kind(kind_name)
     command = next((item for item in kind.commands if item["name"] == verb), None)
     if command is None:
@@ -268,10 +268,9 @@ HANDLERS = {
 }
 
 
-def extra_commands() -> list[dict]:
-    config = lib.load_config()
+def extra_commands(ctx) -> list[dict]:
     commands: list[dict] = []
-    for kind in load_kinds(config):
+    for kind in load_kinds(ctx):
         for command in kind.commands:
             verb = command["name"]
             commands.append(
@@ -287,7 +286,7 @@ def extra_commands() -> list[dict]:
     return commands
 
 
-def spec(config: dict) -> dict:
+def spec(ctx) -> dict:
     return {
         "kinds": [
             {
@@ -302,10 +301,10 @@ def spec(config: dict) -> dict:
                 "clean": kind.clean,
                 "commands": kind.commands,
             }
-            for kind in load_kinds(config)
+            for kind in load_kinds(ctx)
         ]
     }
 
 
 def check(ctx) -> list[str]:
-    return Engine(ctx.config).problems()
+    return Engine(ctx).problems()

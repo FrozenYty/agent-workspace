@@ -79,7 +79,7 @@ def _open(record: dict) -> None:
 
 def _append(engine, record: dict, verb: str, text: str | None = None, at: str | None = None) -> None:
     session = engine.require_session()
-    eventlog.append(record, at=at or lib.now_stamp(), session=session, verb=verb, text=text, section=EVENTS)
+    eventlog.append(record, at=at or engine.now_stamp(), session=session, verb=verb, text=text, section=EVENTS)
     engine.save(record)
 
 
@@ -114,10 +114,9 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         if not title:
             raise lib.UsageError("task new: --title must not be empty")
         session = engine.require_session()
-        config = engine.config
-        value = lib.new_id(PREFIX, int(config["ids"]["prefix_length"]), engine_entries())
+        value = engine.new_id(PREFIX)
         fields = {"protocol": PROTOCOL, "id": value, "progress": "open", "claimed_by": None, "waiting_for": None, "resolved_at": None}
-        record = {"path": engine_entries() / f"{value}.md", "fm": fields, "body": _scaffold(title)}
+        record = {"path": engine.entries / f"{value}.md", "fm": fields, "body": _scaffold(title)}
         engine.save(record)
         _append(engine, record, "new")
         print(value)
@@ -184,7 +183,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
             raise lib.UsageError("task finish: --checked must not be empty")
         if "->" not in checked and "→" not in checked:
             raise lib.UsageError("task finish: --checked must record 'what ran -> what came back'")
-        now = lib.now_stamp()
+        now = engine.now_stamp()
         record["fm"].update({"progress": "done", "claimed_by": None, "waiting_for": None, "resolved_at": now})
         _append(engine, record, "finish", checked, at=now)
         return []
@@ -195,7 +194,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         reason = " ".join(_flag(argv, "reason").split())
         if not reason:
             raise lib.UsageError("task cancel: --reason must not be empty")
-        now = lib.now_stamp()
+        now = engine.now_stamp()
         record["fm"].update({"progress": "void", "claimed_by": None, "waiting_for": None, "resolved_at": now})
         _append(engine, record, "cancel", reason, at=now)
         return []
@@ -218,10 +217,6 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         return []
 
     raise lib.UsageError(f"task: unknown command {verb!r}")
-
-
-def engine_entries() -> Path:
-    return Path(__file__).resolve().parents[4] / ".agents" / "state" / "entries"
 
 
 def view(engine, records: list[dict], name: str, now: str) -> list[dict]:

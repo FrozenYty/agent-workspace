@@ -7,7 +7,6 @@ from pathlib import Path
 
 import lib
 
-DOCS = lib.ROOT / "docs"
 ROOT_FILES = {"README.md", "roadmap.md"}
 TYPE_DIRS = {"explanation", "reference", "how-to", "decisions"}
 ADR_NAME = re.compile(r"^(\d{4})-[a-z0-9-]+\.md$")
@@ -17,28 +16,27 @@ SUBJECT_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STATUSES = {"Accepted", "Proposed", "Superseded", "Deprecated"}
 ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit when"]
 NUMBERED_H2 = re.compile(r"^## \d+\.")
-ROUTER = DOCS / "README.md"
-README = lib.ROOT / "README.md"
-AGENTS = lib.ROOT / "AGENTS.md"
 HANDBOOK_ROUTES = ".agents/handbook/routes.md"
 
 
-def problems() -> list[str]:
+def problems(ctx) -> list[str]:
+    root = ctx.root
+    docs = root / "docs"
     found: list[str] = []
-    if not DOCS.exists():
+    if not docs.exists():
         return ["docs: the directory is missing"]
-    for path in DOCS.iterdir():
+    for path in docs.iterdir():
         if path.is_dir():
             if path.name not in TYPE_DIRS:
                 found.append(f"docs/{path.name}: DECL-1 unknown type directory")
         elif path.name not in ROOT_FILES:
             found.append(f"docs/{path.name}: DECL-1 stray root file")
     for required in ROOT_FILES:
-        if not (DOCS / required).exists():
+        if not (docs / required).exists():
             found.append(f"docs/{required}: DECL-1 the orientation page is missing")
-    found.extend(_subject_problems())
-    for page in sorted(DOCS.rglob("*.md")):
-        relative = page.relative_to(DOCS)
+    found.extend(_subject_problems(docs))
+    for page in sorted(docs.rglob("*.md")):
+        relative = page.relative_to(docs)
         first = relative.parts[0]
         if first in ROOT_FILES and len(relative.parts) != 1:
             found.append(f"docs/{relative.as_posix()}: DECL-1 a root page cannot live in a folder")
@@ -61,24 +59,28 @@ def problems() -> list[str]:
                         f"{heading}"
                     )
         if first == "decisions":
-            found.extend(_adr_problems(page, relative))
-    found.extend(_navigation_problems())
+            found.extend(_adr_problems(page, relative, docs))
+    found.extend(_navigation_problems(root))
     return found
 
 
-def _navigation_problems() -> list[str]:
+def _navigation_problems(root: Path) -> list[str]:
     found: list[str] = []
-    router_text = ROUTER.read_text(encoding="utf-8", errors="replace") if ROUTER.exists() else ""
-    for page in sorted((DOCS / "how-to").rglob("*.md")):
-        relative = page.relative_to(DOCS).as_posix()
+    docs = root / "docs"
+    router = docs / "README.md"
+    readme = root / "README.md"
+    agents = root / "AGENTS.md"
+    router_text = router.read_text(encoding="utf-8", errors="replace") if router.exists() else ""
+    for page in sorted((docs / "how-to").rglob("*.md")):
+        relative = page.relative_to(docs).as_posix()
         if relative not in router_text:
             found.append(
                 f"docs/{relative}: ROUTE-1 a how-to page must be named in the docs router"
             )
-    if README.exists() and "docs/README.md" not in README.read_text(encoding="utf-8", errors="replace"):
+    if readme.exists() and "docs/README.md" not in readme.read_text(encoding="utf-8", errors="replace"):
         found.append("README.md: ROUTE-2 the root README must link the docs router")
-    if AGENTS.exists():
-        agents_text = AGENTS.read_text(encoding="utf-8", errors="replace")
+    if agents.exists():
+        agents_text = agents.read_text(encoding="utf-8", errors="replace")
         start = agents_text.split("## Start", 1)[1] if "## Start" in agents_text else ""
         start = start.split("\n## ", 1)[0]
         steps = _numbered_steps(start)
@@ -120,10 +122,10 @@ def _required_route_step(step: str) -> bool:
     )
 
 
-def _subject_problems() -> list[str]:
+def _subject_problems(docs: Path) -> list[str]:
     found: list[str] = []
     for type_name in sorted(TYPE_DIRS):
-        type_dir = DOCS / type_name
+        type_dir = docs / type_name
         if not type_dir.is_dir():
             continue
         for subject in sorted(path for path in type_dir.iterdir() if path.is_dir()):
@@ -143,7 +145,7 @@ def _subject_problems() -> list[str]:
     return found
 
 
-def _adr_problems(page: Path, relative: Path) -> list[str]:
+def _adr_problems(page: Path, relative: Path, docs: Path) -> list[str]:
     found: list[str] = []
     where = f"docs/{relative.as_posix()}"
     name_match = ADR_NAME.match(page.name)
@@ -176,6 +178,6 @@ def _adr_problems(page: Path, relative: Path) -> list[str]:
     if sections != ADR_SECTIONS:
         found.append(f"{where}: SHAPE-4 sections must be {ADR_SECTIONS}")
     for reference in supersedes:
-        if not any((DOCS / "decisions").glob(f"{reference}-*.md")):
+        if not any((docs / "decisions").glob(f"{reference}-*.md")):
             found.append(f"{where}: REF-2 supersession target {reference} does not exist")
     return found

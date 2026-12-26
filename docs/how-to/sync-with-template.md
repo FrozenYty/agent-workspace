@@ -13,8 +13,8 @@ Agent merges them.
 
 - A clean template checkout with its own remote.
 - The local change in a commit you can revisit.
-- The template gates known: `python tools/tools.py check`, and `python -B -m pytest` when code or
-  tests changed.
+- The template gates known: `python tools/tools.py check`, and `python -B -m pytest -q -n 8` when
+  code or tests changed.
 
 ## Decide whether the change is generic
 
@@ -35,7 +35,7 @@ clean checkout, then run the gates:
 
 ```text
 python tools/tools.py check
-python -B -m pytest
+python -B -m pytest -q -n 8
 ```
 
 ## Publish and bring it back

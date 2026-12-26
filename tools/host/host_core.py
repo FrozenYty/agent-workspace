@@ -103,19 +103,29 @@ class Clock:
 
 
 class Environment:
+    """A per-host environment snapshot.
+
+    Production code passes the process environment; the test runtime passes an isolated
+    copy with a session overlay. The host never mutates the mapping it receives.
+    """
+
+    def __init__(self, values=None):
+        self._values = dict(os.environ if values is None else values)
+
     def get(self, name: str) -> str | None:
-        return os.environ.get(name) or None
+        return self._values.get(name) or None
 
 
 class Session:
-    def __init__(self, env_name: str | None):
+    def __init__(self, env_name: str | None, environment: Environment | None = None):
         self.env_name = env_name
+        self.environment = environment or Environment()
 
     @property
     def id(self) -> str | None:
         if not self.env_name:
             return None
-        return os.environ.get(self.env_name) or None
+        return self.environment.get(self.env_name)
 
 
 class Lock:
@@ -169,12 +179,12 @@ def _unlock_fd(fd: int) -> None:
 
 
 class Host:
-    def __init__(self, root: Path, config: dict | None = None):
+    def __init__(self, root: Path, config: dict | None = None, env=None):
         settings = config or {}
         self.fs = FileSystem(root)
         self.clock = Clock()
-        self.env = Environment()
-        self.session = Session(settings.get("session_env"))
+        self.env = Environment(env)
+        self.session = Session(settings.get("session_env"), self.env)
         self.lock = Lock()
 
     def check(self) -> list[CheckResult]:
@@ -254,27 +264,3 @@ def _cleanup_probe(temporary: Path, results: list[CheckResult]) -> None:
 def _probe_lock(lock: Lock, path: Path) -> bool:
     with lock.exclusive(path, timeout=0.5):
         return True
-
-
-_CURRENT: Host | None = None
-
-
-def build(root: Path, config: dict | None = None) -> Host:
-    return Host(root, config)
-
-
-def install(value: Host) -> None:
-    global _CURRENT
-    _CURRENT = value
-
-
-def current() -> Host:
-    if _CURRENT is None:
-        raise RuntimeError("host: no Host has been built for this process")
-    return _CURRENT
-
-
-def current_or_build(root: Path, config: dict | None = None) -> Host:
-    if _CURRENT is None:
-        install(build(root, config))
-    return current()

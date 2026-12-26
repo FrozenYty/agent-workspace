@@ -1,6 +1,6 @@
 import pytest
 
-from tools import lib
+import lib
 
 
 def test_folded_block_description():

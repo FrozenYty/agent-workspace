@@ -145,7 +145,7 @@ checkout, so it can run on the template or on a configured workspace:
 
 ```text
 python -m pip install -r tests/requirements.txt
-python -B -m pytest
+python -B -m pytest -q -n 8
 python -B tools/tools.py check
 ```
 

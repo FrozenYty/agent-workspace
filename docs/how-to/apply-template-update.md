@@ -82,15 +82,24 @@ check now always runs; an existing empty or absent area stays valid.
    over your own; merge new settings (for example a new tool's default setting) into it.
    Never copy `tmp/` from a snapshot.
 5. Regenerate generated views with their owning commands. Do not copy generated files from `to/`.
-6. Run the gates before marking the update applied:
+6. Run the gates before marking the update applied. `check` always runs; pytest is proportional
+   to the change and the template's release CI already ran the full suite on the exact `to/`
+   snapshot:
 
    ```text
    python tools/tools.py check
-   python -B -m pytest
+   python -B -m pytest -q tests/integration/tools/<changed-tool>   # when tool code changed
    ```
 
-   Pytest is required when code or tests changed; it is the reference suite and normalizes a
-   temporary copy, so it can run from the configured checkout or as the owner's procedure requires.
+   - docs, README, AGENTS, skills or handbook text only → `check` is enough;
+   - clean template-owned merge with no local edits to tools/tests → do not run full pytest by
+     default; run the owning tool tests when that tool's code or tests changed;
+   - shared core/kernel/host/test-harness changes (`tools/kernel.py`, `tools/lib.py`,
+     `tools/host/**`, `tests/support.py`, `tests/conftest.py`, `pytest.ini`), a merge conflict, or
+     any local edit to template code/tests → run the full parallel suite:
+     `python -B -m pytest -q -n 8`. CI runs the full suite for every release.
+   When the scope is uncertain, run the full suite. Tests normalize a temporary copy and run
+   in-process; see [tests/README.md](../../tests/README.md).
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text

@@ -17,11 +17,11 @@ def _root(engine) -> Path:
     return engine.kind_dir(engine.kind(KIND))
 
 
-def _size(path: Path) -> int:
+def _size(fs, path: Path) -> int:
     total = 0
     for child in path.rglob("*"):
         if child.is_file():
-            total += lib.host().fs.stat(child).size
+            total += fs.stat(child).size
     return total
 
 
@@ -40,7 +40,7 @@ def scan(engine) -> list[dict]:
     items: list[dict] = []
     for path in sorted(engine.fs.list_dir(root)):
         if path.is_dir():
-            items.append({"key": path.name, "path": path, "size": _size(path)})
+            items.append({"key": path.name, "path": path, "size": _size(engine.fs, path)})
     return items
 
 

@@ -21,8 +21,9 @@ agent-workspace/
 │   ├── state/               records of what is true now
 │   └── <optional areas>/    created by their owning commands after enabling
 ├── tools/                   programs, source only
-│   ├── tools.py             kernel: discovery, validation, dispatch
-│   ├── lib.py               shared record, ID and view helpers
+│   ├── tools.py             process entry: resolve checkout root and call the kernel
+│   ├── kernel.py            root-bound Kernel, Context, discovery, validation, dispatch
+│   ├── lib.py               pure shared record, ID and view helpers
 │   ├── host/                foundation tool
 │   ├── check/               aggregate check
 │   ├── handbook/            required local knowledge tool
@@ -46,14 +47,18 @@ and the owner READMEs.
 
 ```text
 host            filesystem, clock, environment, session (+ advisory lock)
-lib / kernel    shared record and session-registry helpers, discovery, manifest validation, dispatch
+lib             pure record, ID and view helpers; session-registry helpers take the host
+kernel          root-bound Kernel/Context, discovery, manifest validation, dispatch
 tools           discovered from tools/*/tool.toml (current map: the Tools table below)
 areas           handbook, state, tmp, and optional tool-owned areas (current map: the Tools table)
 ```
 
 `host` imports the standard library only and knows no workspace record, identity
-or tool. `lib` depends on `host`; tools depend on both. No host code knows a tool;
-no tool imports another tool's internals.
+or tool. `lib` owns no root, host or ambient state; its root-bound helpers take
+`ctx.host`. `kernel` binds one workspace root and passes a `Context` to tools. Tools
+use that context and `lib`; no host code knows a tool, and no tool imports another
+tool's internals. The runtime contract is in
+[`tools/README.md`](../../tools/README.md); the decision is [ADR 0045](../decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md).
 
 Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
 optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
@@ -107,7 +112,8 @@ reference and owner README.
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 
 The kernel and shared helpers have no tool manifest; their source is
-[tools/tools.py](../../tools/tools.py) and [tools/lib.py](../../tools/lib.py). The workspace-wide
+[tools/tools.py](../../tools/tools.py), [tools/kernel.py](../../tools/kernel.py) and
+[tools/lib.py](../../tools/lib.py). The workspace-wide
 session registry is a cross-area fact: `check` owns its contract and validation, the kernel writes
 it, and state, identity, memory and other tools read it for their references. It is not a tool
 area, a state record or a generated view; the file `.agents/sessions.md` is its read surface.
@@ -162,6 +168,8 @@ the harness or OS, never by `tmp` commands. See
 
 `python tools/tools.py check` is the green gate for a checkout; `python tools/tools.py spec` is
 the interface listing.
-`pytest` is the reference implementation's behavior gate; it normalizes a temporary copy and can
-run on a configured checkout as well as the template. See
-[ADR 0036](../decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).
+`pytest` is the reference implementation's behavior gate; it normalizes a temporary copy, runs
+the root-bound kernel in-process by default, and can run on a configured checkout as well as the
+template. The small real-process contract suite keeps the entrypoint honest. See
+[ADR 0036](../decisions/0036-pytest-runs-on-a-normalized-reference-copy.md) and
+[ADR 0045](../decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md).

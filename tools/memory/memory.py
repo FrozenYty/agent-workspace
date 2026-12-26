@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import importlib.util
 import re
 import sys
 sys.dont_write_bytecode = True
@@ -10,20 +9,24 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-MEMORY_DIR = Path(__file__).resolve().parent
-if str(MEMORY_DIR) not in sys.path:
-    sys.path.insert(0, str(MEMORY_DIR))
+# Helper imports come from this module's directory; workspace contracts and data are
+# always resolved from the caller's root through ctx.
+CODE_DIR = Path(__file__).resolve().parent
+if str(CODE_DIR) not in sys.path:
+    sys.path.insert(0, str(CODE_DIR))
 
 import lib
 import memory_entry as entry_mod
 import memory_recalls as recalls
 import memory_views as views
 
-KINDS_DIR = Path(__file__).resolve().parent / "kinds"
-SOURCES_DIR = Path(__file__).resolve().parent / "sources"
-PROTOCOL_FILE = Path(__file__).resolve().parent / "protocol.toml"
 RESERVED_SECTIONS = ("Prevents", "Former claim", "Evidence", "Related")
 KIND_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+
+
+def _tool_dir(root: Path) -> Path:
+    """The memory tool's workspace data directory, resolved from the caller's root."""
+    return Path(root) / "tools" / "memory"
 
 
 @dataclass
@@ -52,17 +55,11 @@ class Source:
 def _load_module(name: str, path: Path):
     if not path.exists():
         return None
-    spec = importlib.util.spec_from_file_location(name, path)
-    if spec is None or spec.loader is None:
-        raise lib.UsageError(f"memory: cannot load {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
+    return lib.load_code_module(name, path)
 
 
-def load_protocol() -> dict:
-    with PROTOCOL_FILE.open("rb") as handle:
+def load_protocol(root: Path) -> dict:
+    with (_tool_dir(root) / "protocol.toml").open("rb") as handle:
         data = tomllib.load(handle)
     if data.get("schema") != 1 or data.get("surface") != "memory" or data.get("surface_api") != 1:
         raise lib.UsageError("memory/protocol.toml: schema, surface or surface_api is invalid")
@@ -84,10 +81,10 @@ def load_protocol() -> dict:
     return data
 
 
-def load_kinds() -> list[Kind]:
+def load_kinds(root: Path) -> list[Kind]:
     kinds: dict[str, Kind] = {}
     orders: set[int] = set()
-    for manifest in sorted(KINDS_DIR.glob("*/kind.toml")):
+    for manifest in sorted((_tool_dir(root) / "kinds").glob("*/kind.toml")):
         with manifest.open("rb") as handle:
             data = tomllib.load(handle)
         where = f"memory/kinds/{manifest.parent.name}/kind.toml"
@@ -153,10 +150,10 @@ def load_kinds() -> list[Kind]:
     return sorted(kinds.values(), key=lambda kind: kind.order)
 
 
-def load_sources() -> list[Source]:
+def load_sources(root: Path) -> list[Source]:
     sources: dict[str, Source] = {}
     orders: set[int] = set()
-    for manifest in sorted(SOURCES_DIR.glob("*/source.toml")):
+    for manifest in sorted((_tool_dir(root) / "sources").glob("*/source.toml")):
         with manifest.open("rb") as handle:
             data = tomllib.load(handle)
         where = f"memory/sources/{manifest.parent.name}/source.toml"
@@ -212,22 +209,26 @@ def load_sources() -> list[Source]:
 
 
 class Engine:
-    def __init__(self, config: dict):
-        self.config = config
-        self.fs = lib.host().fs
-        self.protocol = load_protocol()
-        self.kinds = load_kinds()
-        self.sources = {source.name: source for source in load_sources()}
+    def __init__(self, ctx):
+        self.ctx = ctx
+        self.host = ctx.host
+        self.root = ctx.root
+        self.config = ctx.config
+        self.fs = ctx.host.fs
+        self.paths = entry_mod.paths(ctx.root)
+        self.area = self.paths.area
+        self.protocol = load_protocol(ctx.root)
+        self.kinds = load_kinds(ctx.root)
+        self.sources = {source.name: source for source in load_sources(ctx.root)}
         self.kind_map = {kind.name: kind for kind in self.kinds}
         self.kind_names = [kind.name for kind in self.kinds]
         self.kind_order = {kind.name: kind.order for kind in self.kinds}
-        self.area = entry_mod.AREA
-        settings = config.get("tools", {}).get("memory", {})
+        settings = ctx.config.get("tools", {}).get("memory", {})
         self.max_bytes = int(settings.get("max_entry_bytes", 0))
         self.review_days = int(settings.get("review_days", 0))
 
     def entries(self) -> list[dict]:
-        return entry_mod.load_all()
+        return entry_mod.load_all(self)
 
     def write_index(self) -> None:
         entries = self.entries()
@@ -241,29 +242,30 @@ class Engine:
 
     def problems(self) -> list[str]:
         problems: list[str] = []
+        paths = self.paths
         if not self.fs.exists(self.area):
             return ["memory: DECL-1 memory is enabled but .agents/memory is missing"]
         if self.max_bytes <= 0 or self.review_days <= 0:
             problems.append("memory: DECL-1 [memory] max_entry_bytes and review_days must be positive")
-        if not self.fs.exists(entry_mod.ENTRIES):
+        if not self.fs.exists(paths.entries):
             problems.append("memory/entries: PLACE-1 the entries directory is missing")
-        if not self.fs.exists(entry_mod.USES):
+        if not self.fs.exists(paths.uses):
             problems.append("memory/uses.md: PLACE-1 the citation ledger is missing")
-        for path in (entry_mod.INDEX, entry_mod.RETIRED_VIEW):
+        for path in (paths.index, paths.retired):
             if not self.fs.exists(path):
                 problems.append(f"memory/{path.name}: GEN-1 the view is missing; run memory index")
-        entries, parse_problems = entry_mod.scan_all()
+        entries, parse_problems = entry_mod.scan_all(self)
         problems.extend(parse_problems)
         for item in entries:
             problems.extend(entry_mod.problems(item, self, True))
-        if self.fs.exists(entry_mod.INDEX):
-            if self.fs.read_text(entry_mod.INDEX) != views.render_index(self, entries):
+        if self.fs.exists(paths.index):
+            if self.fs.read_text(paths.index) != views.render_index(self, entries):
                 problems.append("memory/index.md: GEN-1 the view does not match a fresh run")
-        if self.fs.exists(entry_mod.RETIRED_VIEW):
-            if self.fs.read_text(entry_mod.RETIRED_VIEW) != views.render_retired(self, entries):
+        if self.fs.exists(paths.retired):
+            if self.fs.read_text(paths.retired) != views.render_retired(self, entries):
                 problems.append("memory/retired.md: GEN-1 the view does not match a fresh run")
         problems.extend(views.uses_problems(self, entries))
-        problems.extend(recalls.problems(entries))
+        problems.extend(recalls.problems(self, entries))
         return problems
 
 
@@ -282,8 +284,9 @@ def cmd_list(ctx, argv: list[str]) -> int:
     rest = [value for value in argv if value != "--retired"]
     if rest:
         raise lib.UsageError("memory list: accepts only --retired")
-    path = entry_mod.RETIRED_VIEW if retired else entry_mod.INDEX
-    fs = lib.host().fs
+    paths = entry_mod.paths(ctx.root)
+    path = paths.retired if retired else paths.index
+    fs = ctx.host.fs
     if not fs.exists(path):
         raise lib.UsageError(f"memory list: {path.name} is missing; run memory index")
     sys.stdout.write(fs.read_text(path))
@@ -293,12 +296,13 @@ def cmd_list(ctx, argv: list[str]) -> int:
 def cmd_index(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("memory index: takes no arguments")
-    engine = Engine(ctx.config)
-    fs = lib.host().fs
-    fs.mkdir(entry_mod.AREA)
-    fs.mkdir(entry_mod.ENTRIES)
-    if not fs.exists(entry_mod.USES):
-        fs.write_text_atomic(entry_mod.USES, views.uses_header())
+    engine = Engine(ctx)
+    fs = engine.fs
+    paths = engine.paths
+    fs.mkdir(paths.area)
+    fs.mkdir(paths.entries)
+    if not fs.exists(paths.uses):
+        fs.write_text_atomic(paths.uses, views.uses_header())
     engine.write_index()
     print("memory: index written")
     return 0
@@ -309,14 +313,14 @@ def cmd_check(ctx, argv: list[str]) -> int:
     rest = [value for value in argv if value != "--all"]
     if rest:
         raise lib.UsageError("memory check: accepts only --all")
-    engine = Engine(ctx.config)
+    engine = Engine(ctx)
     problems = engine.problems()
     for problem in problems:
         print(problem)
-    entries, _ = entry_mod.scan_all()
-    print(f"memory: never cited {views.never_cited(entries)} verified entries")
+    entries, _ = entry_mod.scan_all(engine)
+    print(f"memory: never cited {views.never_cited(engine, entries)} verified entries")
     if ctx.session:
-        pending = recalls.pending(entries, ctx.session)
+        pending = recalls.pending(engine, entries, ctx.session)
         if pending:
             print(f"memory: recalled this session without a citation: {len(pending)}")
             for item in pending:
@@ -330,7 +334,7 @@ def cmd_check(ctx, argv: list[str]) -> int:
 def cmd_sources(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("memory sources: takes no arguments")
-    print(Engine(ctx.config).sources_text())
+    print(Engine(ctx).sources_text())
     return 0
 
 
@@ -338,12 +342,12 @@ def cmd_search(ctx, argv: list[str]) -> int:
     if not argv or not any(word.strip() for word in argv):
         raise lib.UsageError("memory search: provide at least one word")
     session = require_session(ctx)
-    engine = Engine(ctx.config)
+    engine = Engine(ctx)
     hits, counts = views.search(engine, argv)
     if not hits:
         print("search: nothing matched — a search that finds nothing is a failed probe, not an empty success")
         return 1
-    recalls.record(session, [hit["item"]["name"] for hit in hits], views.cited_by_session(session))
+    recalls.record(engine, session, [hit["item"]["name"] for hit in hits], views.cited_by_session(engine, session))
     for hit in hits:
         print(views.render_search_hit(engine, hit, counts))
     return 0
@@ -352,8 +356,8 @@ def cmd_search(ctx, argv: list[str]) -> int:
 def _entry(ctx, name: str) -> tuple[Engine, dict]:
     if not name or name.startswith("--"):
         raise lib.UsageError("memory: an entry name is required")
-    engine = Engine(ctx.config)
-    return engine, entry_mod.find(name)
+    engine = Engine(ctx)
+    return engine, entry_mod.find(name, engine)
 
 
 def _guard_status(item: dict, allowed: tuple[str, ...], command: str) -> None:
@@ -393,14 +397,14 @@ def cmd_use(ctx, argv: list[str]) -> int:
     _structural(engine, item)
     if "|" in decision or "|" in evidence:
         raise lib.UsageError("memory use: values must not contain a literal pipe")
-    existing = views.find_citation(name, session, decision)
+    existing = views.find_citation(engine, name, session, decision)
     if existing is not None:
         raise lib.Refused(
             f"memory use: {name} was already cited for this decision in session {session} on "
             f"{existing['date']}; one citation per (entry, session, decision)"
         )
-    views.append_citation(entry_mod.today().isoformat(), name, session, decision, evidence)
-    recalls.tick(session, name)
+    views.append_citation(engine, entry_mod.today(engine).isoformat(), name, session, decision, evidence)
+    recalls.tick(engine, session, name)
     write_after(engine)
     print(f"memory: cited {name}")
     return 0
@@ -413,8 +417,8 @@ def cmd_verify(ctx, argv: list[str]) -> int:
     engine, item = _entry(ctx, argv[0])
     _guard_status(item, ("candidate",), "verify")
     _structural(engine, item)
-    entry_mod.set_verified(item, entry_mod.today(), session)
-    entry_mod.save(item)
+    entry_mod.set_verified(item, entry_mod.today(engine), session)
+    entry_mod.save(item, engine)
     write_after(engine)
     print(f"memory: verified {item['name']}")
     return 0
@@ -427,8 +431,8 @@ def cmd_reverify(ctx, argv: list[str]) -> int:
     engine, item = _entry(ctx, argv[0])
     _guard_status(item, ("verified",), "reverify")
     _structural(engine, item)
-    entry_mod.set_verified(item, entry_mod.today(), session)
-    entry_mod.save(item)
+    entry_mod.set_verified(item, entry_mod.today(engine), session)
+    entry_mod.save(item, engine)
     write_after(engine)
     print(f"memory: reverified {item['name']}")
     return 0
@@ -444,7 +448,7 @@ def cmd_revise(ctx, argv: list[str]) -> int:
         raise lib.Refused("memory revise: the body must contain a Former claim line")
     entry_mod.clear_verified(item)
     item["fm"]["status"] = "candidate"
-    entry_mod.save(item)
+    entry_mod.save(item, engine)
     write_after(engine)
     print(f"memory: revised {item['name']}")
     return 0
@@ -462,8 +466,8 @@ def cmd_retire(ctx, argv: list[str]) -> int:
     require_session(ctx)
     engine, item = _entry(ctx, name)
     _guard_status(item, ("candidate", "verified"), "retire")
-    entry_mod.set_retired(item, entry_mod.today(), reason)
-    entry_mod.save(item)
+    entry_mod.set_retired(item, entry_mod.today(engine), reason)
+    entry_mod.save(item, engine)
     write_after(engine)
     print(f"memory: retired {item['name']}")
     return 0
@@ -478,7 +482,7 @@ def cmd_revive(ctx, argv: list[str]) -> int:
     entry_mod.clear_retired(item)
     entry_mod.clear_verified(item)
     item["fm"]["status"] = "candidate"
-    entry_mod.save(item)
+    entry_mod.save(item, engine)
     write_after(engine)
     print(f"memory: revived {item['name']}")
     return 0
@@ -499,12 +503,12 @@ HANDLERS = {
 }
 
 
-def extra_commands() -> list[dict]:
-    return lib.protocol_commands(Path(__file__).resolve().parent / "protocol.toml", HANDLERS)
+def extra_commands(ctx) -> list[dict]:
+    return lib.protocol_commands(_tool_dir(ctx.root) / "protocol.toml", HANDLERS)
 
 
-def spec(config: dict) -> dict:
-    protocol = load_protocol()
+def spec(ctx) -> dict:
+    protocol = load_protocol(ctx.root)
     return {
         "protocol": {
             "protocol": protocol.get("protocol"),
@@ -526,7 +530,7 @@ def spec(config: dict) -> dict:
                 "sections": kind.sections,
                 "evidence_sections": kind.evidence_sections,
             }
-            for kind in load_kinds()
+            for kind in load_kinds(ctx.root)
         ],
         "sources": [
             {
@@ -537,7 +541,7 @@ def spec(config: dict) -> dict:
                 "description": source.description,
                 "checks": source.checks,
             }
-            for source in load_sources()
+            for source in load_sources(ctx.root)
         ],
     }
 
@@ -546,4 +550,4 @@ def check(ctx) -> list[str]:
     settings = ctx.config.get("tools", {}).get("memory", {})
     if not settings.get("enabled", False):
         return []
-    return Engine(ctx.config).problems()
+    return Engine(ctx).problems()

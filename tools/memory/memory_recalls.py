@@ -19,8 +19,8 @@ ROW_RE = re.compile(r"^- \[([ xX])\] (\d{4}-\d{2}-\d{2}) — ([a-z0-9]+(?:-[a-z0
 H1_RE = re.compile(r"^# Recalls — (session-[A-Za-z0-9][A-Za-z0-9._-]*)$")
 
 
-def _path(session: str):
-    return entry_mod.RECALLS / f"{session}.md"
+def _path(engine, session: str):
+    return engine.paths.recalls / f"{session}.md"
 
 
 def _require_session(session: str) -> None:
@@ -44,37 +44,37 @@ def _rows_from_text(text: str) -> list[dict]:
     return rows
 
 
-def rows(session: str) -> list[dict]:
-    fs = lib.host().fs
-    path = _path(session)
+def rows(engine, session: str) -> list[dict]:
+    fs = engine.fs
+    path = _path(engine, session)
     if not fs.exists(path):
         return []
     return _rows_from_text(fs.read_text(path))
 
 
-def record(session: str, names: list[str], cited_names: set[str]) -> None:
+def record(engine, session: str, names: list[str], cited_names: set[str]) -> None:
     if not names:
         return
     _require_session(session)
-    fs = lib.host().fs
-    path = _path(session)
-    existing = {row["entry"] for row in rows(session)}
+    fs = engine.fs
+    path = _path(engine, session)
+    existing = {row["entry"] for row in rows(engine, session)}
     fresh = [name for name in names if name not in existing]
     if not fresh:
         return
-    fs.mkdir(entry_mod.RECALLS)
+    fs.mkdir(engine.paths.recalls)
     text = fs.read_text(path).rstrip() + "\n" if fs.exists(path) else HEADER.format(session=session)
-    date_value = entry_mod.today().isoformat()
+    date_value = entry_mod.today(engine).isoformat()
     for name in fresh:
         mark = "x" if name in cited_names else " "
         text += f"- [{mark}] {date_value} — {name}\n"
     fs.write_text_atomic(path, text)
 
 
-def tick(session: str, name: str) -> None:
+def tick(engine, session: str, name: str) -> None:
     _require_session(session)
-    fs = lib.host().fs
-    path = _path(session)
+    fs = engine.fs
+    path = _path(engine, session)
     if not fs.exists(path):
         return
     lines = fs.read_text(path).splitlines(keepends=True)
@@ -93,14 +93,14 @@ def tick(session: str, name: str) -> None:
         fs.write_text_atomic(path, "".join(output))
 
 
-def pending(entries: list[dict], session: str) -> list[dict]:
+def pending(engine, entries: list[dict], session: str) -> list[dict]:
     if not entry_mod.SESSION_RE.match(session or ""):
         return []
-    rows_now = rows(session)
+    rows_now = rows(engine, session)
     if not rows_now:
         return []
-    counts, last = views.citation_stats()
-    cited = views.cited_by_session(session)
+    counts, last = views.citation_stats(engine)
+    cited = views.cited_by_session(engine, session)
     by_name = {item["name"]: item for item in entries}
     result: list[dict] = []
     seen: set[str] = set()
@@ -117,16 +117,17 @@ def pending(entries: list[dict], session: str) -> list[dict]:
     return result
 
 
-def problems(entries: list[dict]) -> list[str]:
-    fs = lib.host().fs
-    if not fs.exists(entry_mod.RECALLS):
+def problems(engine, entries: list[dict]) -> list[str]:
+    fs = engine.fs
+    recalls = engine.paths.recalls
+    if not fs.exists(recalls):
         return []
     try:
-        children = fs.list_dir(entry_mod.RECALLS)
+        children = fs.list_dir(recalls)
     except OSError:
         return ["memory/recalls: PLACE-1 must be a directory"]
     names = {item["name"] for item in entries}
-    sessions = lib.read_session_ledger(lib.host())
+    sessions = lib.read_session_ledger(engine.host)
     problems: list[str] = []
     for child in sorted(children, key=lambda item: item.name):
         where = f"memory/recalls/{child.name}"
@@ -159,7 +160,7 @@ def problems(entries: list[dict]) -> list[str]:
             except lib.UsageError:
                 problems.append(f"{where}: SHAPE-1 line {number} has an invalid date")
             else:
-                if parsed > entry_mod.today():
+                if parsed > entry_mod.today(engine):
                     problems.append(f"{where}: SHAPE-1 line {number} date is in the future")
             if entry not in names:
                 problems.append(f"{where}: REF-1 line {number} points at missing entry {entry!r}")

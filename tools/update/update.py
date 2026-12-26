@@ -17,8 +17,6 @@ from pathlib import Path
 
 import lib
 
-ROOT = lib.ROOT
-CACHE_ROOT = ROOT / "tmp" / "cache" / "update"
 MERGE_GUIDE = "docs/how-to/apply-template-update.md"
 GIT_TIMEOUT = 120
 
@@ -74,7 +72,7 @@ def _parse_version(value: str) -> Version:
 
 
 def _local_version(ctx) -> Version:
-    return _parse_version(lib.read_version_tag())
+    return _parse_version(lib.read_version_tag(ctx.root / "VERSION"))
 
 
 def _source(ctx) -> str:
@@ -83,6 +81,10 @@ def _source(ctx) -> str:
     if not isinstance(source, str) or not source.strip():
         raise lib.UsageError("config [tools.update].source is required")
     return source.strip()
+
+
+def _cache_root(ctx) -> Path:
+    return ctx.root / "tmp" / "cache" / "update"
 
 
 def _git(args: list[str], *, cwd: Path | None = None) -> str:
@@ -265,6 +267,7 @@ def _toml_string(value: str) -> str:
 
 
 def _write_update_toml(
+    ctx,
     path: Path,
     *,
     source: str,
@@ -279,7 +282,7 @@ def _write_update_toml(
     lines = [
         "schema = 1",
         f"source = {_toml_string(source)}",
-        f"created_at = {_toml_string(lib.now_stamp())}",
+        f"created_at = {_toml_string(ctx.now_stamp())}",
         "",
         f"from_version = {_toml_string(old.tag)}",
         f"from_commit = {_toml_string(old_commit)}",
@@ -302,7 +305,7 @@ def _write_update_toml(
             f"  {{ path = {_toml_string(item['path'])}, status = {_toml_string(item['status'])} }},"
         )
     lines.append("]")
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    ctx.host.fs.write_text_atomic(path, "\n".join(lines) + "\n")
 
 
 def _replace_target(staging: Path, target: Path) -> None:
@@ -335,14 +338,16 @@ def cmd_download(ctx, argv: list[str]) -> int:
         return 0
     old_commit = tags[local.tag]
     new_commit = tags[latest.tag]
-    CACHE_ROOT.mkdir(parents=True, exist_ok=True)
-    staging = Path(tempfile.mkdtemp(prefix=f".{latest.tag}.", dir=CACHE_ROOT))
-    target = CACHE_ROOT / latest.tag
+    cache_root = _cache_root(ctx)
+    ctx.host.fs.mkdir(cache_root)
+    staging = Path(tempfile.mkdtemp(prefix=f".{latest.tag}.", dir=cache_root))
+    target = cache_root / latest.tag
     try:
         _clone_snapshot(source, local.tag, old_commit, staging / "from")
         _clone_snapshot(source, latest.tag, new_commit, staging / "to")
         changed = _changed_files(staging / "from", staging / "to")
         _write_update_toml(
+            ctx,
             staging / "update.toml",
             source=source,
             old=local,
@@ -358,8 +363,8 @@ def cmd_download(ctx, argv: list[str]) -> int:
         if staging.exists():
             _rmtree(staging)
     print(f"Downloaded template snapshots {local.tag} -> {latest.tag}")
-    print(f"Bundle: {target.relative_to(ROOT).as_posix()}/")
-    print(f"Read {target.relative_to(ROOT).as_posix()}/update.toml and follow {MERGE_GUIDE}.")
+    print(f"Bundle: {target.relative_to(ctx.root).as_posix()}/")
+    print(f"Read {target.relative_to(ctx.root).as_posix()}/update.toml and follow {MERGE_GUIDE}.")
     print("Nothing tracked was changed.")
     return 0
 

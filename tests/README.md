@@ -3,24 +3,74 @@
 This directory is the development-time behavior suite for the reference implementation. It is not a
 tool, is not discovered by the kernel, and is not part of configuring a working workspace. A
 configured workspace can run it against a normalized temporary copy; see
-[ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).
+[ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalized-reference-copy.md) for the
+normalized-copy rule and
+[ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) for
+root-bound, in-process execution.
 
 ## The two gates
 
 ```text
-python tools/tools.py check   the current checkout; read-only; no pytest dependency
-pytest            reference behavior in a normalized temporary copy
+python tools/tools.py check   the current checkout; local; no pytest dependency
+python -B -m pytest -q -n 8
+                              reference behavior in normalized temporary copies
 ```
 
 `check` verifies structure and contracts for the current checkout, including its instance-owned
-configuration, records and optional areas. `pytest` verifies what the CLI does in a reference tree:
-the fixture copies the checkout to a temporary directory, then resets instance-owned configuration
-and data in that copy to template defaults. Tools, tests, docs and skills remain as checked out.
-The fixture never writes to the real workspace. Pure unit tests skip the copy and subprocess.
+configuration, records and optional areas. `pytest` verifies what the root-bound kernel does in a
+reference tree: the fixture builds one normalized temporary baseline per pytest worker, then
+resets that baseline before and after every test. Tools, tests, docs and skills remain as
+checked out. The fixture never writes to the real workspace.
 
 A configured workspace can run both. A pytest failure points at reference tools, tests, docs,
 skills or the fixture rather than at the instance's configuration or records; use `check` for the
 current instance.
+
+The full parallel run takes about a minute on the implementation host; the baseline before
+[ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
+about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
+results and is useful when debugging one failure. On the implementation host the full run
+(251 passed, 1 skipped) took 37.88–42.09 s in warm clean runs and 90.31 s in the first cold run
+after rebuilding the temp tree; the coverage run took 54.73 s at 85.16% total coverage. On a
+32-thread host `-n auto` oversubscribed and was slower; `-n 8` is the local recommendation.
+CI uses `-n auto` for its smaller runners.
+
+## Test runtime: one kernel, in-process by default
+
+`tests/support.py` is the test adapter. It imports the root-bound `Kernel`, creates a normalized
+temporary workspace, and exposes the existing `Result` shape:
+
+```python
+from tests.support import run_ws
+
+def test_state_read(workspace):
+    result = run_ws(workspace, "state", "read", session=None)
+    assert result.ok
+
+def test_real_entry_version():
+    result = run_ws(workspace, "--version", session=None, real_cli=True)
+    assert result.ok
+```
+
+- `run_ws(root, *args, session="session-test", env=None, real_cli=False, cwd=None)` runs
+  `Kernel(root, env=overlay).run(args)` **in the pytest process** by default. It supplies only the
+  requested environment/session overlay and captures stdout/stderr into the returned `Result`;
+  it does not mutate the process environment or cwd.
+- `real_cli=True` starts a real `python -B tools/tools.py ...` process. It is reserved for the
+  small process-contract suite; do not use it as the default for every assertion.
+- `workspace` remains a `Path`, so path-oriented setup code needs no rewrite. It is the worker's
+  normalized baseline: the `ReferenceWorkspace` helper restores all baseline bytes and removes
+  files/directories added by the previous test before and after each test. `tmp_path` remains
+  per-test for independent data. One `Kernel` is created per call; config, manifests, records
+  and other workspace data are re-read each time. Imported code is cached by source content,
+  never workspace data.
+- `session=...` sets `WORKSPACE_SESSION_ID` in the invocation's environment overlay;
+  `session=None` removes it; `env={...}` overrides after the session value. The process
+  environment is untouched. CI's ambient `WORKSPACE_SESSION_ID` therefore cannot make
+  `session=None` tests accidentally see a session.
+
+The tool code must stay root-agnostic for this to work: mutable contracts and data come from
+`ctx.root`, never from `Path(__file__)` or a module-level path. See `tools/README.md`.
 
 ## Instance data and the fixture
 
@@ -30,10 +80,18 @@ current instance.
 - optional tools disabled and their `.agents/<tool>` areas removed;
 - the owner-authored handbook area removed and any legacy `[tools.handbook]` enablement block
   removed; handbook remains available as a required, empty tool;
-- state entries cleared and the generated views folded;
+- state entries cleared; generated views folded only when state entries existed;
 - session registry rows cleared.
 
-The rule comes from [ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalized-reference-copy.md).
+The fixture copies the checkout without `.github/`; it keeps `tests/` because documentation,
+ADRs and links refer to files in it. Each pytest worker owns its own normalized baseline and
+resets it before/after every test; tests within a worker run serially, so state never crosses a
+test. `copy_workspace` still creates independent roots for tests that need them. No hardlink
+copy of mutable files is used. The normalized-copy rule comes from
+[ADR 0036](../docs/decisions/0036-pytest-runs-on-a-normalized-reference-copy.md); execution is
+root-bound and in-process per
+[ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md).
+
 Tests must not assume the live instance's configuration or records; a test that needs a
 specialization enables or creates it explicitly in its temporary copy.
 
@@ -55,8 +113,8 @@ instance. ADR 0043 records the required-handbook fixture change.
 Tests are organized by test level first.
 
 ```text
-tests/unit/           pure functions; no subprocess and no workspace copy
-tests/integration/    public CLI behavior in a temporary workspace
+tests/unit/           pure functions and structural checks; no workspace copy and no process
+tests/integration/    kernel/tool behavior against a temporary workspace; in-process by default
 tests/e2e/            one fully specialized instance; one complete cross-session journey
 ```
 
@@ -64,7 +122,7 @@ Within `tests/integration/`, the subject is grouped by what the behavior is abou
 
 ```text
 tools/<tool>/         one tool's behavior
-kernel/               the kernel's public CLI behavior
+kernel/               kernel's public behavior, process contract and root isolation
 instance/             one configured workspace: gating, ledger, spec
 workflows/            behavior that spans tools, such as an optional-tool combination
 ```
@@ -72,6 +130,12 @@ workflows/            behavior that spans tools, such as an optional-tool combin
 A new tool gets `tests/integration/tools/<tool>/`. A new multi-tool workflow gets
 `tests/integration/workflows/`. A configured-instance rule gets
 `tests/integration/instance/`. `kernel/` stays separate because the kernel is not a tool.
+
+`tests/integration/kernel/test_process_contract.py` is the real-process suite: actual entry,
+`--version` without tools, cwd independence, session environment, exit codes/stdio and a
+representative in-process/real parity matrix (success and failure, including resulting files).
+`tests/integration/kernel/test_runtime_isolation.py` proves two roots do not share configuration
+or data, world changes are visible on the next invocation and session/env overlays do not leak.
 
 `tests/e2e/` holds deterministic whole-instance journeys, not command matrices. Its first
 scenario is described below; do not add an empty layer or a placeholder directory.
@@ -98,50 +162,79 @@ remaining optional tools explicitly enabled, then relays one task across two ses
 independent task and handoff records, persona succession, memory search/use and a handbook policy
 page, ending in a green `check`. Handbook is required baseline and starts empty; enabling the
 remaining optional tools is a fixture choice for coverage, not the template default or a
-recommendation.
+recommendation. It runs through the same public kernel in-process; the real entry/process
+boundary is covered by the process contract suite.
 
 E2E rules:
 
 - one scenario is one continuous test; do not split a cross-session relay into independent
   fixtures or add ordering dependencies between tests;
-- run against a temporary copy through the public CLI; authored records are written as a user
-  or agent would write them, and no production command or test-only path is added for the test;
+- run against a temporary copy through the public kernel/CLI; authored records are written as a
+  user or agent would write them, and no production command or test-only path is added for the
+  test;
 - no model, network, sleeps or live-workspace writes; use returned IDs, frontmatter facts,
   observable views and check exit codes, not exact timestamps or whole-file snapshots;
 - mark long scenarios `slow`, but do not skip or xfail them; CI runs the e2e level;
 - add a new scenario only for a new whole-instance journey (for example a second host), not for
   another command edge.
 
-## Coverage
+## Process contract
 
-Coverage is collected from the CLI subprocesses, not from the pytest process.
-`tests/unit/` tests exercise production code directly; the integration suite
-remains the source of subprocess coverage.
+In-process execution is fast, but it cannot prove the real entrypoint or process boundary. The
+small `@pytest.mark.process` suite covers that boundary: a fresh interpreter, real exit codes,
+stdio, cwd independence, session binding and no-tools `--version`. A small in-process/real parity
+matrix compares successes, failures and resulting files. The rest of the suite does not spawn a
+CLI process; external commands that are part of a tool's behavior (git for `update` tests, a lock
+holder in the session-ledger test) remain real processes.
+
+Markers:
 
 ```text
-WS_COVERAGE=1 python -B -m pytest
-python -m coverage combine --rcfile=tests/coverage.ini
-python -m coverage report --rcfile=tests/coverage.ini --show-missing
+slow       long e2e journey
+process    real tools/tools.py subprocess contract
 ```
 
-`tests/coverage.ini` sets `data_file = tmp/cache/coverage/.coverage`; the CI job
-also exports `COVERAGE_FILE` and `COVERAGE_RCFILE` for every step. The data file
-and its parallel fragments live under `tmp/cache/coverage/`; no coverage
-artifacts belong at the repository root. The report has a 75% floor.
-The CI workflow runs the same three commands. The pytest line uses POSIX shell
-syntax; in PowerShell set `$env:WS_COVERAGE = "1"` first.
+`python -B -m pytest -q -m "not slow"` is a quick maintenance run; CI runs the full suite.
+
+## Coverage
+
+Coverage is collected in the pytest processes (including xdist workers), not by wrapping every CLI
+call in a coverage subprocess. The same suite provides behavior and coverage:
+
+```text
+python -B -m pytest -q -n 8 --cov=tools --cov=tmp/cache/pytest/tmp --cov-config=tests/coverage.ini --cov-report=term-missing
+```
+
+- `--cov=tools` measures the repository's kernel, host, lib and directly loaded helpers.
+- `--cov=tmp/cache/pytest/tmp` measures tool code loaded from normalized temporary copies; the
+  `[paths]` mapping in `tests/coverage.ini` folds `*/workspace/tools` back onto `tools`.
+- `tests/coverage.ini` sets `data_file = tmp/cache/coverage/.coverage`; all coverage data stays
+  under `tmp/cache/coverage/`, never at the repository root. The report floor is 75%.
+- Real-CLI subprocesses from the process-contract tests are not measured by pytest-cov; the
+  in-process integration suite covers the tool implementations.
+
+The CI behavior step uses the same command with `-n auto` (smaller runners). A serial coverage
+run may omit `-n 8` when debugging; results are equivalent.
 
 ## Rules
 
-- Every integration and e2e test runs against a temporary copy of the repository.
-- Integration and e2e tests use the CLI through a subprocess; they do not import
-  production modules. Unit tests may import pure helpers directly.
-- No test writes to the real workspace.
+- Every workspace test runs against the fixture's normalized temporary workspace, which is reset
+  before and after the test. No test writes to the real workspace.
+- Integration and e2e tests use the in-process `Kernel` through `run_ws` by default; only a test
+  that explicitly passes `real_cli=True` (or starts its own process to prove a process/lock
+  contract) uses a subprocess. Tests do not import private tool internals except pure unit helpers.
+- Unit tests may import pure helpers directly (`import lib`, `import host_core`); the test support
+  module prepares the tool paths.
 - No network and no ordering dependency. Do not sleep for ordering; a lock-contention test may
-  hold the lock and use a bounded wait to prove blocking.
-- Test dependencies live only in `tests/requirements.txt`.
-- Pytest cache and basetemp live under `tmp/cache/pytest/`.
+  hold the lock and use a bounded wait to prove blocking. Existing time-ordering tests may use a
+  short bounded sleep to move a timestamp.
+- Test-only dependencies live only in `tests/requirements.txt` (`pytest`, `coverage`,
+  `pytest-xdist`, `pytest-cov`).
+- Pytest cache and basetemp live under `tmp/cache/pytest/`. Parallel test runs should use
+  `-n auto`; an isolated `--basetemp` is needed only when running multiple independent pytest
+  sessions at once.
 - Tool and test artifacts live under `tmp/cache/<tool>/`; the repository root stays authored-only.
   CI checks that the working tree is clean after pytest, coverage and check.
-- A new test belongs to the level it exercises, then to the owner inside that
-  level.
+- A new test belongs to the level it exercises, then to the owner inside that level.
+- Tests that edit imported Python code require a fresh process; no current test does this. Tests
+  may edit workspace data/contracts between calls; the next invocation must observe those edits.

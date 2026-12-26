@@ -15,10 +15,6 @@ import handbook_index as index_view
 import handbook_page as page_format
 import handbook_routes as routes_view
 
-HANDBOOK = page_format.HANDBOOK
-ENTRIES = page_format.ENTRIES
-PAGE = page_format.PAGE_NAME
-
 
 def _flag(argv: list[str], name: str, required: bool = True) -> str | None:
     for position, value in enumerate(argv):
@@ -31,34 +27,36 @@ def _flag(argv: list[str], name: str, required: bool = True) -> str | None:
     return None
 
 
-def _root_problems() -> list[str]:
-    if not HANDBOOK.exists():
+def _root_problems(ctx) -> list[str]:
+    handbook = page_format.handbook_dir(ctx)
+    entries = page_format.entries_dir(ctx)
+    if not ctx.host.fs.exists(handbook):
         return []
     allowed = {"index.md", "routes.md", "entries"}
     problems = [
         f"handbook/{path.name}: ROOT-1 unexpected root entry"
-        for path in HANDBOOK.iterdir()
+        for path in ctx.host.fs.list_dir(handbook)
         if path.name not in allowed
     ]
-    if not ENTRIES.is_dir():
+    if not entries.is_dir():
         problems.append("handbook/entries: ROOT-2 entries directory is missing")
     for name in ("index.md", "routes.md"):
-        path = HANDBOOK / name
-        if path.exists() and not path.is_file():
+        path = handbook / name
+        if ctx.host.fs.exists(path) and not path.is_file():
             problems.append(f"handbook/{name}: ROOT-3 generated file must be a file")
     return problems
 
 
-def _problems() -> list[str]:
-    found, problems = page_format.pages()
-    problems = _root_problems() + problems
-    problems += routes_view.check(found)
-    problems += index_view.check(found)
+def _problems(ctx) -> list[str]:
+    found, problems = page_format.pages(ctx)
+    problems = _root_problems(ctx) + problems
+    problems += routes_view.check(ctx, found)
+    problems += index_view.check(ctx, found)
     return problems
 
 
 def check(ctx) -> list[str]:
-    return _problems()
+    return _problems(ctx)
 
 
 def _table(pages) -> None:
@@ -73,7 +71,7 @@ def _table(pages) -> None:
 def cmd_list(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("handbook list: takes no arguments")
-    pages, problems = page_format.pages()
+    pages, problems = page_format.pages(ctx)
     if problems:
         raise lib.CheckFailed("\n".join(problems))
     _table(pages)
@@ -83,12 +81,12 @@ def cmd_list(ctx, argv: list[str]) -> int:
 def cmd_index(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("handbook index: takes no arguments")
-    page_format.ensure_entries()
-    pages, problems = page_format.pages()
+    page_format.ensure_entries(ctx)
+    pages, problems = page_format.pages(ctx)
     if problems:
         raise lib.CheckFailed("\n".join(problems))
-    routes_view.write(pages)
-    index_view.write(pages)
+    routes_view.write(ctx, pages)
+    index_view.write(ctx, pages)
     print(f"handbook: index written; {len(pages)} page(s)")
     return 0
 
@@ -97,17 +95,17 @@ def cmd_new(ctx, argv: list[str]) -> int:
     title = _flag(argv, "title")
     key = _flag(argv, "key", required=False)
     when = _flag(argv, "when", required=False)
-    page = page_format.create(title or "", key, when)
-    pages, _problems = page_format.pages()
-    routes_view.write(pages)
-    index_view.write(pages)
-    print(f"created: {page.path.relative_to(lib.ROOT).as_posix()}")
+    page = page_format.create(ctx, title or "", key, when)
+    pages, _problems = page_format.pages(ctx)
+    routes_view.write(ctx, pages)
+    index_view.write(ctx, pages)
+    print(f"created: {page.path.relative_to(ctx.root).as_posix()}")
     return 0
 
 
-def _find_page(page_id: str):
+def _find_page(ctx, page_id: str):
     try:
-        return page_format.find(page_id)
+        return page_format.find(ctx, page_id)
     except lib.UsageError as exc:
         raise lib.Refused(str(exc)) from exc
 
@@ -115,13 +113,13 @@ def _find_page(page_id: str):
 def cmd_archive(ctx, argv: list[str]) -> int:
     if len(argv) != 1:
         raise lib.UsageError("handbook archive: exactly one ID is required")
-    page = _find_page(argv[0])
+    page = _find_page(ctx, argv[0])
     if page.status != "active":
         raise lib.Refused(f"handbook archive: {page.id} is not active")
-    page_format.set_status(page.id, "archived")
-    pages, _problems = page_format.pages()
-    routes_view.write(pages)
-    index_view.write(pages)
+    page_format.set_status(ctx, page.id, "archived")
+    pages, _problems = page_format.pages(ctx)
+    routes_view.write(ctx, pages)
+    index_view.write(ctx, pages)
     print(f"archived: {page.id}")
     return 0
 
@@ -129,13 +127,13 @@ def cmd_archive(ctx, argv: list[str]) -> int:
 def cmd_restore(ctx, argv: list[str]) -> int:
     if len(argv) != 1:
         raise lib.UsageError("handbook restore: exactly one ID is required")
-    page = _find_page(argv[0])
+    page = _find_page(ctx, argv[0])
     if page.status != "archived":
         raise lib.Refused(f"handbook restore: {page.id} is not archived")
-    page_format.set_status(page.id, "active")
-    pages, _problems = page_format.pages()
-    routes_view.write(pages)
-    index_view.write(pages)
+    page_format.set_status(ctx, page.id, "active")
+    pages, _problems = page_format.pages(ctx)
+    routes_view.write(ctx, pages)
+    index_view.write(ctx, pages)
     print(f"restored: {page.id}")
     return 0
 
@@ -143,7 +141,7 @@ def cmd_restore(ctx, argv: list[str]) -> int:
 def cmd_check(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("handbook check: takes no arguments")
-    problems = _problems()
+    problems = _problems(ctx)
     for problem in problems:
         print(problem)
     print(f"handbook check: {len(problems)} problem(s)")
@@ -160,5 +158,5 @@ HANDLERS = {
 }
 
 
-def extra_commands() -> list[dict]:
-    return lib.protocol_commands(Path(__file__).resolve().parent / "protocol.toml", HANDLERS)
+def extra_commands(ctx) -> list[dict]:
+    return lib.protocol_commands(ctx.root / "tools" / "handbook" / "protocol.toml", HANDLERS)

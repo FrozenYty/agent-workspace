@@ -113,7 +113,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
 
     if verb == "new":
         title = _title_only(argv)
-        value = lib.new_id(PREFIX, int(engine.config["ids"]["prefix_length"]), _entries())
+        value = engine.new_id(PREFIX)
         fields = {
             "protocol": PROTOCOL,
             "id": value,
@@ -121,7 +121,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
             "written_by": session,
             "resolved_at": None,
         }
-        record = {"path": _entries() / f"{value}.md", "fm": fields, "body": _scaffold(title)}
+        record = {"path": engine.entries / f"{value}.md", "fm": fields, "body": _scaffold(title)}
         engine.save(record)
         print(value)
         return []
@@ -150,7 +150,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         receipts = [row["session"] for row in rows if row["verb"] == "acknowledge"]
         if session in receipts:
             return []
-        now = lib.now_stamp()
+        now = engine.now_stamp()
         _append(record, now, session, "acknowledge")
         if state == "pending":
             record["fm"]["state"] = "acknowledged"
@@ -162,16 +162,12 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
             raise lib.Refused("handoff retire: the handoff is already retired")
         if state not in ("pending", "acknowledged"):
             raise lib.Refused("handoff retire: the handoff is not current")
-        now = lib.now_stamp()
+        now = engine.now_stamp()
         _append(record, now, session, "retire", reason)
         record["fm"]["state"] = "retired"
         record["fm"]["resolved_at"] = now
         engine.save(record)
         return []
-
-
-def _entries() -> Path:
-    return Path(__file__).resolve().parents[4] / ".agents" / "state" / "entries"
 
 
 def _age_from_id(value: str | None) -> str:

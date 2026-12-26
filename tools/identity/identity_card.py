@@ -11,7 +11,7 @@ from pathlib import Path
 
 import lib
 
-from identity_common import ENTRIES, FILL, ID_RE, KINDS_DIR
+from identity_common import FILL, ID_RE, entries_dir, kinds_dir
 
 
 @dataclass(frozen=True)
@@ -34,10 +34,10 @@ class Kind:
 SECTION_TYPES = ("paragraph", "bullets", "recipient-bullets")
 
 
-def load_kinds(config: dict) -> list[Kind]:
-    registered = lib.prefix_registry(config)
+def load_kinds(ctx) -> list[Kind]:
+    registered = lib.prefix_registry(ctx.config)
     kinds: list[Kind] = []
-    for manifest in sorted(KINDS_DIR.glob("*/kind.toml")):
+    for manifest in sorted(kinds_dir(ctx).glob("*/kind.toml")):
         with manifest.open("rb") as handle:
             data = tomllib.load(handle)
         where = f"identity/kinds/{manifest.parent.name}/kind.toml"
@@ -47,7 +47,7 @@ def load_kinds(config: dict) -> list[Kind]:
         if not name or name != manifest.parent.name:
             raise lib.UsageError(f"{where}: kind must match the folder")
         prefix = data.get("prefix")
-        if not prefix or len(prefix) != int(config["ids"]["prefix_length"]):
+        if not prefix or len(prefix) != int(ctx.config["ids"]["prefix_length"]):
             raise lib.UsageError(f"{where}: prefix must match prefix_length")
         if registered.get(prefix) != name:
             raise lib.UsageError(f"{where}: prefix {prefix} is not registered for {name}")
@@ -90,8 +90,8 @@ def load_kinds(config: dict) -> list[Kind]:
     return kinds
 
 
-def kind(config: dict, name: str = "persona") -> Kind:
-    for item in load_kinds(config):
+def kind(ctx, name: str = "persona") -> Kind:
+    for item in load_kinds(ctx):
         if item.name == name:
             return item
     raise lib.UsageError(f"identity: no kind {name!r}")
@@ -110,8 +110,8 @@ def card_text(display: str, schema: Kind) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
-def parse_card(path: Path) -> dict:
-    fields, body = lib.parse_markdown(lib.host().fs.read_text(path))
+def parse_card(ctx, path: Path) -> dict:
+    fields, body = lib.parse_markdown(ctx.host.fs.read_text(path))
     return {
         "path": path,
         "name": path.stem,
@@ -122,38 +122,39 @@ def parse_card(path: Path) -> dict:
     }
 
 
-def scan_cards() -> tuple[list[dict], list[str]]:
-    fs = lib.host().fs
-    if not fs.exists(ENTRIES):
+def scan_cards(ctx) -> tuple[list[dict], list[str]]:
+    fs = ctx.host.fs
+    entries = entries_dir(ctx)
+    if not fs.exists(entries):
         return [], []
     cards: list[dict] = []
     problems: list[str] = []
-    for path in sorted(fs.list_dir(ENTRIES)):
+    for path in sorted(fs.list_dir(entries)):
         if path.suffix != ".md":
             continue
         if not ID_RE.match(path.stem):
             problems.append(f"{path.name}: PLACE-1 identity cards must use a PER ID as the filename")
             continue
         try:
-            cards.append(parse_card(path))
+            cards.append(parse_card(ctx, path))
         except lib.WorkspaceError as exc:
             problems.append(f"{path.name}: PARSE-1 {exc}")
     return cards, problems
 
 
-def all_cards() -> list[dict]:
-    cards, _ = scan_cards()
+def all_cards(ctx) -> list[dict]:
+    cards, _ = scan_cards(ctx)
     return cards
 
 
-def load_card(id_value: str) -> dict:
-    for card in all_cards():
+def load_card(ctx, id_value: str) -> dict:
+    for card in all_cards(ctx):
         if card["name"] == id_value:
             return card
     raise lib.UsageError(f"identity: no identity {id_value!r}")
 
 
-def problems(card: dict, schema: Kind) -> list[str]:
+def problems(ctx, card: dict, schema: Kind) -> list[str]:
     where = card["path"].name
     problems: list[str] = []
     fm = card["fm"]
@@ -208,7 +209,7 @@ def problems(card: dict, schema: Kind) -> list[str]:
     if stamp:
         try:
             when = datetime.strptime(stamp.group("stamp"), "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-            if when > lib.host().clock.now_utc():
+            if when > ctx.now_utc():
                 problems.append(f"{where}: ID-1 ID time is in the future")
         except ValueError:
             problems.append(f"{where}: ID-1 ID time is invalid")

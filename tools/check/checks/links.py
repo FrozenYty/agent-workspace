@@ -10,16 +10,16 @@ import lib
 LINK = re.compile(r"\[[^\]]*\]\(([^)]+)\)")
 
 
-def _pages() -> list[Path]:
-    pages = [lib.ROOT / "README.md", lib.ROOT / "AGENTS.md"]
-    pages.extend(sorted((lib.ROOT / "docs").rglob("*.md")))
-    pages.extend(sorted((lib.ROOT / "tools").rglob("README.md")))
+def _pages(root: Path) -> list[Path]:
+    pages = [root / "README.md", root / "AGENTS.md"]
+    pages.extend(sorted((root / "docs").rglob("*.md")))
+    pages.extend(sorted((root / "tools").rglob("README.md")))
     return [page for page in pages if page.exists()]
 
 
-def _link_problems(page: Path) -> list[str]:
+def _link_problems(page: Path, root: Path) -> list[str]:
     problems: list[str] = []
-    where = page.relative_to(lib.ROOT).as_posix()
+    where = page.relative_to(root).as_posix()
     text = page.read_text(encoding="utf-8", errors="replace")
     for target in LINK.findall(text):
         target = target.strip().strip("<>")
@@ -33,7 +33,7 @@ def _link_problems(page: Path) -> list[str]:
             continue
         candidate = (page.parent / raw).resolve()
         try:
-            candidate.relative_to(lib.ROOT.resolve())
+            candidate.relative_to(root.resolve())
         except ValueError:
             problems.append(f"{where}: LINK-1 link escapes the repository: {target}")
             continue
@@ -42,8 +42,9 @@ def _link_problems(page: Path) -> list[str]:
     return problems
 
 
-def problems() -> list[str]:
+def problems(ctx) -> list[str]:
+    root = ctx.root
     found: list[str] = []
-    for page in _pages():
-        found.extend(_link_problems(page))
+    for page in _pages(root):
+        found.extend(_link_problems(page, root))
     return found

@@ -8,17 +8,40 @@ This page explains why the tool layer is shaped the way it is; the local contrac
 
 ```text
 host       standard-library ports: files, clock, environment, session, lock
-kernel     discovery, manifest validation, command tree, dispatch
+lib        pure shared helpers; embedded host-taking helpers for the session registry
+kernel     root-bound Kernel/Context, discovery, manifest validation, command tree, dispatch
 tools      programs that own commands and checks
 areas      handbook, state, tmp, and optional tool-owned areas
 ```
 
-The host knows no record, identity or tool. The kernel knows no domain rule. A tool may use the host
-and shared helpers, but never another tool's internals. An area owns data, not commands; a tool owns
-commands, not a second copy of the data.
+The host knows no record, identity or tool. `lib` owns no root, host or mutable process state. The
+kernel knows no domain rule; it is bound to one workspace root and supplies a `Context` to tools.
+A tool uses that context and pure shared helpers, but never another tool's internals. An area owns
+data, not commands; a tool owns commands, not a second copy of the data.
 
 This direction is what keeps a new tool additive. A tool that needs a different domain adds an
 adapter directory and a manifest entry; it does not edit the kernel or special-case the dispatcher.
+
+## Context is the root seam
+
+The checkout is the workspace, but a tool does not discover that by looking at its own file path.
+The process entry resolves the checkout root and creates a `Kernel`; tests create the same
+`Kernel` over a normalized temporary copy; another adapter may resolve a root its own way. Each
+invocation gets a `Context` carrying the root, config, host, session and tool registry. Handlers
+and checks take `ctx`; helpers take `ctx` or explicit host/root values. No module-level workspace
+path, host singleton, config or tool registry exists.
+
+The code/data rule follows from that seam: `Path(__file__)` locates only code and code-owned Python
+helpers; manifests, protocols, STMs, kinds, sources, docs, READMEs and records are read through
+`ctx.root` at call time. One imported tool module can therefore serve different temporary roots
+in one process. Workspace data is re-read on every invocation; only compiled code may be cached.
+
+This is deliberately a narrow dependency-injection seam, not a plugin or capability framework. It
+is enough for the trusted checkout-run template. A separate trusted code root, output streams,
+effect services or snapshot/transaction semantics are future additions at the same seam when a
+real adapter needs them. See
+[ADR 0045](../decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) and the
+contract in [`tools/README.md`](../../tools/README.md).
 
 ## What earns a tool
 
@@ -77,7 +100,7 @@ branch.
 State protocols, memory kinds and sources, and tmp kinds are instances of this pattern. Protocols
 and their companion STMs are one unit: a protocol owns a record lifecycle, kinds and sources own
 content and evidence contracts. The same principle applies to the tool layer itself: a new tool is
-discovered from its manifest, not listed in `tools/tools.py`. There is no central catalog to keep
+discovered from its manifest, not listed in `tools/kernel.py`. There is no central catalog to keep
 in sync.
 
 This is a ports-and-adapters shape, not a plugin system: the adapter is a declared extension of an

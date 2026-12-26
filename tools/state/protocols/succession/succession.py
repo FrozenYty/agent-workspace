@@ -58,10 +58,6 @@ def _first(argv: list[str]) -> str:
     raise lib.UsageError("succession: an ID is required")
 
 
-def _entries() -> Path:
-    return Path(__file__).resolve().parents[4] / ".agents" / "state" / "entries"
-
-
 def _age_from_id(value: str) -> str:
     return lib.view_id_stamp(value)
 
@@ -83,7 +79,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         for record in engine.records_of(PROTOCOL):
             if record["fm"].get("identity") == identity and record["fm"].get("state") == "offered":
                 raise lib.Refused("succession new: this identity already has an offered succession")
-        value = lib.new_id(PREFIX, int(engine.config["ids"]["prefix_length"]), _entries())
+        value = engine.new_id(PREFIX)
         fields = {
             "protocol": PROTOCOL,
             "id": value,
@@ -95,7 +91,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
             "withdrawn_reason": None,
             "resolved_at": None,
         }
-        record = {"path": _entries() / f"{value}.md", "fm": fields, "body": _scaffold(title)}
+        record = {"path": engine.entries / f"{value}.md", "fm": fields, "body": _scaffold(title)}
         engine.save(record)
         print(value)
         return []
@@ -117,7 +113,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
                 "state": "accepted",
                 "accepted_by": session,
                 "synthesis": synthesis,
-                "resolved_at": lib.now_stamp(),
+                "resolved_at": engine.now_stamp(),
             }
         )
         engine.save(record)
@@ -131,7 +127,7 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         reason = _flag(argv, "reason").strip()
         if not reason:
             raise lib.UsageError("succession withdraw: --reason must not be empty")
-        record["fm"].update({"state": "withdrawn", "withdrawn_reason": reason, "resolved_at": lib.now_stamp()})
+        record["fm"].update({"state": "withdrawn", "withdrawn_reason": reason, "resolved_at": engine.now_stamp()})
         engine.save(record)
         return []
 
