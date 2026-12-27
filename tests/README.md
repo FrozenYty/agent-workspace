@@ -32,8 +32,8 @@ The full parallel run takes tens of seconds on the implementation host; the base
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
 results and is useful when debugging one failure. On the implementation host the current run
-(270 passed, 1 skipped) took 24.49 s in a warm run; the coverage run took 26.43 s at
-85.42% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
+(275 passed, 1 skipped) took 25.84 s in a warm run; the coverage run took 34.24 s at
+85.53% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
 larger fixture rebuilds; a cold first run can be longer. On a 32-thread host `-n auto`
 oversubscribed and was slower; `-n 8` is the local recommendation. CI uses `-n auto` for its
 smaller runners.
@@ -145,8 +145,13 @@ the success-only schema-2 cache, fresh-cache reads, local-version transitions, p
 labelling, sticky known updates beyond TTL, failure-no-write with retry on the next invocation,
 the failure hint on stderr with exit 2, corrupt/source-mismatched/old-schema cache, disabled
 and old-config defaults (including an ignored `notice_retry_minutes`), invalid config
-validation and timeout plumbing. Real `git` is exercised only against local bare repositories
-created in `tmp_path`; no test contacts the network.
+validation and timeout plumbing. It also covers retry/deadline behavior: `max_retries` extra
+attempts (0 disables them), any failed attempt including a timeout being retryable, the fixed
+silent 1 s pause, one shared `total_timeout_seconds` budget across download `ls-remote` and
+clones, deadline exhaustion with `network operation timed out after <N>s` and the notice
+`network timeout` category, partial-clone cleanup, commit/VERSION validation not retried, and
+`max_retries`/`total_timeout_seconds` config validation. Real `git` is exercised only against
+local bare repositories created in `tmp_path`; no test contacts the network.
 
 Exact-output assertions follow the [tool output contract](../docs/reference/output-contract.md):
 results and check findings on stdout, diagnostics and `update: check failed` on stderr, exit

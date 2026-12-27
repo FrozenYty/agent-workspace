@@ -29,7 +29,7 @@ agent-workspace/
 │   ├── handbook/            required local knowledge tool
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
-│   ├── update/              template release status, cached notice and snapshot downloads
+│   ├── update/              template release status, cached notice with bounded retries and snapshot downloads
 │   ├── identity/            optional identity tool
 │   └── memory/              optional memory tool
 ├── tests/                   reference behavior suite: unit, integration, e2e
@@ -104,7 +104,7 @@ exit code, check finding and summary, label block and version surface follows th
 there is no answer, exits 0/1/2/3 mean result, negative verdict, unable to produce a result and
 refusal. The kernel writes the root prefix once; tools own their event lines; checks own
 findings and summaries; views keep their own layout. User-facing version surfaces print the
-`v`-prefixed release tag (`workspace v0.5.0`, `spec.version` `"v0.5.0"`), read through
+`v`-prefixed release tag (`workspace v0.6.0`, `spec.version` `"v0.6.0"`), read through
 `lib.root_version(path)`.
 
 ## Tools
@@ -116,7 +116,7 @@ findings and summaries; views keep their own layout. User-facing version surface
 | handbook | Required local facts, policies and files; single `handbook-page` protocol; empty is valid | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | State records, protocol adapters and views; reads the session registry for references | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
-| update | Template release status, success-only cached notice and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
+| update | Template release status, success-only cached notice with bounded retries and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
 | identity | Optional persona cards and session lease; single `lease` protocol; anonymous until assumed | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 
@@ -167,6 +167,8 @@ the harness or OS, never by `tmp` commands. See
 - [reference/host-facts.md](host-facts.md) — the facts a specialization fills.
 - [reference/output-contract.md](output-contract.md) — the CLI interface: streams, exit codes,
   event grammar, structured formats and version display (ADR 0047).
+- [tools/update/README.md](../../tools/update/README.md) — release, notice, bounded
+  retry/deadline and snapshot contract ([ADR 0048](../decisions/0048-bound-update-retries-with-an-invocation-deadline.md)).
 - [how-to/specialize.md](../how-to/specialize.md) — how to make one instance.
 - [how-to/start.md](../how-to/start.md) — how an AI assistant guides the one-time setup.
 - [reference/optional-tools.md](optional-tools.md) — owner-choice policy and `## Enablement`.

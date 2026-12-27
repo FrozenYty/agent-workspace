@@ -47,7 +47,7 @@ A passive reminder for the Start step in `AGENTS.md`. It prints one stdout line 
 newer release is known to exist:
 
 ```text
-update: local version v0.4.0 -> v0.5.0; run `python tools/tools.py update status`
+update: local version v0.5.0 -> v0.6.0; run `python tools/tools.py update status`
 ```
 
 `(prerelease)` appears only when `to_version` is a prerelease; `->` is ASCII. Up to date, local
@@ -61,9 +61,11 @@ update: check failed (network error); will retry on next invocation; run `python
 The parenthesised reason is a short category: `network error`, `network timeout`, `source
 error`, `local version error`, `configuration error`. Raw git/network detail belongs to
 `update status`. A failure writes no cache and never removes or replaces an existing cache;
-the next invocation retries immediately. It never downloads, merges, changes `VERSION`, or
-writes outside its cache. `update status` is the live diagnostic; `update download` is the
-only downloader.
+the next invocation retries immediately. A transient failure is retried silently within the
+configured retry and deadline policy (see [Network attempts, retries and deadline](#network-attempts-retries-and-deadline));
+the stderr hint appears only when attempts or the shared deadline are exhausted. It never
+downloads, merges, changes `VERSION`, or writes outside its cache. `update status` is the live
+diagnostic; `update download` is the only downloader.
 
 The cache is `tmp/cache/update/notice.toml`. It stores only successful check relations:
 
@@ -71,9 +73,9 @@ The cache is `tmp/cache/update/notice.toml`. It stores only successful check rel
 schema = 2
 source = "https://github.com/FrozenYty/agent-workspace"
 created_at = "2026-12-27T14:30:00+08:00"
-from_version = "v0.4.0"
-to_version = "v0.5.0"
-releases = ["v0.5.0"]
+from_version = "v0.5.0"
+to_version = "v0.6.0"
+releases = ["v0.6.0"]
 ```
 
 | Field | Meaning |
@@ -140,6 +142,10 @@ or decide conflicts.
 - does nothing when the local version is up to date or ahead;
 - clones each tag with a shallow clone, verifies the checkout commit matches the peeled commit
   from `git ls-remote`, verifies the snapshot `VERSION`, and removes the clone's `.git`;
+- retries a failed network attempt (including a timeout) within the configured retry count and
+  the one shared invocation deadline; a failed/partial clone destination is removed before
+  retry, a successful first clone is kept, and commit/VERSION validation runs once after a
+  successful clone (not retried); retries are silent;
 - writes staging content first and atomically replaces the target release directory on
   success;
 - replaces an existing target release directory; other target release directories and any
@@ -162,6 +168,8 @@ notice = true
 notice_ttl_hours = 24
 notice_timeout_seconds = 10
 git_timeout_seconds = 120
+max_retries = 1
+total_timeout_seconds = 360
 ```
 
 `source` is a Git URL or path accepted by `git ls-remote` and `git clone`; forks can set their
@@ -173,8 +181,10 @@ prompts.
 |---|---|---|---|
 | `notice` | bool | `true` | Enable `update notice`; `false` performs no network query and writes no cache. |
 | `notice_ttl_hours` | positive int | 24 | Refresh interval for a notice cache that does not hold a known update. |
-| `notice_timeout_seconds` | positive int | 10 | Timeout for the notice's `git ls-remote`. |
-| `git_timeout_seconds` | positive int | 120 | Timeout for `status` and `download` git operations. |
+| `notice_timeout_seconds` | positive int | 10 | Timeout for one notice `git ls-remote` attempt. |
+| `git_timeout_seconds` | positive int | 120 | Timeout for one `status`/`download` network attempt (`ls-remote` or one clone). |
+| `max_retries` | integer 0..10 | 1 | Maximum extra network attempts after the first per network operation; `0` disables retries. Actual attempts may be fewer when the deadline runs out. |
+| `total_timeout_seconds` | positive int | 360 | Hard wall-clock ceiling for **all network work in one update invocation** (all attempts, retries, 1 s pauses and download operations); each attempt gets `min(attempt timeout, remaining budget)`. |
 
 Defaults are in code for old configs missing the keys and are written explicitly in the
 template `config.toml`. Notice invalid configuration makes no network or cache write and
@@ -184,9 +194,46 @@ the source of behavior.
 
 The update tool contributes a local, offline `check(ctx)` to the top-level gate: `VERSION` must
 exist and be one stable-or-prerelease SemVer tag; `[tools.update].source` must be non-empty;
-`notice` must be a boolean; each of `notice_ttl_hours`, `notice_timeout_seconds` and
-`git_timeout_seconds` must be a positive integer. That check never
-contacts the network, inspects tags or touches either cache.
+`notice` must be a boolean; `max_retries` must be an integer from 0 to 10; each of
+`notice_ttl_hours`, `notice_timeout_seconds`, `git_timeout_seconds` and
+`total_timeout_seconds` must be a positive integer. That check never contacts the network,
+inspects tags or touches either cache.
+
+## Network attempts, retries and deadline
+
+The two per-attempt timeouts and the shared deadline have separate jobs:
+
+- `notice_timeout_seconds` bounds one notice `git ls-remote` attempt;
+  `git_timeout_seconds` bounds one status/download network attempt (`ls-remote` or one clone).
+- `max_retries` is the maximum **extra** attempts after the first for each network operation.
+  Every failed network git attempt — a nonzero exit, including authentication/not-found
+  failures, or a timeout — is eligible; there is no transient-error allowlist. A fixed 1 s
+  pause precedes each retry, and retries are silent.
+- `total_timeout_seconds` is one wall-clock ceiling shared by all network work in the
+  invocation. Attempt timeout is `min(configured attempt timeout, remaining budget)`. A full
+  timeout can be retried only while another attempt fits the remaining budget. `download`'s
+  `ls-remote`, both clones and all their retries share the one deadline; it never resets per
+  clone. Local git/validation operations and config/cache errors are not retried.
+
+Default `max_retries = 1` and the default timeouts give these approximate worst cases:
+
+| Work | Worst network wait |
+|---|---|
+| notice `ls-remote` | 10 + 1 + 10 = ~21 s |
+| status `ls-remote` | 120 + 1 + 120 = ~241 s |
+| one download clone | ~241 s |
+| whole download (`ls-remote` + 2 clones), all timeouts | bounded by **360 s** |
+
+The 360 s default equals the pre-retry download worst case (`ls-remote` 120 + two clones
+120), so retries can only spend slack and never raise that ceiling. Setting `max_retries = 0`
+disables retries; the deadline still applies. `max_retries` is a cap, not a promise of that
+many attempts: slow failures or earlier operations can consume the deadline first.
+
+When the deadline or attempts are exhausted, the command fails through the existing contract:
+a deadline stop raises `network operation timed out after <N>s` (notice category `network
+timeout`); notice prints its stderr failure hint and exits 2 without writing or replacing a
+cache; status/download print stderr and exit 2; an existing download target is untouched.
+There is no fallback channel, SSH auto-switch, backoff/jitter, warning line or new cache field.
 
 ## Versions and releases
 
@@ -202,7 +249,7 @@ contacts the network, inspects tags or touches either cache.
   `git tag -a vX.Y.Z -m "..."`, and pushing the tag. GitHub Releases are optional and are not
   read by this tool.
 
-The template is currently `v0.5.0`.
+The template is currently `v0.6.0`.
 
 ## Merge is Agent-owned
 
@@ -230,7 +277,8 @@ this tool. `notice` is not an apply path.
 - No downloaded template code is executed. Snapshots are data for review.
 - `notice` is advisory: a query/cache/config error prints one stderr failure hint and exits 2,
   writes no cache, and never blocks or fails `check`. Its timeout is bounded by
-  `notice_timeout_seconds`.
+  `notice_timeout_seconds` per attempt, `max_retries` and the shared
+  `total_timeout_seconds`.
 - `status` and `download` keep explicit errors (exit 2) with details. Invalid local `VERSION`,
   missing local tag, no release tags, a non-annotated tag, network failure, or a clone/commit
   mismatch produce an error.
@@ -244,6 +292,10 @@ this tool. `notice` is not an apply path.
   mechanism applies. `update status` reports the failure with exit 2 and does not write cache.
   `update notice` prints `update: check failed (<category>)` on stderr, exits 2, writes no
   cache, and retries on the next invocation.
+- A transient failure is retried once by default (`max_retries = 1`) within the shared
+  deadline; retries are silent. If failures persist, check `update status` for the raw reason
+  and tune `max_retries`, the per-attempt timeouts and `total_timeout_seconds`; set
+  `max_retries = 0` for the old single-attempt bound. `check` validates all fields offline.
 - `update notice` printed nothing although a release exists: it may be disabled
   (`notice = false`) or a fresh cache says there is no known update. Run `update status` for
   the live answer. A known cached update is never hidden by TTL or a failed refresh.
@@ -268,4 +320,6 @@ Tests use local bare Git repositories with annotated tags as the upstream; they 
 network. They cover SemVer/prerelease ordering, latest selection, read-only status, target
 layout, overwrite/failure preservation, snapshot contents, success-only notice cache shape,
 sticky known updates, TTL refresh, failure hints/no cache/retry, legacy/corrupt/source-mismatched
-cache, configuration validation, timeout plumbing and the local gate.
+cache, configuration validation, timeout plumbing, retry counts and timeouts counted as
+attempts, deadline exhaustion, shared download budgets, partial-clone cleanup,
+validation-not-retried and the local gate.

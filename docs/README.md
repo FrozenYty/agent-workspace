@@ -24,7 +24,7 @@ lives, and every owner document or reference owns its exact rule.
 | create a specialized instance | [how-to/specialize.md](how-to/specialize.md) |
 | send a local change back to the template | [how-to/sync-with-template.md](how-to/sync-with-template.md) |
 | check for or apply a template update | [how-to/apply-template-update.md](how-to/apply-template-update.md) |
-| look up the update tool, cache layout or release contract | [../tools/update/README.md](../tools/update/README.md) |
+| look up the update tool, cache layout, retry/deadline or release contract | [../tools/update/README.md](../tools/update/README.md), [ADR 0048](decisions/0048-bound-update-retries-with-an-invocation-deadline.md) |
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
 | look up a skill's evaluation cases | [reference/skill-evals/](reference/skill-evals/) |
 | look up a local fact or policy | [../tools/handbook/README.md](../tools/handbook/README.md) |
@@ -51,6 +51,7 @@ shape without reading all of it, start with:
 - [0043 — Handbook is required and its routes are read before work](decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md)
 - [0044 — Harness runtime temp stays outside the workspace](decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md)
 - [0047 — Adopt a tool output contract](decisions/0047-adopt-a-tool-output-contract.md)
+- [0048 — Bound update retries with an invocation deadline](decisions/0048-bound-update-retries-with-an-invocation-deadline.md)
 
 ## Type directories
 

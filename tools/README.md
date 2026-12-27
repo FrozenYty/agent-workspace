@@ -102,7 +102,7 @@ command list.
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
 --version`, `python tools/tools.py version` and `spec.version` read that root file through the
 pure `lib.root_version(path)` helper and report the `v`-prefixed tag spelling: `workspace
-v0.5.0`, and `spec.version` `"v0.5.0"`, for `VERSION` `v0.5.0`. `update status` reads the same
+v0.6.0`, and `spec.version` `"v0.6.0"`, for `VERSION` `v0.6.0`. `update status` reads the same
 file and keeps the same `v` prefix. No code constant or second version file is maintained; a
 missing or invalid `VERSION` is a usage error on these surfaces. The display rule is
 [ADR 0047](../docs/decisions/0047-adopt-a-tool-output-contract.md), which amends
@@ -214,13 +214,17 @@ Every CLI line a tool or check prints follows the [tool output contract](../docs
 - Structured formats are not event lines: check findings keep `path: CODE message: detail`,
   check summaries end the report, label blocks use lowercase aligned keys, lists and views keep
   their own layout, JSON stays pure on stdout and a `new` command prints only its bare ID.
-- Version surfaces use the release tag with its `v` prefix (`workspace v0.5.0`,
-  `spec.version` `"v0.5.0"`).
+- Version surfaces use the release tag with its `v` prefix (`workspace v0.6.0`,
+  `spec.version` `"v0.6.0"`).
 
 `check` and `<tool> check` findings are stdout with exit 1; `update notice` reports a failed
-check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. New output follows
-the checklist in the contract and updates its exact-output test and owner README/example in the
-same change. The contract applies to both this template and the sibling knowledge template.
+check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. Transient update
+attempts are retried silently within `max_retries` and one shared `total_timeout_seconds`
+deadline; the failure line appears only when attempts or the deadline are exhausted
+([ADR 0048](../docs/decisions/0048-bound-update-retries-with-an-invocation-deadline.md)). New
+output follows the checklist in the contract and updates its exact-output test and owner
+README/example in the same change. The contract applies to both this template and the sibling
+knowledge template.
 
 ## Outputs and caches
 

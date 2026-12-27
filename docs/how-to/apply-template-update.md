@@ -15,17 +15,23 @@ the owner decides whether to take a pre-release or a release that needs conflict
 - `update status`, `update notice` and `update download` require `git` on `PATH` and network
   access to the configured template source; `check` remains offline. `update notice` is only a
   cached reminder and writes `tmp/cache/update/notice.toml`; it never downloads or applies.
+- A failed network git attempt (including a timeout) is retried silently within `max_retries`
+  and one shared `total_timeout_seconds` deadline for the invocation; missing `git`,
+  configuration/local-state errors and clone validation failures are immediate. A failed check
+  is reported only when attempts or the deadline run out; a deadline stop is `network operation
+  timed out after <N>s` (notice category `network timeout`).
 - Have a clean or understood working tree. Do not start a merge over unrelated edits.
 - Run `python tools/tools.py update status`. It is read-only and tells you local and latest
   versions. Update releases may be pre-releases; compare the versions and decide whether the
   owner wants this one.
 - A Start-time `update notice` is a cached hint, not the live answer. A known update prints from
   cache even after `notice_ttl_hours` until the local version changes; an up-to-date observation
-  may be refreshed at most that old. If it prints `update: check failed (...)` on stderr and
-  exits 2, the check did not complete — do not read it as up to date; continue with
-  `update status` for the live answer and raw details (stderr, exit 2) only when the owner asks
-  for details or requests this update procedure; a Start-time Agent does not run it
-  automatically.
+  may be refreshed at most that old. Failed network attempts are retried silently first; if it
+  still prints `update: check failed (...)` on stderr and exits 2, attempts or the shared
+  deadline were exhausted and the check did not complete — do not read it as up to date;
+  continue with `update status` for the live answer and raw details (stderr, exit 2) only when
+  the owner asks for details or requests this update procedure; a Start-time Agent does not run
+  it automatically.
 - If status says `up to date` or `local version is ahead`, there is nothing to download.
 
 ## Download the snapshots
@@ -46,6 +52,12 @@ tmp/cache/update/<target-release>/
 `update.toml` records the versions and commits, the releases crossed, changed paths and this
 guide. `from/` and `to/` are pristine template snapshots, not your workspace. Your local
 checkout is the third tree. No downloaded template code is executed.
+
+Network attempts for `update status` and `update download` are retried silently up to
+`max_retries` extra attempts within the one `total_timeout_seconds` deadline; download's
+`ls-remote`, both clones and all their retries share that deadline. A failed/partial clone is
+removed before its retry; a successful first clone is kept, and commit/VERSION validation runs
+once after a successful clone (not retried).
 
 The bundle is cached data. Running `update download` again replaces that target directory only;
 other target directories remain. `python tools/tools.py tmp cache clean update` removes the
@@ -72,6 +84,44 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.5 to v0.6
+
+v0.6.0 is the update retry and invocation-deadline release. It changes update network timing and
+configuration, not workspace records:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of the template-owned `tools/`,
+   `tests/`, `docs/`, `.agents/skills/`, `.github/`, `README.md` and `AGENTS.md` changes,
+   including the retry/deadline code, [ADR 0048](../decisions/0048-bound-update-retries-with-an-invocation-deadline.md),
+   this guide and the updated shared docs. No record, state view, figure package, notice cache
+   or snapshot layout changes.
+2. **Add the two new `[tools.update]` fields in order.** After `git_timeout_seconds` in
+   `[tools.update]`, add:
+
+   ```toml
+   max_retries = 1
+   total_timeout_seconds = 360
+   ```
+
+   `max_retries` is an integer from 0 to 10: the maximum extra attempts after the first per
+   network operation; 0 disables retries. `total_timeout_seconds` is a positive integer: one
+   wall-clock ceiling shared by all network work in one update invocation. Keep your `source`
+   and the existing `notice`, `notice_ttl_hours`, `notice_timeout_seconds` and
+   `git_timeout_seconds`; `notice_retry_minutes` stays removed and ignored if an old local
+   config still carries it. An old config without the two new keys still works and uses the
+   code defaults `max_retries = 1` and `total_timeout_seconds = 360`.
+3. **Keep caches and data.** The schema-2 notice cache, downloaded snapshots and `update.toml`
+   are unchanged; no cache cleanup, schema migration or record migration is needed.
+4. **Check the new timing.** `check` validates all fields offline. Per-attempt timeouts are
+   unchanged; any failed network attempt (including a timeout) is retryable, and a fixed 1 s
+   silent pause precedes each retry. Each attempt gets `min(per-attempt timeout, remaining
+   budget)`, and raising `max_retries` never raises the total ceiling. For the old single-attempt
+   bound, set `max_retries = 0` (the shared deadline still applies). A deadline stop is
+   `network operation timed out after <N>s` on stderr, exit 2 (notice category
+   `network timeout`); `update notice` still writes no cache on failure, and the Start
+   instruction still does not auto-run `update status`.
+
+## Migrate v0.4 to v0.5
+
 The v0.5.0 output-contract release changes CLI output and the notice cache, not records or data.
 Merge the template-owned files; merge `config.toml` by hand and remove the retired
 `notice_retry_minutes` from `[tools.update]` (an old config with it still works; the field is
@@ -86,7 +136,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.5.0/from tmp/cache/update/v0.5.0/to
+   git diff --no-index tmp/cache/update/v0.6.0/from tmp/cache/update/v0.6.0/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -120,7 +170,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.5.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.6.0/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -130,7 +180,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.5.0 — <change>
+   sync: agent-workspace@v0.6.0 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if
@@ -144,8 +194,9 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 - Leave `VERSION` at the old version and keep the target cache for retry.
 - Do not claim the update is applied, and do not commit a half-merged `VERSION` bump.
 - Resolve conflicts or ask the owner; do not replace instance records with template files.
-- A failed `update download` leaves an existing target cache untouched. Re-run download or use
-  `tmp cache clean update` to discard cached data.
+- A failed `update download` (after any silent retries or a deadline stop) leaves an existing
+  target cache untouched. Re-run download or use `tmp cache clean update` to discard cached
+  data.
 - If `update notice` printed `update: check failed (...)` and `update status` also cannot reach
   the source, the check did not happen: leave the checkout unchanged and do not report it as up
   to date.

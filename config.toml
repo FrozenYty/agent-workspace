@@ -41,6 +41,8 @@ notice = true
 notice_ttl_hours = 24
 notice_timeout_seconds = 10
 git_timeout_seconds = 120
+max_retries = 1
+total_timeout_seconds = 360
 
 [tools.identity]
 enabled = false

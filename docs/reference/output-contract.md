@@ -17,8 +17,9 @@ The rationale is [ADR 0047](../decisions/0047-adopt-a-tool-output-contract.md).
 - **stdout is the answer; stderr is why there is no answer.** Never print an error on stdout.
 - `check` findings are the answer to "what is wrong with this tree": stdout, exit 1.
 - "Nothing matched" is a successful empty result (exit 0), not a failed probe.
-- `update notice` is an advisory check; if it cannot check, it prints one stderr line and exits
-  2. `notice = false` is an intentional no-op: silent, exit 0.
+- `update notice` is an advisory check; a failed network attempt is retried silently within
+  `max_retries` and the shared `total_timeout_seconds` deadline, and if it still cannot check it
+  prints one stderr line and exits 2. `notice = false` is an intentional no-op: silent, exit 0.
 - No ANSI, prompts, progress bars or stack traces in normal output.
 
 ## 2. Event lines
@@ -34,7 +35,7 @@ Every one-line event message (success, no-op, notice, failure, refusal) uses:
   notice:`). The kernel writes the root command (`workspace:`, `knowledge:`) only once in its
   own error wrapper. A tool must never include the root prefix itself.
 - **event** starts lowercase: a past-tense verb (`verified`, `downloaded`, `check failed`) or
-  a state clause (`local version v0.5.0 is up to date`). Runtime IDs/values stay verbatim.
+  a state clause (`local version v0.6.0 is up to date`). Runtime IDs/values stay verbatim.
 - **qualifier** (reason, state, count) is parenthesised: `check failed (network error)`,
   `(prerelease)`, `N problem(s)`. Do not chain a second prose colon.
 - **next step**: at most one `; <do this>` clause. Commands in backticks.
@@ -45,14 +46,16 @@ Examples:
 
 ```text
 memory: verified entry-name
-update: local version v0.4.0 -> v0.5.0; run `python tools/tools.py update status`
+update: local version v0.5.0 -> v0.6.0; run `python tools/tools.py update status`
 update: check failed (network error); will retry on next invocation; run `python tools/tools.py update status` for details
-update: local version v0.5.0 is up to date; nothing to download
+update: local version v0.6.0 is up to date; nothing to download
 ```
 
 Failure hint reasons are short categories: `network error`, `network timeout`, `source
-error`, `local version error`, `configuration error`. Raw git/network details belong to
-`update status` (stderr, exit 2).
+error`, `local version error`, `configuration error`. A deadline stop is
+`network operation timed out after <N>s` on `update status`/`update download` and maps to
+`network timeout` for the notice hint; retries add no stdout or stderr line. Raw git/network
+details belong to `update status` (stderr, exit 2).
 
 ## 3. Structured formats (not event lines)
 
@@ -84,7 +87,7 @@ and should be one line without a trailing period. Runtime values quoted in error
 ## 5. Version display
 
 User-facing version surfaces always use the release-tag spelling with `v`: `workspace
-v0.5.0`, `knowledge v0.8.0`, `spec.version` `"v0.5.0"`/`"v0.8.0"`. `VERSION`, annotated tags
+v0.6.0`, `knowledge v0.9.0`, `spec.version` `"v0.6.0"`/`"v0.9.0"`. `VERSION`, annotated tags
 and `update status` keep the same `v` prefix. `lib.root_version(path)` is the one reader;
 there is no bare-SemVer display variant.
 

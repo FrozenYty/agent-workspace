@@ -58,8 +58,10 @@ The required `update` tool uses two template-owned facts:
 
 `python tools/tools.py update status` is an explicit read-only network query; `check` stays
 offline and validates the local version marker, the source setting, the `notice` switch and the
-three timing settings (`notice_ttl_hours`, `notice_timeout_seconds`, `git_timeout_seconds`).
-To move to a later release, the Agent follows
+timing/retry settings (`notice_ttl_hours`, `notice_timeout_seconds`, `git_timeout_seconds`,
+`max_retries`, `total_timeout_seconds`). One update invocation's network work is bounded by
+`max_retries` extra attempts per network operation and one shared `total_timeout_seconds`
+deadline. To move to a later release, the Agent follows
 [apply a template update](apply-template-update.md): download snapshots, merge by ownership,
 run the gates, then update `VERSION`.
 

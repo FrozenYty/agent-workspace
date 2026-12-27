@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 sys.dont_write_bytecode = True
 from dataclasses import dataclass
 from datetime import timedelta
@@ -24,6 +25,10 @@ DEFAULT_GIT_TIMEOUT_SECONDS = 120
 DEFAULT_NOTICE = True
 DEFAULT_NOTICE_TTL_HOURS = 24
 DEFAULT_NOTICE_TIMEOUT_SECONDS = 10
+DEFAULT_MAX_RETRIES = 1
+MAX_RETRIES_LIMIT = 10
+DEFAULT_TOTAL_TIMEOUT_SECONDS = 360
+RETRY_PAUSE_SECONDS = 1.0
 NOTICE_SCHEMA = 2
 
 # One tag contract for display/spec validation and release selection.
@@ -108,8 +113,25 @@ def _config_positive_int(ctx, key: str, default: int) -> int:
     return value
 
 
+def _config_retry_count(ctx, key: str, default: int) -> int:
+    value = _update_table(ctx).get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int) or not (0 <= value <= MAX_RETRIES_LIMIT):
+        raise lib.UsageError(
+            f"config [tools.update].{key} must be an integer from 0 to {MAX_RETRIES_LIMIT}"
+        )
+    return value
+
+
 def _git_timeout(ctx) -> int:
     return _config_positive_int(ctx, "git_timeout_seconds", DEFAULT_GIT_TIMEOUT_SECONDS)
+
+
+def _retry_count(ctx) -> int:
+    return _config_retry_count(ctx, "max_retries", DEFAULT_MAX_RETRIES)
+
+
+def _total_timeout(ctx) -> int:
+    return _config_positive_int(ctx, "total_timeout_seconds", DEFAULT_TOTAL_TIMEOUT_SECONDS)
 
 
 def _cache_root(ctx) -> Path:
@@ -151,6 +173,69 @@ def _git(
     return completed.stdout
 
 
+def _now_monotonic() -> float:
+    return time.monotonic()
+
+
+def _pause(seconds: float) -> None:
+    time.sleep(seconds)
+
+
+class _NetworkBudget:
+    """One wall-clock budget shared by all network work in an update invocation."""
+
+    def __init__(self, total_seconds: int):
+        self.total_seconds = total_seconds
+        self._deadline = _now_monotonic() + total_seconds
+
+    def remaining(self) -> float:
+        return max(0.0, self._deadline - _now_monotonic())
+
+    def pause_before_retry(self) -> bool:
+        if self.remaining() <= RETRY_PAUSE_SECONDS:
+            return False
+        _pause(RETRY_PAUSE_SECONDS)
+        return self.remaining() > 0
+
+
+def _deadline_exceeded(total_seconds: int) -> lib.UsageError:
+    return lib.UsageError(f"network operation timed out after {total_seconds}s")
+
+
+def _with_network_retry(
+    operation,
+    *,
+    budget: _NetworkBudget,
+    per_attempt_timeout: int,
+    max_retries: int,
+):
+    """Run one network operation, retrying any git failure within the shared budget.
+
+    The per-attempt timeout is the operation's normal timeout. A retry uses the remaining
+    invocation budget, capped by that timeout. Timeouts are eligible failures; a full
+    timeout consumes the budget when the remaining allowance is the limiting bound.
+    """
+    last_error: lib.UsageError | None = None
+    for attempt in range(max_retries + 1):
+        remaining = budget.remaining()
+        if remaining <= 0:
+            break
+        attempt_timeout = min(float(per_attempt_timeout), remaining)
+        try:
+            return operation(attempt_timeout)
+        except lib.UsageError as exc:
+            if "git is not available" in str(exc):
+                raise
+            last_error = exc
+            if attempt >= max_retries:
+                raise
+            if not budget.pause_before_retry():
+                break
+    if last_error is not None and budget.remaining() > 0:
+        raise last_error
+    raise _deadline_exceeded(budget.total_seconds)
+
+
 def _rmtree(path: Path) -> None:
     def _retry(function, target, error_info) -> None:
         os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
@@ -159,9 +244,26 @@ def _rmtree(path: Path) -> None:
     shutil.rmtree(path, onerror=_retry)
 
 
-def _remote_tags(source: str, *, timeout: int = DEFAULT_GIT_TIMEOUT_SECONDS) -> dict[str, str]:
+def _remote_tags(
+    source: str,
+    *,
+    timeout: int = DEFAULT_GIT_TIMEOUT_SECONDS,
+    max_retries: int = 0,
+    budget: _NetworkBudget | None = None,
+) -> dict[str, str]:
     """Return tag -> peeled commit for annotated SemVer tags only."""
-    output = _git(["ls-remote", "--tags", source], timeout=timeout)
+    if budget is None:
+        budget = _NetworkBudget(DEFAULT_TOTAL_TIMEOUT_SECONDS)
+
+    def fetch(attempt_timeout: float) -> str:
+        return _git(["ls-remote", "--tags", source], timeout=attempt_timeout)
+
+    output = _with_network_retry(
+        fetch,
+        budget=budget,
+        per_attempt_timeout=timeout,
+        max_retries=max_retries,
+    )
     direct: dict[str, str] = {}
     peeled: dict[str, str] = {}
     for line in output.splitlines():
@@ -201,12 +303,23 @@ def _inspect(
     ctx,
     *,
     timeout: int | None = None,
+    max_retries: int | None = None,
+    budget: _NetworkBudget | None = None,
 ) -> tuple[Version, str, dict[str, str], Version, str, list[Version]]:
     if timeout is None:
         timeout = _git_timeout(ctx)
+    if max_retries is None:
+        max_retries = _retry_count(ctx)
+    if budget is None:
+        budget = _NetworkBudget(_total_timeout(ctx))
     local = _local_version(ctx)
     source = _source(ctx)
-    tags = _remote_tags(source, timeout=timeout)
+    tags = _remote_tags(
+        source,
+        timeout=timeout,
+        max_retries=max_retries,
+        budget=budget,
+    )
     latest = _latest(tags)
     if local.tag not in tags:
         if local > latest:
@@ -234,7 +347,15 @@ def _inspect(
 def cmd_status(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("update status: takes no arguments")
-    local, source, _, latest, state, releases = _inspect(ctx)
+    timeout = _git_timeout(ctx)
+    max_retries = _retry_count(ctx)
+    budget = _NetworkBudget(_total_timeout(ctx))
+    local, source, _, latest, state, releases = _inspect(
+        ctx,
+        timeout=timeout,
+        max_retries=max_retries,
+        budget=budget,
+    )
     latest_text = latest.tag + (" (prerelease)" if latest.prerelease else "")
     _field("source", source)
     _field("local version", local.tag)
@@ -387,6 +508,8 @@ def cmd_notice(ctx, argv: list[str]) -> int:
         timeout = _config_positive_int(
             ctx, "notice_timeout_seconds", DEFAULT_NOTICE_TIMEOUT_SECONDS
         )
+        max_retries = _retry_count(ctx)
+        total_timeout = _total_timeout(ctx)
         local = _local_version(ctx)
         source = _source(ctx)
     except lib.WorkspaceError as exc:
@@ -406,7 +529,13 @@ def cmd_notice(ctx, argv: list[str]) -> int:
             return 0
         # Otherwise local changed to an intermediate/older version, or the cache is stale.
     try:
-        local, source, _, latest, state, releases = _inspect(ctx, timeout=timeout)
+        budget = _NetworkBudget(total_timeout)
+        local, source, _, latest, state, releases = _inspect(
+            ctx,
+            timeout=timeout,
+            max_retries=max_retries,
+            budget=budget,
+        )
     except lib.WorkspaceError as exc:
         return _print_notice_failure(exc)
     _write_notice(ctx, source=source, old=local, new=latest, releases=releases)
@@ -422,25 +551,40 @@ def _clone_snapshot(
     destination: Path,
     *,
     timeout: int = DEFAULT_GIT_TIMEOUT_SECONDS,
+    max_retries: int = 0,
+    budget: _NetworkBudget | None = None,
 ) -> None:
-    _git(
-        [
-            "-c",
-            "core.autocrlf=false",
-            "-c",
-            "advice.detachedHead=false",
-            "clone",
-            "--quiet",
-            "--depth",
-            "1",
-            "--branch",
-            tag,
-            "--single-branch",
-            "--template=",
-            source,
-            str(destination),
-        ],
-        timeout=timeout,
+    if budget is None:
+        budget = _NetworkBudget(DEFAULT_TOTAL_TIMEOUT_SECONDS)
+
+    def clone(attempt_timeout: float) -> None:
+        if destination.exists():
+            _rmtree(destination)
+        _git(
+            [
+                "-c",
+                "core.autocrlf=false",
+                "-c",
+                "advice.detachedHead=false",
+                "clone",
+                "--quiet",
+                "--depth",
+                "1",
+                "--branch",
+                tag,
+                "--single-branch",
+                "--template=",
+                source,
+                str(destination),
+            ],
+            timeout=attempt_timeout,
+        )
+
+    _with_network_retry(
+        clone,
+        budget=budget,
+        per_attempt_timeout=timeout,
+        max_retries=max_retries,
     )
     head = _git(["-C", str(destination), "rev-parse", "HEAD"], timeout=timeout).strip()
     if head != commit:
@@ -546,7 +690,14 @@ def cmd_download(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("update download: takes no arguments")
     timeout = _git_timeout(ctx)
-    local, source, tags, latest, state, releases = _inspect(ctx, timeout=timeout)
+    max_retries = _retry_count(ctx)
+    budget = _NetworkBudget(_total_timeout(ctx))
+    local, source, tags, latest, state, releases = _inspect(
+        ctx,
+        timeout=timeout,
+        max_retries=max_retries,
+        budget=budget,
+    )
     if state == "up to date":
         print(f"update: local version {local.tag} is up to date; nothing to download")
         return 0
@@ -560,8 +711,24 @@ def cmd_download(ctx, argv: list[str]) -> int:
     staging = Path(tempfile.mkdtemp(prefix=f".{latest.tag}.", dir=cache_root))
     target = cache_root / latest.tag
     try:
-        _clone_snapshot(source, local.tag, old_commit, staging / "from", timeout=timeout)
-        _clone_snapshot(source, latest.tag, new_commit, staging / "to", timeout=timeout)
+        _clone_snapshot(
+            source,
+            local.tag,
+            old_commit,
+            staging / "from",
+            timeout=timeout,
+            max_retries=max_retries,
+            budget=budget,
+        )
+        _clone_snapshot(
+            source,
+            latest.tag,
+            new_commit,
+            staging / "to",
+            timeout=timeout,
+            max_retries=max_retries,
+            budget=budget,
+        )
         changed = _changed_files(staging / "from", staging / "to")
         _write_update_toml(
             ctx,
@@ -601,10 +768,14 @@ def check(ctx) -> list[str]:
         ("notice_ttl_hours", DEFAULT_NOTICE_TTL_HOURS, "int"),
         ("notice_timeout_seconds", DEFAULT_NOTICE_TIMEOUT_SECONDS, "int"),
         ("git_timeout_seconds", DEFAULT_GIT_TIMEOUT_SECONDS, "int"),
+        ("max_retries", DEFAULT_MAX_RETRIES, "retries"),
+        ("total_timeout_seconds", DEFAULT_TOTAL_TIMEOUT_SECONDS, "int"),
     ):
         try:
             if kind == "bool":
                 _config_bool(ctx, key, default)
+            elif kind == "retries":
+                _config_retry_count(ctx, key, default)
             else:
                 _config_positive_int(ctx, key, default)
         except lib.WorkspaceError as exc:

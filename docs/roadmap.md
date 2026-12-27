@@ -10,14 +10,20 @@ is in `decisions/`.
   display introduced in v0.5.0 as the interface: every new CLI line follows the contract,
   updates its exact-output test and owner README example, and keeps `check` green at the 75%
   coverage floor.
+- Keep update network work bounded by the v0.6.0 retry/deadline contract
+  ([ADR 0048](decisions/0048-bound-update-retries-with-an-invocation-deadline.md)): per-attempt
+  timeouts stay per attempt, `max_retries` bounds extra attempts per network operation, and one
+  `total_timeout_seconds` ceiling covers all network work in the invocation; retries stay silent
+  and no fallback channel or backoff is added without evidence.
 - Keep `python tools/tools.py` as the only documented entry; generated views keep
   `workspace` as the internal identifier (ADR 0024).
 
 ## Next
 
-- Use the success-only `update notice` and explicit update timing settings in real sessions;
-  decide whether failure reporting needs tuning, and whether a read-only `update plan` is
-  justified by merge friction.
+- Exercise the retry/deadline settings and the success-only `update notice` in real sessions;
+  decide whether the default `max_retries = 1`, the 360 s `total_timeout_seconds` ceiling or
+  failure reporting needs tuning, whether another attempt or a fallback channel is justified,
+  and whether a read-only `update plan` is justified by merge friction.
 - Specialize a second host and fix the first friction it exposes.
 - Record a live harness/model acceptance of the relay workflow using the manual evaluation
   method; it stays separate from the deterministic e2e and is not a CI gate (ADR 0033).

@@ -17,6 +17,10 @@
 > Amends [ADR 0029](0029-memory-ranks-by-use-and-records-session-recalls.md) for the
 > `memory search` miss only: a miss is now a successful empty result (`memory search: no
 > matches`, stdout, exit 0), not a failed probe.
+>
+> Amended by [ADR 0048](0048-bound-update-retries-with-an-invocation-deadline.md): update network
+> retry and invocation-deadline timing/config are added (`max_retries`, `total_timeout_seconds`).
+> The output contract, notice cache, commands and Start instruction are unchanged.
 
 ## Context
 

@@ -13,6 +13,12 @@
 > from cache regardless of TTL until the local version changes; `notice = false` stays silent
 > exit 0. The command, timeout and Start-reminder boundaries remain; the current contract is
 > in ADR 0047 and `tools/update/README.md`.
+>
+> Amended by [ADR 0048](0048-bound-update-retries-with-an-invocation-deadline.md): update network
+> retries and one shared invocation deadline add `max_retries` and `total_timeout_seconds` to
+> `[tools.update]`; per-attempt timeouts stay per attempt. The output contract, notice cache and
+> Start reminder are unchanged. The current retry and timing contract is in ADR 0048 and
+> `tools/update/README.md`.
 
 ## Context
 

@@ -690,6 +690,8 @@ def test_notice_disabled_and_old_config_defaults(workspace, tmp_path):
         "notice_ttl_hours",
         "notice_timeout_seconds",
         "git_timeout_seconds",
+        "max_retries",
+        "total_timeout_seconds",
     ):
         text, count = re.subn(rf"(?m)^{key} = .*\n", "", text)
         assert count == 1, key
@@ -708,6 +710,8 @@ def test_notice_invalid_config_is_reported_and_failure_hint(workspace, tmp_path)
     _set_update_field(workspace, "notice_ttl_hours", "0")
     _set_update_field(workspace, "notice_timeout_seconds", "true")
     _set_update_field(workspace, "git_timeout_seconds", "1.5")
+    _set_update_field(workspace, "max_retries", "11")
+    _set_update_field(workspace, "total_timeout_seconds", "0")
 
     checked = run_ws(workspace, "check", session=None)
     assert checked.returncode == 1
@@ -716,6 +720,8 @@ def test_notice_invalid_config_is_reported_and_failure_hint(workspace, tmp_path)
         "[tools.update].notice_ttl_hours must be a positive integer",
         "[tools.update].notice_timeout_seconds must be a positive integer",
         "[tools.update].git_timeout_seconds must be a positive integer",
+        "[tools.update].max_retries must be an integer from 0 to 10",
+        "[tools.update].total_timeout_seconds must be a positive integer",
     ):
         assert fragment in checked.stdout, fragment
 
@@ -823,22 +829,30 @@ def test_notice_and_git_timeouts_come_from_config(workspace, monkeypatch):
 
     seen: dict[str, int] = {}
 
-    def fake_remote(source, *, timeout):
+    def fake_remote(source, *, timeout, max_retries=None, budget=None):
         seen["git"] = timeout
+        seen["git_retries"] = max_retries
+        seen["git_budget"] = budget.total_seconds if budget is not None else None
         return {"v0.1.0": "a" * 40, "v0.2.0": "b" * 40}
 
     monkeypatch.setattr(module, "_remote_tags", fake_remote)
     local, source, tags, latest, state, releases = module._inspect(ctx)
     assert seen["git"] == 7
+    assert seen["git_retries"] == 1
+    assert seen["git_budget"] == 360
     assert state == "update available"
 
-    def fake_inspect(context, *, timeout):
+    def fake_inspect(context, *, timeout, max_retries=None, budget=None):
         seen["notice"] = timeout
+        seen["notice_retries"] = max_retries
+        seen["notice_budget"] = budget.total_seconds if budget is not None else None
         return local, source, tags, latest, "update available", releases
 
     monkeypatch.setattr(module, "_inspect", fake_inspect)
     assert module.cmd_notice(ctx, []) == 0
     assert seen["notice"] == 3
+    assert seen["notice_retries"] == 1
+    assert seen["notice_budget"] == 360
     assert module._notice_failure_reason(module.lib.UsageError("git ls-remote timed out")) == "network timeout"
     assert (
         module._notice_failure_reason(
@@ -860,3 +874,227 @@ def test_notice_and_git_timeouts_come_from_config(workspace, monkeypatch):
     monkeypatch.setattr(module.subprocess, "run", fake_run)
     assert module._git(["ls-remote", "source"], timeout=5) == ""
     assert seen["subprocess"] == 5
+
+
+def _load_update_module(name: str):
+    sys.path.insert(0, str(ROOT / "tools"))
+    spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / "update" / "update.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _install_fake_clock(module, monkeypatch, *, start: float = 0.0):
+    now = [start]
+    pauses: list[float] = []
+
+    def pause(seconds: float) -> None:
+        pauses.append(seconds)
+        now[0] += seconds
+
+    monkeypatch.setattr(module, "_now_monotonic", lambda: now[0])
+    monkeypatch.setattr(module, "_pause", pause)
+    return now, pauses
+
+
+def test_network_retry_uses_max_retries_and_shared_budget(monkeypatch):
+    module = _load_update_module("ws_update_retry_unit")
+    now, pauses = _install_fake_clock(module, monkeypatch)
+    budget = module._NetworkBudget(360)
+    calls: list[float] = []
+
+    def operation(timeout: float) -> str:
+        calls.append(timeout)
+        if len(calls) < 3:
+            raise module.lib.UsageError("git ls-remote failed: expected flush after ref listing")
+        return "ok"
+
+    result = module._with_network_retry(
+        operation,
+        budget=budget,
+        per_attempt_timeout=120,
+        max_retries=2,
+    )
+    assert result == "ok"
+    assert calls == [120.0, 120.0, 120.0]
+    assert pauses == [1.0, 1.0]
+    assert now[0] == 2.0
+
+    calls.clear()
+    pauses.clear()
+    now[0] = 0.0
+
+    def fail_once(timeout: float) -> None:
+        calls.append(timeout)
+        raise module.lib.UsageError("git ls-remote failed: expected flush after ref listing")
+
+    with pytest.raises(module.lib.UsageError, match="expected flush"):
+        module._with_network_retry(
+            fail_once,
+            budget=module._NetworkBudget(360),
+            per_attempt_timeout=120,
+            max_retries=0,
+        )
+    assert calls == [120.0]
+    assert pauses == []
+
+
+def test_network_retry_counts_timeouts_against_per_attempt_and_total_budget(monkeypatch):
+    module = _load_update_module("ws_update_timeout_retry_unit")
+    now, pauses = _install_fake_clock(module, monkeypatch)
+    budget = module._NetworkBudget(15)
+    calls: list[float] = []
+
+    def timed_out(timeout: float) -> None:
+        calls.append(timeout)
+        now[0] += timeout
+        raise module.lib.UsageError("git ls-remote timed out")
+
+    with pytest.raises(module.lib.UsageError, match="network operation timed out after 15s"):
+        module._with_network_retry(
+            timed_out,
+            budget=budget,
+            per_attempt_timeout=10,
+            max_retries=5,
+        )
+    assert calls == [10.0, 4.0]
+    assert pauses == [1.0]
+    assert now[0] == 15.0
+    assert module._notice_failure_reason(module._deadline_exceeded(15)) == "network timeout"
+
+
+def test_remote_tags_retries_transient_attempt_then_parses(monkeypatch):
+    module = _load_update_module("ws_update_remote_retry_unit")
+    _now, pauses = _install_fake_clock(module, monkeypatch)
+    calls: list[float] = []
+
+    def fake_git(args, *, timeout):
+        calls.append(timeout)
+        if len(calls) == 1:
+            raise module.lib.UsageError("git ls-remote failed: Recv failure: Connection was reset")
+        return (
+            f"{'a' * 40}\trefs/tags/v0.1.0\n"
+            f"{'b' * 40}\trefs/tags/v0.1.0^{{}}\n"
+        )
+
+    monkeypatch.setattr(module, "_git", fake_git)
+    tags = module._remote_tags(
+        "source",
+        timeout=10,
+        max_retries=1,
+        budget=module._NetworkBudget(360),
+    )
+    assert tags == {"v0.1.0": "b" * 40}
+    assert calls == [10.0, 10.0]
+    assert pauses == [1.0]
+
+
+def test_clone_snapshot_retries_partial_clone_and_validates_once(workspace, tmp_path, monkeypatch):
+    module = _load_update_module("ws_update_clone_retry_unit")
+    _now, pauses = _install_fake_clock(module, monkeypatch)
+    destination = tmp_path / "clone"
+    calls: list[str] = []
+    commit = "a" * 40
+
+    def fake_git(args, *, timeout):
+        if args[0] == "-c":
+            calls.append("clone")
+            destination.mkdir(parents=True, exist_ok=True)
+            (destination / ".git").mkdir(exist_ok=True)
+            (destination / "VERSION").write_text("v0.1.0\n", encoding="utf-8")
+            if len(calls) == 1:
+                raise module.lib.UsageError("git clone failed: Recv failure: Connection was reset")
+            return ""
+        if args[0] == "-C":
+            calls.append("rev-parse")
+            return commit + "\n"
+        raise AssertionError(args)
+
+    monkeypatch.setattr(module, "_git", fake_git)
+    module._clone_snapshot(
+        "source",
+        "v0.1.0",
+        commit,
+        destination,
+        timeout=120,
+        max_retries=1,
+        budget=module._NetworkBudget(360),
+    )
+    assert calls == ["clone", "clone", "rev-parse"]
+    assert pauses == [1.0]
+    assert not (destination / ".git").exists()
+    assert (destination / "VERSION").read_text(encoding="utf-8") == "v0.1.0\n"
+
+    # A mismatch after a successful clone is a validation failure, not a retryable attempt.
+    calls.clear()
+    pauses.clear()
+    destination2 = tmp_path / "clone2"
+    bad = _load_update_module("ws_update_clone_validation_unit")
+    _install_fake_clock(bad, monkeypatch)
+
+    def fake_bad_git(args, *, timeout):
+        if args[0] == "-c":
+            calls.append("clone")
+            destination2.mkdir(parents=True)
+            (destination2 / ".git").mkdir()
+            (destination2 / "VERSION").write_text("v0.1.0\n", encoding="utf-8")
+            return ""
+        if args[0] == "-C":
+            calls.append("rev-parse")
+            return "b" * 40 + "\n"
+        raise AssertionError(args)
+
+    monkeypatch.setattr(bad, "_git", fake_bad_git)
+    with pytest.raises(bad.lib.UsageError, match="expected"):
+        bad._clone_snapshot(
+            "source",
+            "v0.1.0",
+            commit,
+            destination2,
+            timeout=120,
+            max_retries=2,
+            budget=bad._NetworkBudget(360),
+        )
+    assert calls == ["clone", "rev-parse"]
+    assert pauses == []
+
+
+def test_download_shares_one_network_budget_across_inspect_and_clones(
+    workspace, monkeypatch
+):
+    module = _load_update_module("ws_update_download_budget_unit")
+    sys.path.insert(0, str(ROOT / "tools" / "host"))
+    import host_core
+
+    config = tomllib.loads((workspace / "config.toml").read_text(encoding="utf-8"))
+    now = datetime.now(timezone.utc)
+    ctx = SimpleNamespace(
+        root=workspace,
+        config=config,
+        host=SimpleNamespace(fs=host_core.FileSystem(workspace)),
+        now_stamp=lambda: now.astimezone().isoformat(timespec="seconds"),
+        now_utc=lambda: now,
+    )
+    local = module._local_version(ctx)
+    latest = module._parse_version("v0.2.0")
+    budgets: list[object] = []
+
+    def fake_inspect(context, *, timeout, max_retries=None, budget=None):
+        budgets.append(budget)
+        return local, "source", {local.tag: "a" * 40, latest.tag: "b" * 40}, latest, "update available", [latest]
+
+    def fake_clone(source, tag, commit, destination, *, timeout, max_retries=None, budget=None):
+        budgets.append(budget)
+        destination.mkdir(parents=True)
+        (destination / "VERSION").write_text(tag + "\n", encoding="utf-8")
+        (destination / "file.txt").write_text(tag + "\n", encoding="utf-8")
+
+    monkeypatch.setattr(module, "_inspect", fake_inspect)
+    monkeypatch.setattr(module, "_clone_snapshot", fake_clone)
+    result = module.cmd_download(ctx, [])
+    assert result == 0
+    assert len(budgets) == 3
+    assert budgets[0] is budgets[1] is budgets[2]
+    assert budgets[0].total_seconds == 360
