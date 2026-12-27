@@ -22,6 +22,10 @@ behind a NAT, and compare responses truncate large changesets. The workspace is 
 checkout; annotated tags and shallow clones give the same release facts without an API token or
 rate limit. A template cache must also not become a second version record or a merge engine.
 
+[ADR 0046](0046-add-a-cached-update-notice.md) later adds the passive `update notice` command
+and a disposable notice cache; the release, snapshot, merge-ownership and offline-`check`
+boundaries here remain unchanged.
+
 ## Decision
 
 ### 1. Releases are annotated SemVer tags; the local marker is `VERSION`

@@ -26,14 +26,15 @@ A configured workspace can run both. A pytest failure points at reference tools,
 skills or the fixture rather than at the instance's configuration or records; use `check` for the
 current instance.
 
-The full parallel run takes about a minute on the implementation host; the baseline before
+The full parallel run takes tens of seconds on the implementation host; the baseline before
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
-results and is useful when debugging one failure. On the implementation host the full run
-(251 passed, 1 skipped) took 37.88–42.09 s in warm clean runs and 90.31 s in the first cold run
-after rebuilding the temp tree; the coverage run took 54.73 s at 85.16% total coverage. On a
-32-thread host `-n auto` oversubscribed and was slower; `-n 8` is the local recommendation.
-CI uses `-n auto` for its smaller runners.
+results and is useful when debugging one failure. On the implementation host the current run
+(263 passed, 1 skipped; 12 update-notice tests added after ADR 0045) took 24.47 s in a warm run;
+the coverage run took 30.26 s at 85.24% total coverage. Earlier in-process release runs were
+37.88–42.09 s warm after larger fixture rebuilds; a cold first run can be longer. On a 32-thread
+host `-n auto` oversubscribed and was slower; `-n 8` is the local recommendation. CI uses
+`-n auto` for its smaller runners.
 
 ## Test runtime: one kernel, in-process by default
 
@@ -136,6 +137,12 @@ A new tool gets `tests/integration/tools/<tool>/`. A new multi-tool workflow get
 representative in-process/real parity matrix (success and failure, including resulting files).
 `tests/integration/kernel/test_runtime_isolation.py` proves two roots do not share configuration
 or data, world changes are visible on the next invocation and session/env overlays do not leak.
+
+`tests/integration/tools/update/test_update.py` also covers the update notice: notice output and
+cache shape, fresh-cache reads, local-version transitions, prerelease labelling, configurable
+TTL/retry, silent error throttling, corrupt/source-mismatched cache, disabled/old-config
+defaults, invalid config validation and timeout plumbing. Real `git` is exercised only against
+local bare repositories created in `tmp_path`; no test contacts the network.
 
 `tests/e2e/` holds deterministic whole-instance journeys, not command matrices. Its first
 scenario is described below; do not add an empty layer or a placeholder directory.

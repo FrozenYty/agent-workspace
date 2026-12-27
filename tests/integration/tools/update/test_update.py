@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import importlib.util
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -38,8 +41,9 @@ def _make_upstream(
     releases: list[tuple[str, dict[str, str | None]]],
     *,
     lightweight: tuple[str, ...] = (),
+    name: str = "template",
 ) -> Path:
-    repo = tmp_path / "template-source"
+    repo = tmp_path / f"{name}-source"
     repo.mkdir()
     _git(repo, "init", "-q")
     _git(repo, "config", "user.name", "Update Test")
@@ -59,7 +63,7 @@ def _make_upstream(
         _git(repo, "tag", "-a", version, "-m", f"release {version}")
     for tag in lightweight:
         _git(repo, "tag", tag)
-    bare = tmp_path / "template-upstream.git"
+    bare = tmp_path / f"{name}-upstream.git"
     _git(tmp_path, "clone", "-q", "--bare", str(repo), str(bare))
     return bare
 
@@ -78,6 +82,44 @@ def _set_source(workspace: Path, source: Path) -> None:
 
 def _set_version(workspace: Path, value: str) -> None:
     (workspace / "VERSION").write_text(value + "\n", encoding="utf-8", newline="\n")
+
+
+def _set_update_field(workspace: Path, key: str, literal: str) -> None:
+    config = workspace / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    pattern = re.compile(rf"(?m)^{re.escape(key)} = .*$")
+    assert pattern.search(text), key
+    config.write_text(
+        pattern.sub(f"{key} = {literal}", text, count=1),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
+def _notice_path(workspace: Path) -> Path:
+    return workspace / "tmp" / "cache" / "update" / "notice.toml"
+
+
+def _notice_cache(workspace: Path) -> dict:
+    return tomllib.loads(_notice_path(workspace).read_text(encoding="utf-8"))
+
+
+def _set_notice_created_at(workspace: Path, when: datetime) -> None:
+    path = _notice_path(workspace)
+    text = path.read_text(encoding="utf-8")
+    stamp = when.astimezone().isoformat(timespec="seconds")
+    updated, count = re.subn(
+        r'(?m)^created_at = ".*"$',
+        f'created_at = "{stamp}"',
+        text,
+        count=1,
+    )
+    assert count == 1
+    path.write_text(updated, encoding="utf-8", newline="\n")
+
+
+def _ago(**kwargs) -> datetime:
+    return datetime.now(timezone.utc) - timedelta(**kwargs)
 
 
 def _digest(root: Path) -> dict[str, bytes]:
@@ -311,14 +353,10 @@ def test_local_check_is_offline_and_validates_version_and_source(workspace, tmp_
 
     _set_version(workspace, "v0.1.0")
     config = workspace / "config.toml"
-    config.write_text(
-        config.read_text(encoding="utf-8").replace(
-            '[tools.update]\nsource = "' + (tmp_path / "does-not-exist.git").as_uri() + '"\n\n',
-            "",
-        ),
-        encoding="utf-8",
-        newline="\n",
-    )
+    text = config.read_text(encoding="utf-8")
+    stripped = re.sub(r"(?ms)^\[tools\.update\]\n.*?(?=^\[|\Z)", "", text)
+    assert stripped != text
+    config.write_text(stripped, encoding="utf-8", newline="\n")
     checked = run_ws(workspace, "check", session=None)
     assert checked.returncode == 1
     assert "[tools.update].source is required" in checked.stdout
@@ -344,3 +382,387 @@ def test_github_source_produces_a_compare_url():
         "https://github.com/FrozenYty/agent-workspace/compare/v0.1.0...v0.2.0-rc.1"
     )
     assert module._compare_url("file:///tmp/template", "v0.1.0", "v0.2.0") is None
+
+
+UPDATE_BANNER = "run `python tools/tools.py update status`"
+
+
+def test_notice_prints_update_from_cache_and_writes_only_notice(workspace, tmp_path):
+    source = _source(tmp_path)
+    _set_source(workspace, source)
+    before = _digest(workspace)
+
+    first = run_ws(workspace, "update", "notice", session=None)
+
+    assert first.ok, first.stderr
+    assert first.stderr == ""
+    assert first.stdout == f"update: local version v0.1.0 -> v0.2.0; {UPDATE_BANNER}\n"
+    cache = _notice_cache(workspace)
+    assert cache["schema"] == 1
+    assert cache["source"] == source.as_uri()
+    assert cache["result"] == "ok"
+    assert cache["from_version"] == "v0.1.0"
+    assert cache["to_version"] == "v0.2.0"
+    assert cache["releases"] == ["v0.2.0-rc.1", "v0.2.0"]
+    assert datetime.fromisoformat(cache["created_at"]).tzinfo is not None
+    assert _digest(workspace) == before
+    target = workspace / "tmp" / "cache" / "update"
+    assert sorted(path.name for path in target.iterdir()) == ["notice.toml"]
+
+    # Removing the source proves the second call is answered from the fresh cache.
+    cached_before = _notice_path(workspace).read_bytes()
+    shutil.move(str(source), str(tmp_path / "offline-source.git"))
+    second = run_ws(workspace, "update", "notice", session=None)
+    assert second.ok and second.stderr == ""
+    assert second.stdout == first.stdout
+    assert _notice_path(workspace).read_bytes() == cached_before
+
+
+def test_notice_silent_when_up_to_date_or_ahead(workspace, tmp_path):
+    source = _source(tmp_path)
+    _set_source(workspace, source)
+    _set_version(workspace, "v0.2.0")
+
+    current = run_ws(workspace, "update", "notice", session=None)
+    assert current.ok and current.stdout == "" and current.stderr == ""
+    cache = _notice_cache(workspace)
+    assert (cache["from_version"], cache["to_version"], cache["releases"]) == (
+        "v0.2.0",
+        "v0.2.0",
+        [],
+    )
+
+    _set_version(workspace, "v0.3.0")
+    ahead = run_ws(workspace, "update", "notice", session=None)
+    assert ahead.ok and ahead.stdout == "" and ahead.stderr == ""
+    assert _notice_cache(workspace)["from_version"] == "v0.2.0"
+
+    _notice_path(workspace).unlink()
+    ahead = run_ws(workspace, "update", "notice", session=None)
+    assert ahead.ok and ahead.stdout == "" and ahead.stderr == ""
+    cache = _notice_cache(workspace)
+    assert (cache["from_version"], cache["to_version"], cache["releases"]) == (
+        "v0.3.0",
+        "v0.2.0",
+        [],
+    )
+
+
+def test_notice_follows_local_version_changes(workspace, tmp_path):
+    source = _make_upstream(
+        tmp_path,
+        [
+            ("v0.1.0", {"a.txt": "one\n"}),
+            ("v0.2.0", {"a.txt": "two\n"}),
+            ("v0.3.0", {"a.txt": "three\n"}),
+        ],
+    )
+    _set_source(workspace, source)
+    first = run_ws(workspace, "update", "notice", session=None)
+    assert first.ok
+    assert first.stdout == f"update: local version v0.1.0 -> v0.3.0; {UPDATE_BANNER}\n"
+    cache = _notice_cache(workspace)
+    assert (cache["from_version"], cache["to_version"], cache["releases"]) == (
+        "v0.1.0",
+        "v0.3.0",
+        ["v0.2.0", "v0.3.0"],
+    )
+
+    _set_version(workspace, "v0.2.0")
+    middle = run_ws(workspace, "update", "notice", session=None)
+    assert middle.ok
+    assert middle.stdout == f"update: local version v0.2.0 -> v0.3.0; {UPDATE_BANNER}\n"
+    cache = _notice_cache(workspace)
+    assert (cache["from_version"], cache["to_version"], cache["releases"]) == (
+        "v0.2.0",
+        "v0.3.0",
+        ["v0.3.0"],
+    )
+
+    # At the cached target version the fresh cache answers without the source.
+    _set_version(workspace, "v0.3.0")
+    shutil.move(str(source), str(tmp_path / "offline-source.git"))
+    at_latest = run_ws(workspace, "update", "notice", session=None)
+    assert at_latest.ok and at_latest.stdout == "" and at_latest.stderr == ""
+    assert _notice_cache(workspace)["from_version"] == "v0.2.0"
+
+
+def test_notice_labels_a_prerelease(workspace, tmp_path):
+    source = _make_upstream(
+        tmp_path,
+        [
+            ("v0.1.0", {"a.txt": "one\n"}),
+            ("v0.2.0-rc.1", {"a.txt": "rc\n"}),
+        ],
+    )
+    _set_source(workspace, source)
+    result = run_ws(workspace, "update", "notice", session=None)
+    assert result.ok
+    assert result.stdout == (
+        f"update: local version v0.1.0 -> v0.2.0-rc.1 (prerelease); {UPDATE_BANNER}\n"
+    )
+    assert _notice_cache(workspace)["releases"] == ["v0.2.0-rc.1"]
+
+
+def test_notice_ttl_and_retry_are_configurable(workspace, tmp_path):
+    source = _make_upstream(
+        tmp_path,
+        [
+            ("v0.1.0", {"a.txt": "one\n"}),
+            ("v0.2.0", {"a.txt": "two\n"}),
+        ],
+    )
+    _set_source(workspace, source)
+    _set_update_field(workspace, "notice_ttl_hours", "48")
+    _set_update_field(workspace, "notice_retry_minutes", "120")
+    first = run_ws(workspace, "update", "notice", session=None)
+    assert first.ok and "v0.1.0 -> v0.2.0" in first.stdout
+
+    offline = tmp_path / "offline.git"
+    shutil.move(str(source), str(offline))
+    _set_notice_created_at(workspace, _ago(hours=25))
+    fresh = run_ws(workspace, "update", "notice", session=None)
+    assert fresh.ok and fresh.stdout == first.stdout
+    assert _notice_cache(workspace)["result"] == "ok"
+
+    _set_update_field(workspace, "notice_ttl_hours", "1")
+    stale = run_ws(workspace, "update", "notice", session=None)
+    assert stale.ok and stale.stdout == "" and stale.stderr == ""
+    cache = _notice_cache(workspace)
+    assert cache["result"] == "error"
+    assert set(cache) == {"schema", "source", "created_at", "result"}
+
+    shutil.move(str(offline), str(source))
+    throttled = run_ws(workspace, "update", "notice", session=None)
+    assert throttled.ok and throttled.stdout == "" and throttled.stderr == ""
+    assert _notice_cache(workspace)["result"] == "error"
+
+    _set_notice_created_at(workspace, _ago(minutes=121))
+    recovered = run_ws(workspace, "update", "notice", session=None)
+    assert recovered.ok and recovered.stdout == first.stdout
+    cache = _notice_cache(workspace)
+    assert (cache["result"], cache["from_version"], cache["to_version"]) == (
+        "ok",
+        "v0.1.0",
+        "v0.2.0",
+    )
+
+
+def test_notice_error_is_silent_throttled_and_records_no_false_result(workspace, tmp_path):
+    missing = tmp_path / "template-upstream.git"
+    _set_source(workspace, missing)
+    first = run_ws(workspace, "update", "notice", session=None)
+    assert first.ok and first.stdout == "" and first.stderr == ""
+    cache = _notice_cache(workspace)
+    assert set(cache) == {"schema", "source", "created_at", "result"}
+    assert cache["result"] == "error"
+    assert cache["source"] == missing.as_uri()
+    assert datetime.fromisoformat(cache["created_at"]).tzinfo is not None
+
+    _make_upstream(
+        tmp_path,
+        [("v0.1.0", {"a.txt": "one\n"}), ("v0.2.0", {"a.txt": "two\n"})],
+    )
+    cached_before = _notice_path(workspace).read_bytes()
+    throttled = run_ws(workspace, "update", "notice", session=None)
+    assert throttled.ok and throttled.stdout == "" and throttled.stderr == ""
+    assert _notice_path(workspace).read_bytes() == cached_before
+
+    _set_notice_created_at(workspace, _ago(minutes=61))
+    recovered = run_ws(workspace, "update", "notice", session=None)
+    assert recovered.ok
+    assert recovered.stdout == f"update: local version v0.1.0 -> v0.2.0; {UPDATE_BANNER}\n"
+    assert _notice_cache(workspace)["result"] == "ok"
+
+
+def test_notice_ignores_corrupt_or_mismatched_cache(workspace, tmp_path):
+    source = _source(tmp_path)
+    _set_source(workspace, source)
+    first = run_ws(workspace, "update", "notice", session=None)
+    assert first.ok and first.stdout
+
+    path = _notice_path(workspace)
+    path.write_text("not = [toml\n", encoding="utf-8")
+    assert run_ws(workspace, "update", "notice", session=None).stdout == first.stdout
+    assert _notice_cache(workspace)["result"] == "ok"
+
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("schema = 1", "schema = 2", 1), encoding="utf-8")
+    assert run_ws(workspace, "update", "notice", session=None).stdout == first.stdout
+    assert _notice_cache(workspace)["schema"] == 1
+
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        re.sub(r'(?m)^source = ".*"$', 'source = "file:///elsewhere"', text, count=1),
+        encoding="utf-8",
+    )
+    assert run_ws(workspace, "update", "notice", session=None).stdout == first.stdout
+    assert _notice_cache(workspace)["source"] == source.as_uri()
+
+    _set_notice_created_at(workspace, _ago(hours=-2))
+    assert run_ws(workspace, "update", "notice", session=None).stdout == first.stdout
+    assert _notice_cache(workspace)["created_at"] != _ago(hours=-2).astimezone().isoformat(
+        timespec="seconds"
+    )
+
+
+def test_notice_disabled_and_old_config_defaults(workspace, tmp_path):
+    _set_source(workspace, tmp_path / "does-not-exist.git")
+    _set_update_field(workspace, "notice", "false")
+    disabled = run_ws(workspace, "update", "notice", session=None)
+    assert disabled.ok and disabled.stdout == "" and disabled.stderr == ""
+    assert not _notice_path(workspace).exists()
+
+    source = _source(tmp_path)
+    _set_source(workspace, source)
+    config = workspace / "config.toml"
+    text = config.read_text(encoding="utf-8")
+    for key in (
+        "notice",
+        "notice_ttl_hours",
+        "notice_retry_minutes",
+        "notice_timeout_seconds",
+        "git_timeout_seconds",
+    ):
+        text, count = re.subn(rf"(?m)^{key} = .*\n", "", text)
+        assert count == 1, key
+    config.write_text(text, encoding="utf-8", newline="\n")
+    checked = run_ws(workspace, "check", session=None)
+    assert checked.ok, checked.stdout + checked.stderr
+    old_config = run_ws(workspace, "update", "notice", session=None)
+    assert old_config.ok
+    assert old_config.stdout == f"update: local version v0.1.0 -> v0.2.0; {UPDATE_BANNER}\n"
+    assert _notice_cache(workspace)["result"] == "ok"
+
+
+def test_notice_invalid_config_is_reported_and_fail_safe(workspace, tmp_path):
+    _set_source(workspace, _source(tmp_path))
+    _set_update_field(workspace, "notice", '"yes"')
+    _set_update_field(workspace, "notice_ttl_hours", "0")
+    _set_update_field(workspace, "notice_retry_minutes", "-1")
+    _set_update_field(workspace, "notice_timeout_seconds", "true")
+    _set_update_field(workspace, "git_timeout_seconds", "1.5")
+
+    checked = run_ws(workspace, "check", session=None)
+    assert checked.returncode == 1
+    for fragment in (
+        "[tools.update].notice must be true or false",
+        "[tools.update].notice_ttl_hours must be a positive integer",
+        "[tools.update].notice_retry_minutes must be a positive integer",
+        "[tools.update].notice_timeout_seconds must be a positive integer",
+        "[tools.update].git_timeout_seconds must be a positive integer",
+    ):
+        assert fragment in checked.stdout, fragment
+
+    notice = run_ws(workspace, "update", "notice", session=None)
+    assert notice.ok and notice.stdout == "" and notice.stderr == ""
+    assert not _notice_path(workspace).exists()
+
+    status = run_ws(workspace, "update", "status", session=None)
+    assert status.returncode == 2
+    assert "[tools.update].git_timeout_seconds must be a positive integer" in status.stderr
+
+
+def test_notice_silent_when_local_version_is_not_an_upstream_release(workspace, tmp_path):
+    source = _make_upstream(
+        tmp_path,
+        [("v0.1.0", {"a.txt": "one\n"}), ("v0.2.0", {"a.txt": "two\n"})],
+    )
+    _set_source(workspace, source)
+    _set_version(workspace, "v0.1.5")
+    notice = run_ws(workspace, "update", "notice", session=None)
+    assert notice.ok and notice.stdout == "" and notice.stderr == ""
+    assert _notice_cache(workspace)["result"] == "error"
+    status = run_ws(workspace, "update", "status", session=None)
+    assert status.returncode == 2
+    assert "not an annotated release tag" in status.stderr
+
+
+def test_notice_command_surface_and_arguments(workspace):
+    import json
+
+    spec = run_ws(workspace, "spec", session=None)
+    assert spec.ok, spec.stderr
+    update = next(tool for tool in json.loads(spec.stdout)["tools"] if tool["name"] == "update")
+    notice = next(command for command in update["commands"] if command["path"] == ["notice"])
+    assert notice == {
+        "path": ["notice"],
+        "summary": "Print a cached notice when a newer template release is available.",
+        "params": [],
+        "mutates": True,
+        "requires_session": False,
+    }
+    assert [command["path"] for command in update["commands"]] == [
+        ["status"],
+        ["download"],
+        ["notice"],
+    ]
+    helped = run_ws(workspace, "update", "notice", "--help", session=None)
+    assert helped.ok
+    assert "Print a cached notice" in helped.stdout
+    extra = run_ws(workspace, "update", "notice", "unexpected", session=None)
+    assert extra.returncode == 2
+    assert "update notice: takes no arguments" in extra.stderr
+
+
+def test_notice_and_git_timeouts_come_from_config(workspace, monkeypatch):
+    sys.path.insert(0, str(ROOT / "tools"))
+    spec = importlib.util.spec_from_file_location(
+        "ws_update_notice_unit", ROOT / "tools" / "update" / "update.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["ws_update_notice_unit"] = module
+    spec.loader.exec_module(module)
+
+    sys.path.insert(0, str(ROOT / "tools" / "host"))
+    import host_core
+
+    config = tomllib.loads((workspace / "config.toml").read_text(encoding="utf-8"))
+    config["tools"]["update"].update(
+        {
+            "source": "file:///not-used",
+            "notice_timeout_seconds": 3,
+            "git_timeout_seconds": 7,
+        }
+    )
+    now = datetime.now(timezone.utc)
+    ctx = SimpleNamespace(
+        root=workspace,
+        config=config,
+        host=SimpleNamespace(fs=host_core.FileSystem(workspace)),
+        now_stamp=lambda: now.astimezone().isoformat(timespec="seconds"),
+        now_utc=lambda: now,
+    )
+
+    seen: dict[str, int] = {}
+
+    def fake_remote(source, *, timeout):
+        seen["git"] = timeout
+        return {"v0.1.0": "a" * 40, "v0.2.0": "b" * 40}
+
+    monkeypatch.setattr(module, "_remote_tags", fake_remote)
+    local, source, tags, latest, state, releases = module._inspect(ctx)
+    assert seen["git"] == 7
+    assert state == "update available"
+
+    def fake_inspect(context, *, timeout):
+        seen["notice"] = timeout
+        return local, source, tags, latest, "update available", releases
+
+    monkeypatch.setattr(module, "_inspect", fake_inspect)
+    assert module.cmd_notice(ctx, []) == 0
+    assert seen["notice"] == 3
+
+    class Completed:
+        returncode = 0
+        stdout = ""
+        stderr = ""
+
+    def fake_run(args, **kwargs):
+        seen["subprocess"] = kwargs["timeout"]
+        return Completed()
+
+    monkeypatch.setattr(module.subprocess, "run", fake_run)
+    assert module._git(["ls-remote", "source"], timeout=5) == ""
+    assert seen["subprocess"] == 5

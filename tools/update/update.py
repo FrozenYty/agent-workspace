@@ -12,13 +12,20 @@ import sys
 import tempfile
 sys.dont_write_bytecode = True
 from dataclasses import dataclass
+from datetime import timedelta
 from functools import total_ordering
 from pathlib import Path
+import tomllib
 
 import lib
 
 MERGE_GUIDE = "docs/how-to/apply-template-update.md"
-GIT_TIMEOUT = 120
+DEFAULT_GIT_TIMEOUT_SECONDS = 120
+DEFAULT_NOTICE = True
+DEFAULT_NOTICE_TTL_HOURS = 24
+DEFAULT_NOTICE_RETRY_MINUTES = 60
+DEFAULT_NOTICE_TIMEOUT_SECONDS = 10
+NOTICE_SCHEMA = 1
 
 # One tag contract for display/spec validation and release selection.
 SEMVER_RE = lib.VERSION_TAG_RE
@@ -75,19 +82,51 @@ def _local_version(ctx) -> Version:
     return _parse_version(lib.read_version_tag(ctx.root / "VERSION"))
 
 
+def _update_table(ctx) -> dict:
+    tools = ctx.config.get("tools", {})
+    table = tools.get("update", {}) if isinstance(tools, dict) else {}
+    return table if isinstance(table, dict) else {}
+
+
 def _source(ctx) -> str:
-    table = ctx.config.get("tools", {}).get("update", {})
-    source = table.get("source") if isinstance(table, dict) else None
+    source = _update_table(ctx).get("source")
     if not isinstance(source, str) or not source.strip():
         raise lib.UsageError("config [tools.update].source is required")
     return source.strip()
+
+
+def _config_bool(ctx, key: str, default: bool) -> bool:
+    value = _update_table(ctx).get(key, default)
+    if not isinstance(value, bool):
+        raise lib.UsageError(f"config [tools.update].{key} must be true or false")
+    return value
+
+
+def _config_positive_int(ctx, key: str, default: int) -> int:
+    value = _update_table(ctx).get(key, default)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise lib.UsageError(f"config [tools.update].{key} must be a positive integer")
+    return value
+
+
+def _git_timeout(ctx) -> int:
+    return _config_positive_int(ctx, "git_timeout_seconds", DEFAULT_GIT_TIMEOUT_SECONDS)
 
 
 def _cache_root(ctx) -> Path:
     return ctx.root / "tmp" / "cache" / "update"
 
 
-def _git(args: list[str], *, cwd: Path | None = None) -> str:
+def _notice_path(ctx) -> Path:
+    return _cache_root(ctx) / "notice.toml"
+
+
+def _git(
+    args: list[str],
+    *,
+    cwd: Path | None = None,
+    timeout: int = DEFAULT_GIT_TIMEOUT_SECONDS,
+) -> str:
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
     env["GIT_OPTIONAL_LOCKS"] = "0"
@@ -100,7 +139,7 @@ def _git(args: list[str], *, cwd: Path | None = None) -> str:
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=GIT_TIMEOUT,
+            timeout=timeout,
         )
     except FileNotFoundError as exc:
         raise lib.UsageError("git is not available") from exc
@@ -121,9 +160,9 @@ def _rmtree(path: Path) -> None:
     shutil.rmtree(path, onerror=_retry)
 
 
-def _remote_tags(source: str) -> dict[str, str]:
+def _remote_tags(source: str, *, timeout: int = DEFAULT_GIT_TIMEOUT_SECONDS) -> dict[str, str]:
     """Return tag -> peeled commit for annotated SemVer tags only."""
-    output = _git(["ls-remote", "--tags", source])
+    output = _git(["ls-remote", "--tags", source], timeout=timeout)
     direct: dict[str, str] = {}
     peeled: dict[str, str] = {}
     for line in output.splitlines():
@@ -159,10 +198,16 @@ def _field(label: str, value: str) -> None:
     print(f"{label:<15}{value}")
 
 
-def _inspect(ctx) -> tuple[Version, str, dict[str, str], Version, str, list[Version]]:
+def _inspect(
+    ctx,
+    *,
+    timeout: int | None = None,
+) -> tuple[Version, str, dict[str, str], Version, str, list[Version]]:
+    if timeout is None:
+        timeout = _git_timeout(ctx)
     local = _local_version(ctx)
     source = _source(ctx)
-    tags = _remote_tags(source)
+    tags = _remote_tags(source, timeout=timeout)
     latest = _latest(tags)
     if local.tag not in tags:
         if local > latest:
@@ -207,7 +252,171 @@ def cmd_status(ctx, argv: list[str]) -> int:
     return 0
 
 
-def _clone_snapshot(source: str, tag: str, commit: str, destination: Path) -> None:
+def _cache_age(ctx, created_at: str) -> timedelta | None:
+    try:
+        when = lib.parse_stamp(created_at)
+    except lib.WorkspaceError:
+        return None
+    age = ctx.now_utc() - when
+    if age < timedelta(0):
+        return None
+    return age
+
+
+def _read_notice(ctx, source: str) -> dict | None:
+    path = _notice_path(ctx)
+    try:
+        if not ctx.host.fs.exists(path):
+            return None
+        data = tomllib.loads(ctx.host.fs.read_text(path))
+    except (OSError, tomllib.TOMLDecodeError, ValueError):
+        return None
+    if not isinstance(data, dict):
+        return None
+    if data.get("schema") != NOTICE_SCHEMA or data.get("source") != source:
+        return None
+    created_at = data.get("created_at")
+    if not isinstance(created_at, str):
+        return None
+    result = data.get("result")
+    if result == "error":
+        return {"result": "error", "created_at": created_at}
+    if result != "ok":
+        return None
+    if not isinstance(data.get("from_version"), str) or not isinstance(data.get("to_version"), str):
+        return None
+    try:
+        old = _parse_version(data["from_version"])
+        new = _parse_version(data["to_version"])
+    except lib.WorkspaceError:
+        return None
+    raw_releases = data.get("releases")
+    if not isinstance(raw_releases, list) or not all(isinstance(tag, str) for tag in raw_releases):
+        return None
+    try:
+        releases = [_parse_version(tag) for tag in raw_releases]
+    except lib.WorkspaceError:
+        return None
+    if releases != sorted(releases, key=lambda version: version.sort_key()):
+        return None
+    if len(set(v.tag for v in releases)) != len(releases):
+        return None
+    if old < new:
+        if not releases or releases[-1] != new:
+            return None
+        if any(not (old < version <= new) for version in releases):
+            return None
+    elif releases:
+        return None
+    return {
+        "result": "ok",
+        "created_at": created_at,
+        "from": old,
+        "to": new,
+        "releases": releases,
+    }
+
+
+def _fresh(age: timedelta | None, result: str, ttl_hours: int, retry_minutes: int) -> bool:
+    if age is None:
+        return False
+    limit = timedelta(hours=ttl_hours) if result == "ok" else timedelta(minutes=retry_minutes)
+    return age < limit
+
+
+def _write_notice(
+    ctx,
+    *,
+    result: str,
+    source: str,
+    old: Version | None = None,
+    new: Version | None = None,
+    releases: list[Version] | None = None,
+) -> None:
+    lines = [
+        f"schema = {NOTICE_SCHEMA}",
+        f"source = {_toml_string(source)}",
+        f"created_at = {_toml_string(ctx.now_stamp())}",
+        "",
+        f"result = {_toml_string(result)}",
+    ]
+    if result == "ok":
+        assert old is not None and new is not None and releases is not None
+        lines.extend(
+            [
+                f"from_version = {_toml_string(old.tag)}",
+                f"to_version = {_toml_string(new.tag)}",
+                f"releases = [{', '.join(_toml_string(version.tag) for version in releases)}]",
+            ]
+        )
+    try:
+        ctx.host.fs.write_text_atomic(_notice_path(ctx), "\n".join(lines) + "\n")
+    except OSError:
+        # The notice cache is disposable; a failed write must not hide a detected notice.
+        pass
+
+
+def _print_notice(old: Version, new: Version) -> None:
+    suffix = " (prerelease)" if new.prerelease else ""
+    print(
+        f"update: local version {old.tag} -> {new.tag}{suffix}; "
+        "run `python tools/tools.py update status`"
+    )
+
+
+def cmd_notice(ctx, argv: list[str]) -> int:
+    if argv:
+        raise lib.UsageError("update notice: takes no arguments")
+    try:
+        if not _config_bool(ctx, "notice", DEFAULT_NOTICE):
+            return 0
+        ttl_hours = _config_positive_int(ctx, "notice_ttl_hours", DEFAULT_NOTICE_TTL_HOURS)
+        retry_minutes = _config_positive_int(
+            ctx, "notice_retry_minutes", DEFAULT_NOTICE_RETRY_MINUTES
+        )
+        timeout = _config_positive_int(
+            ctx, "notice_timeout_seconds", DEFAULT_NOTICE_TIMEOUT_SECONDS
+        )
+    except lib.WorkspaceError:
+        return 0
+    try:
+        local = _local_version(ctx)
+        source = _source(ctx)
+    except lib.WorkspaceError:
+        return 0
+    cached = _read_notice(ctx, source)
+    if cached is not None and _fresh(
+        _cache_age(ctx, cached["created_at"]), cached["result"], ttl_hours, retry_minutes
+    ):
+        if cached["result"] == "error":
+            return 0
+        old, new = cached["from"], cached["to"]
+        if local == old:
+            if old < new:
+                _print_notice(old, new)
+            return 0
+        if local >= new:
+            return 0
+        # local changed to an intermediate/older version; refresh the cached relation.
+    try:
+        local, source, _, latest, state, releases = _inspect(ctx, timeout=timeout)
+    except lib.WorkspaceError:
+        _write_notice(ctx, result="error", source=source)
+        return 0
+    _write_notice(ctx, result="ok", source=source, old=local, new=latest, releases=releases)
+    if state == "update available":
+        _print_notice(local, latest)
+    return 0
+
+
+def _clone_snapshot(
+    source: str,
+    tag: str,
+    commit: str,
+    destination: Path,
+    *,
+    timeout: int = DEFAULT_GIT_TIMEOUT_SECONDS,
+) -> None:
     _git(
         [
             "-c",
@@ -224,9 +433,10 @@ def _clone_snapshot(source: str, tag: str, commit: str, destination: Path) -> No
             "--template=",
             source,
             str(destination),
-        ]
+        ],
+        timeout=timeout,
     )
-    head = _git(["-C", str(destination), "rev-parse", "HEAD"]).strip()
+    head = _git(["-C", str(destination), "rev-parse", "HEAD"], timeout=timeout).strip()
     if head != commit:
         raise lib.UsageError(f"cloned {tag} is {head}, expected {commit}")
     if not (destination / "VERSION").is_file():
@@ -329,7 +539,8 @@ def _replace_target(staging: Path, target: Path) -> None:
 def cmd_download(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("update download: takes no arguments")
-    local, source, tags, latest, state, releases = _inspect(ctx)
+    timeout = _git_timeout(ctx)
+    local, source, tags, latest, state, releases = _inspect(ctx, timeout=timeout)
     if state == "up to date":
         print(f"update: local version {local.tag} is up to date; nothing to download")
         return 0
@@ -343,8 +554,8 @@ def cmd_download(ctx, argv: list[str]) -> int:
     staging = Path(tempfile.mkdtemp(prefix=f".{latest.tag}.", dir=cache_root))
     target = cache_root / latest.tag
     try:
-        _clone_snapshot(source, local.tag, old_commit, staging / "from")
-        _clone_snapshot(source, latest.tag, new_commit, staging / "to")
+        _clone_snapshot(source, local.tag, old_commit, staging / "from", timeout=timeout)
+        _clone_snapshot(source, latest.tag, new_commit, staging / "to", timeout=timeout)
         changed = _changed_files(staging / "from", staging / "to")
         _write_update_toml(
             ctx,
@@ -379,10 +590,25 @@ def check(ctx) -> list[str]:
         _source(ctx)
     except lib.WorkspaceError as exc:
         problems.append(f"update: {exc}")
+    for key, default, kind in (
+        ("notice", DEFAULT_NOTICE, "bool"),
+        ("notice_ttl_hours", DEFAULT_NOTICE_TTL_HOURS, "int"),
+        ("notice_retry_minutes", DEFAULT_NOTICE_RETRY_MINUTES, "int"),
+        ("notice_timeout_seconds", DEFAULT_NOTICE_TIMEOUT_SECONDS, "int"),
+        ("git_timeout_seconds", DEFAULT_GIT_TIMEOUT_SECONDS, "int"),
+    ):
+        try:
+            if kind == "bool":
+                _config_bool(ctx, key, default)
+            else:
+                _config_positive_int(ctx, key, default)
+        except lib.WorkspaceError as exc:
+            problems.append(f"update: {exc}")
     return problems
 
 
 HANDLERS = {
     ("status",): cmd_status,
     ("download",): cmd_download,
+    ("notice",): cmd_notice,
 }

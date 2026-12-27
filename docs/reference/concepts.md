@@ -23,7 +23,7 @@ a question.
 | host | The environment port: filesystem, clock, environment, session and advisory lock. | [host](../../tools/host/README.md) |
 | check | The aggregate offline gate over the current tree. `check` is local and deterministic. | [check](../../tools/check/README.md) |
 | tmp | Disposable managed scratch and tool-owned caches under `tmp/cache/<tool>/`; never a deliverable. | [tmp](../../tools/tmp/README.md) |
-| update / release | A template release is an annotated SemVer tag; `VERSION` names the release this checkout is based on. `update status` is a read-only network query; `update download` writes snapshots under `tmp/cache/update/`; an Agent merges them. | [update](../../tools/update/README.md), [apply update](../how-to/apply-template-update.md) |
+| update / release | A template release is an annotated SemVer tag; `VERSION` names the release this checkout is based on. `update status` is a live read-only network query; `update notice` is a best-effort cached reminder (`tmp/cache/update/notice.toml`) with explicit TTL/timeout config and never applies anything; `update download` writes snapshots under `tmp/cache/update/`; an Agent merges them. | [update](../../tools/update/README.md), [apply update](../how-to/apply-template-update.md), [ADR 0046](../decisions/0046-add-a-cached-update-notice.md) |
 | optional tool | A tool that is off by default and enabled only by the owner's explicit choice. | [optional tools](optional-tools.md) |
 | skill | A self-contained method package in `.agents/skills/`; it is not a tool and grants no capability. | [skills](skills.md) |
 | ADR | An architecture decision record in [decisions/](../decisions/); it records why a long-lived choice was made. | [docs router](../README.md) |

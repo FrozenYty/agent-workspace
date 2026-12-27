@@ -1,8 +1,8 @@
 # Apply a template update
 
 This is the Agent-owned procedure for moving a specialization to a newer template release. The
-`update` tool reports and downloads; it never merges, applies, commits or touches workspace
-records. Read `tools/update/README.md` for the release and cache contract.
+`update` tool reports, prints a cached notice and downloads; it never merges, applies, commits
+or touches workspace records. Read `tools/update/README.md` for the release and cache contract.
 
 **Owner shortcut:** ask your AI assistant: "Check for a template update and apply it if
 appropriate; follow `docs/how-to/apply-template-update.md`." The assistant owns the steps below;
@@ -12,12 +12,15 @@ the owner decides whether to take a pre-release or a release that needs conflict
 
 - Read `AGENTS.md`, the current state view, `tools/update/README.md` and, for vocabulary,
   [workspace concepts](../reference/concepts.md).
-- `update status` and `update download` require `git` on `PATH` and network access to the
-  configured template source; `check` remains offline.
+- `update status`, `update notice` and `update download` require `git` on `PATH` and network
+  access to the configured template source; `check` remains offline. `update notice` is only a
+  cached reminder and writes `tmp/cache/update/notice.toml`; it never downloads or applies.
 - Have a clean or understood working tree. Do not start a merge over unrelated edits.
 - Run `python tools/tools.py update status`. It is read-only and tells you local and latest
   versions. Update releases may be pre-releases; compare the versions and decide whether the
   owner wants this one.
+- If a Start-time `update notice` pointed here, `update status` is still the live source of
+  truth: the notice may be up to `notice_ttl_hours` old, or throttled by a failed attempt.
 - If status says `up to date` or `local version is ahead`, there is nothing to download.
 
 ## Download the snapshots

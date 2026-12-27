@@ -31,7 +31,7 @@ commands, and enablement steps.
 |---|---|
 | A new owner with an AI assistant | Copy the [prompt below](#start-with-your-ai-assistant) into your assistant. It reads `AGENTS.md`, checks the checkout, explains the tools and offers optional tools one at a time. |
 | An owner who wants to inspect or configure manually | Follow [specialize this checkout](docs/how-to/specialize.md), then run `python tools/tools.py check`. |
-| Returning to a specialized checkout to look for a newer template | Run `python tools/tools.py update status`; if an update exists, follow [apply a template update](docs/how-to/apply-template-update.md). |
+| Returning to a specialized checkout to look for a newer template | A session starts with the cached `update notice` reminder; run `python tools/tools.py update status` for the live answer, then follow [apply a template update](docs/how-to/apply-template-update.md) if an update exists. |
 | Looking up a word, a rule or an owner | Start at the [docs router](docs/README.md) or [workspace concepts](docs/reference/concepts.md); [roles.md](docs/reference/roles.md) maps tools and owners. |
 | Maintaining the template itself | Use the [docs router](docs/README.md), [architecture](docs/reference/architecture.md), [update release contract](tools/update/README.md) and [decisions](docs/decisions/). |
 
@@ -49,7 +49,7 @@ name. The table is the map; each owner README is the manual.
 | handbook | required | `.agents/handbook/` | local facts, policies and files, self-registered by key; routes are read at start; empty is valid |
 | state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views; reads the session registry for references |
 | tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
-| update | required | — | template release status and snapshot downloads under `tmp/cache/update`; never merges |
+| update | required | — | template release status, cached notice and snapshot downloads under `tmp/cache/update`; never merges |
 | identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |
 | memory | optional | `.agents/memory/` | evidence-backed reusable claims with review, citations and recall checklists |
 
@@ -93,6 +93,7 @@ python tools/tools.py spec
 python tools/tools.py state read
 python tools/tools.py check
 python tools/tools.py update status
+python tools/tools.py update notice
 ```
 
 `host check` shows the workspace ports and whether the session variable resolves; read its
@@ -105,8 +106,11 @@ command to run. Python bytecode is never written by the tools; workspace runtime
 stays outside the workspace. The repository root is authored-only: nothing generated belongs there.
 
 `update status` is an explicit, read-only network query about template releases; it is not part
-of `check`. `update download` writes only `tmp/cache/update/`; the template source is
+of `check`. `update notice` is the best-effort cached reminder run at Start: it writes only
+`tmp/cache/update/notice.toml`, stays silent on failure and never changes `VERSION` or applies
+anything. `update download` writes only `tmp/cache/update/`; the template source is
 `[tools.update].source` in `config.toml` (the public template by default, change it for a fork).
+Notice TTL, retry, notice timeout and git timeout are explicit `[tools.update]` settings.
 An Agent merges updates; see
 [apply a template update](docs/how-to/apply-template-update.md).
 
@@ -117,7 +121,8 @@ appropriate; follow `docs/how-to/apply-template-update.md`."
 
 - Not a Python package, console script, service, or plugin loader; there is nothing to install.
 - Not a multi-user server, a backup product, or an auto-sync/auto-update system. Template updates
-  are explicit (`update status` / `update download`) and Agent-merged.
+  are only reminded about (`update notice`); checking, downloading and merging remain explicit
+  (`update status` / `update download`) and Agent-owned.
 - Not a hidden policy engine: optional tools stay off until the owner chooses them; setup creates
   no sample records or personas to demonstrate itself.
 - Not a substitute for your harness's permissions or the owner's judgment about their own work.

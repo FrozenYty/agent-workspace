@@ -1,23 +1,26 @@
-# update — template releases and snapshots
+# update — template releases, notices and snapshots
 
 `update` is a required tool with no area, no record protocol and no IDs. It reports whether
-this workspace is based on an older template release and, on explicit request, downloads the
-two template snapshots an Agent needs to merge an update. It never merges, applies, commits or
-touches workspace records.
+this workspace is based on an older template release, prints a cached reminder when a newer
+release is known, and on explicit request downloads the two template snapshots an Agent needs
+to merge an update. It never merges, applies, commits or touches workspace records.
 
 The tool manifest declares `protocol = "none"`; an update is not a state record. Git tags,
-`VERSION` and the `sync:` commit are the durable history.
+`VERSION` and the `sync:` commit are the durable history. A notice cache is disposable data
+under `tmp/cache/update/`.
 
 ## Commands
 
 ```text
 python tools/tools.py update status
 python tools/tools.py update download
+python tools/tools.py update notice
 ```
 
-`status` is strictly read-only. `download` owns only the cache and writes only under
-`tmp/cache/update/`. Neither command changes tracked files, `VERSION`, `config.toml`, Git
-remotes or the session registry.
+`status` is strictly read-only. `notice` reads or refreshes only the small notice cache.
+`download` writes the snapshot cache. All three write under `tmp/cache/update/` only when
+they write at all; none changes tracked files, `VERSION`, `config.toml`, Git remotes or the
+session registry. `notice` never downloads snapshots.
 
 ### `update status`
 
@@ -35,7 +38,67 @@ configuration, `VERSION`, tag and git errors exit 2. A local version below the l
 that is not an annotated upstream tag cannot provide a `from/` snapshot and is an error.
 
 `status` is **not** a gate and does not call or affect `check`; the top-level `check` stays
-offline and deterministic. There is no `update check` command.
+offline and deterministic. There is no `update check` command. `status` always queries live
+and never writes the notice cache.
+
+### `update notice`
+
+A passive, best-effort reminder for the Start step in `AGENTS.md`. It prints exactly one line
+only when a newer release is known to exist:
+
+```text
+update: local version v0.3.0 -> v0.4.0 (prerelease); run `python tools/tools.py update status`
+```
+
+`(prerelease)` appears only when `to_version` is a prerelease; `->` is ASCII. Up to date, local
+ahead, disabled notice, malformed local `VERSION`, and every check/network failure print
+nothing and exit 0. It never downloads, merges, changes `VERSION`, or writes outside its cache.
+`update status` is the live diagnostic; `update download` is the only downloader.
+
+The cache is `tmp/cache/update/notice.toml`. It reuses `update.toml`'s vocabulary and stores
+one observed check relation:
+
+```toml
+schema = 1
+source = "https://github.com/FrozenYty/agent-workspace"
+created_at = "2026-12-27T14:30:00+08:00"
+result = "ok"
+from_version = "v0.3.0"
+to_version = "v0.4.0"
+releases = ["v0.4.0"]
+```
+
+| Field | Meaning |
+|---|---|
+| `schema` | Cache format; only `1` is accepted. |
+| `source` | Source used for this check; must equal the current configured source. |
+| `created_at` | When this check attempt finished, an RFC 3339 host-offset timestamp. Drives TTL. |
+| `result` | `"ok"` or `"error"`. Only a fetch outcome, not a local update verdict. |
+| `from_version` | Local `VERSION` at check time (`ok` only). |
+| `to_version` | Latest annotated release observed at check time (`ok` only). |
+| `releases` | Releases crossed from `from_version` to `to_version`, ascending (`ok` only); empty when from >= to. |
+
+`from_commit`, `to_commit`, compare URL, merge guide and changed files belong only to the
+download bundle's `update.toml`; a notice never clones or merges snapshots.
+
+A failed attempt writes an error-only record (`schema`, `source`, `created_at`,
+`result = "error"`; no version fields), so it can never be mistaken for an up-to-date result.
+A success overwrites it; an expired success record is overwritten by a later failure.
+
+Reading uses the current local `VERSION`:
+
+- `local == from_version`: use the cached relation; print when `from < to`;
+- `local >= to_version`: silent without a network query (a fresh cache after syncing to the
+  cached target stays valid);
+- `local < to_version` and `local != from_version`: refresh, because the checkout changed to
+  an intermediate or older version;
+- malformed, expired, future-dated, wrong-schema or other-source cache: refresh;
+- local below latest but not an annotated upstream release: silent error record; `status`
+  reports the error.
+
+An expired success is never shown as current. `tmp/cache/update/notice.toml` is disposable:
+`tmp cache clean update` removes it with snapshot caches. No state record, "seen" flag or lock
+is written.
 
 ### `update download`
 
@@ -69,8 +132,8 @@ or decide conflicts.
   from `git ls-remote`, verifies the snapshot `VERSION`, and removes the clone's `.git`;
 - writes staging content first and atomically replaces the target release directory on
   success;
-- replaces an existing target release directory; other target release directories are left
-  alone;
+- replaces an existing target release directory; other target release directories and any
+  `notice.toml` are left alone;
 - leaves the previous target cache intact if a download fails;
 - never automatically removes old target directories. They are disposable caches; run
   `python tools/tools.py tmp cache clean update` when desired.
@@ -85,6 +148,11 @@ separate patch file. A rename appears as a delete and an add.
 ```toml
 [tools.update]
 source = "https://github.com/FrozenYty/agent-workspace"
+notice = true
+notice_ttl_hours = 24
+notice_retry_minutes = 60
+notice_timeout_seconds = 10
+git_timeout_seconds = 120
 ```
 
 `source` is a Git URL or path accepted by `git ls-remote` and `git clone`; forks can set their
@@ -92,9 +160,24 @@ own URL. The tool stores no credentials and does not add a remote. Git's own aut
 mechanism applies if the source requires it; `GIT_TERMINAL_PROMPT=0` prevents interactive
 prompts.
 
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `notice` | bool | `true` | Enable `update notice`; `false` performs no network query and writes no cache. |
+| `notice_ttl_hours` | positive int | 24 | Lifetime of a successful (`result = "ok"`) notice cache. |
+| `notice_retry_minutes` | positive int | 60 | Minimum wait after a failed attempt (`result = "error"`) before retrying. |
+| `notice_timeout_seconds` | positive int | 10 | Timeout for the notice's `git ls-remote`. |
+| `git_timeout_seconds` | positive int | 120 | Timeout for `status` and `download` git operations. |
+
+Defaults are in code for old configs missing the keys and are written explicitly in the
+template `config.toml`. Notice invalid configuration fails safe: `notice` is silent and makes
+no network or cache write. Invalid `git_timeout_seconds` makes `status`/`download` fail with a
+usage error. No environment variable opts out; config is the source of behavior.
+
 The update tool contributes a local, offline `check(ctx)` to the top-level gate: `VERSION` must
-exist and be one stable-or-prerelease SemVer tag, and `[tools.update].source` must be non-empty.
-That check never contacts the network, inspects tags or touches the cache.
+exist and be one stable-or-prerelease SemVer tag; `[tools.update].source` must be non-empty;
+`notice` must be a boolean; each of `notice_ttl_hours`, `notice_retry_minutes`,
+`notice_timeout_seconds` and `git_timeout_seconds` must be a positive integer. That check never
+contacts the network, inspects tags or touches either cache.
 
 ## Versions and releases
 
@@ -120,11 +203,13 @@ and the local checkout, preserves instance-owned files, merges template-owned ch
 `sync: agent-workspace@vX.Y.Z — ...`. The complete procedure and ownership table live in
 [`docs/how-to/apply-template-update.md`](../../docs/how-to/apply-template-update.md).
 
-For an owner using an AI assistant, the shortest prompt is: "Check for a template update and
-apply it if appropriate; follow `docs/how-to/apply-template-update.md`."
+An ordinary session starts with the best-effort `update notice` reminder; if it reports an
+update, the owner decides whether to inspect/apply it. For an owner using an AI assistant, the
+shortest prompt remains: "Check for a template update and apply it if appropriate; follow
+`docs/how-to/apply-template-update.md`."
 
 No merge, conflict classification, ownership automation, `apply` or `plan` command exists in
-this tool.
+this tool. `notice` is not an apply path.
 
 ## Safety and failure
 
@@ -132,8 +217,11 @@ this tool.
 - The two clones live only in `tmp/cache/update/`; their `.git` directories are removed before
   snapshots are exposed. Clone uses `--template=` and does not run repository hooks.
 - No downloaded template code is executed. Snapshots are data for review.
-- Invalid local `VERSION`, missing local tag, no release tags, a non-annotated tag, network
-  failure, or a clone/commit mismatch produce an error and exit 2.
+- `notice` is fail-open: a query or cache error produces no output and exit 0; it never blocks
+  or fails `check`. Its timeout is bounded by `notice_timeout_seconds`.
+- `status` and `download` keep explicit errors (exit 2) with details. Invalid local `VERSION`,
+  missing local tag, no release tags, a non-annotated tag, network failure, or a clone/commit
+  mismatch produce an error.
 - `tmp/cache/update` is disposable and not backed up. Deleting it never changes what version
   the workspace is on; `VERSION` and git do.
 
@@ -142,6 +230,11 @@ this tool.
 - `git is not available` or a `git ls-remote`/`git clone` failure: confirm `git --version`, network
   access, proxy and credentials for the source. The tool stores no token; Git's normal credential
   mechanism applies. `update status` reports the failure with exit 2 and does not write cache.
+  `update notice` stays silent on the same failure and writes an error cache throttled by
+  `notice_retry_minutes`.
+- `update notice` printed nothing although a release exists: it may be disabled
+  (`notice = false`), its fresh error record is still within `notice_retry_minutes`, or the
+  local version is not an annotated upstream tag. Run `update status` for the live answer.
 - `local version ... is not an annotated release tag at source`: when local is lower than latest,
   the base release cannot be cloned; check that `VERSION` names a released annotated tag. A local
   version above latest is reported as `local version is ahead` (exit 0) instead.
@@ -159,4 +252,6 @@ there is no user-facing `update check` command. The update gate is local only.
 
 Tests use local bare Git repositories with annotated tags as the upstream; they do not use the
 network. They cover SemVer/prerelease ordering, latest selection, read-only status, target
-layout, overwrite/failure preservation, snapshot contents and the local gate.
+layout, overwrite/failure preservation, snapshot contents, notice output/cache shape, TTL and
+retry settings, local-version changes, error throttling, corrupt/source-mismatched cache,
+configuration validation, timeout plumbing and the local gate.

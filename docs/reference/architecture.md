@@ -29,7 +29,7 @@ agent-workspace/
 │   ├── handbook/            required local knowledge tool
 │   ├── state/               state tool
 │   ├── tmp/                 scratch and cache tool
-│   ├── update/              template release status and snapshot downloads
+│   ├── update/              template release status, cached notice and snapshot downloads
 │   ├── identity/            optional identity tool
 │   └── memory/              optional memory tool
 ├── tests/                   reference behavior suite: unit, integration, e2e
@@ -107,7 +107,7 @@ reference and owner README.
 | handbook | Required local facts, policies and files; single `handbook-page` protocol; empty is valid | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | State records, protocol adapters and views; reads the session registry for references | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
-| update | Template release status and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
+| update | Template release status, cached notice and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
 | identity | Optional persona cards and session lease; single `lease` protocol; anonymous until assumed | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 

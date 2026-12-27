@@ -13,6 +13,8 @@ is in `decisions/`.
 
 ## Next
 
+- Use the cached `update notice` and explicit update timing settings in real sessions; decide
+  whether a read-only `update plan` is justified by merge friction.
 - Specialize a second host and fix the first friction it exposes.
 - Record a live harness/model acceptance of the relay workflow using the manual evaluation
   method; it stays separate from the deterministic e2e and is not a CI gate (ADR 0033).

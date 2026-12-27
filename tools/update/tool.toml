@@ -1,7 +1,7 @@
 schema = 1
 name = "update"
-summary = "Check template releases and download update snapshots."
-description = "Reads annotated template release tags and writes from/to snapshots under tmp/cache/update; it never merges or touches workspace records."
+summary = "Check template releases, print notices and download update snapshots."
+description = "Reads annotated template release tags, writes a disposable notice cache and from/to snapshots under tmp/cache/update; it never merges or touches workspace records."
 entry = "update.py"
 protocol = "none"
 
@@ -14,5 +14,11 @@ requires_session = false
 [[commands]]
 path = ["download"]
 summary = "Download from/to template snapshots for the latest release into tmp/cache/update."
+mutates = true
+requires_session = false
+
+[[commands]]
+path = ["notice"]
+summary = "Print a cached notice when a newer template release is available."
 mutates = true
 requires_session = false
