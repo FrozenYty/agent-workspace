@@ -10,3 +10,4 @@ path = []
 summary = "Run every check."
 mutates = false
 requires_session = false
+startup_order = 30

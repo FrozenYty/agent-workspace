@@ -11,6 +11,13 @@ mutates = false
 requires_session = false
 
 [[commands]]
+path = ["routes"]
+summary = "Print active routes, page paths and their triggers."
+mutates = false
+requires_session = false
+startup_order = 20
+
+[[commands]]
 path = ["check"]
 summary = "Validate pages, frontmatter, catalog and routes."
 mutates = false

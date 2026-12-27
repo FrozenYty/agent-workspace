@@ -35,34 +35,45 @@ def test_the_readme_must_link_the_docs_router(workspace):
     assert "ROUTE-2" in result.stdout
 
 
-def test_agents_start_must_require_handbook_routes(workspace):
+def test_agents_start_must_require_the_startup_view(workspace):
     agents = workspace / "AGENTS.md"
     text = agents.read_text(encoding="utf-8")
-    assert ".agents/handbook/routes.md" in text
+    assert "python tools/tools.py startup" in text
     agents.write_text(
-        text.replace(".agents/handbook/routes.md", ".agents/handbook/"),
+        text.replace("python tools/tools.py startup", "python tools/tools.py spec"),
+        encoding="utf-8",
+        newline="\n",
+    )
+    result = _check(workspace)
+    assert result.returncode != 0
+    assert "ROUTE-4" in result.stdout
+    assert "python tools/tools.py startup" in result.stdout
+
+
+def test_agents_start_must_require_the_ascending_order(workspace):
+    agents = workspace / "AGENTS.md"
+    text = agents.read_text(encoding="utf-8")
+    agents.write_text(
+        text.replace("ascending order", "listed order", 1),
+        encoding="utf-8",
+        newline="\n",
+    )
+    result = _check(workspace)
+    assert result.returncode != 0
+    assert "ROUTE-4" in result.stdout
+    assert "ascending order" in result.stdout
+
+
+def test_startup_view_must_include_the_handbook_routes_step(workspace):
+    manifest = workspace / "tools" / "handbook" / "tool.toml"
+    text = manifest.read_text(encoding="utf-8")
+    assert "startup_order = 20" in text
+    manifest.write_text(
+        text.replace("startup_order = 20\n", ""),
         encoding="utf-8",
         newline="\n",
     )
     result = _check(workspace)
     assert result.returncode != 0
     assert "ROUTE-3" in result.stdout
-    assert ".agents/handbook/routes.md" in result.stdout
-
-
-def test_agents_start_must_read_handbook_routes_before_acting(workspace):
-    agents = workspace / "AGENTS.md"
-    text = agents.read_text(encoding="utf-8")
-    agents.write_text(
-        text.replace(
-            "3. Read `.agents/handbook/routes.md` when it exists",
-            "3. Skip `.agents/handbook/routes.md` when it exists",
-            1,
-        ),
-        encoding="utf-8",
-        newline="\n",
-    )
-    result = _check(workspace)
-    assert result.returncode != 0
-    assert "ROUTE-3" in result.stdout
-    assert "required step before acting" in result.stdout
+    assert "handbook routes" in result.stdout

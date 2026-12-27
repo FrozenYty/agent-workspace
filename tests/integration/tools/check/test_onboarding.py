@@ -61,13 +61,22 @@ def test_generic_guidance_does_not_name_current_optional_tools(workspace):
             assert name not in text, f"{relative} names optional tool {name}"
 
 
-def test_agents_makes_handbook_routes_a_required_start_step(workspace):
+def test_agents_start_uses_the_generated_startup_view(workspace):
     agents = _text(workspace, "AGENTS.md")
     start = agents.split("## Start", 1)[1].split("\n## ", 1)[0]
     flat = _flat(start)
-    assert ".agents/handbook/routes.md" in flat
-    assert "required read step" in flat
-    assert "Do not author a page merely to satisfy it" in flat
+    assert "python tools/tools.py startup" in flat
+    assert "ascending order" in flat
+    assert "owner README" in flat
+
+
+def test_startup_view_carries_the_handbook_routes_step(workspace):
+    from tests.support import run_ws
+
+    result = run_ws(workspace, "startup", session=None)
+    assert result.ok, result.stderr
+    assert "python tools/tools.py handbook routes" in result.stdout
+    assert "tools/handbook/README.md#start" in result.stdout
 
 
 def test_setup_keeps_the_required_handbook_empty(workspace):

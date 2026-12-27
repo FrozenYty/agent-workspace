@@ -143,6 +143,8 @@ def protocol_commands(manifest_path: Path, handlers: dict[tuple[str, ...], objec
         data = tomllib.load(handle)
     commands: list[dict] = []
     for raw in data.get("commands", []):
+        if "startup_order" in raw:
+            raise UsageError(f"{manifest_path}: startup_order is only allowed on tool.toml commands")
         verb = raw.get("name")
         if not verb:
             raise UsageError(f"{manifest_path}: protocol command needs a name")

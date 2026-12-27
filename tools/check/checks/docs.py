@@ -16,7 +16,7 @@ SUBJECT_NAME = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 STATUSES = {"Accepted", "Proposed", "Superseded", "Deprecated"}
 ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit when"]
 NUMBERED_H2 = re.compile(r"^## \d+\.")
-HANDBOOK_ROUTES = ".agents/handbook/routes.md"
+STARTUP_COMMAND = "python tools/tools.py startup"
 
 
 def problems(ctx) -> list[str]:
@@ -61,6 +61,7 @@ def problems(ctx) -> list[str]:
         if first == "decisions":
             found.extend(_adr_problems(page, relative, docs))
     found.extend(_navigation_problems(root))
+    found.extend(_startup_route_problems(ctx))
     return found
 
 
@@ -84,16 +85,25 @@ def _navigation_problems(root: Path) -> list[str]:
         start = agents_text.split("## Start", 1)[1] if "## Start" in agents_text else ""
         start = start.split("\n## ", 1)[0]
         steps = _numbered_steps(start)
-        route_steps = [step for step in steps if HANDBOOK_ROUTES in step]
-        if not route_steps:
+        startup_steps = [step for step in steps if STARTUP_COMMAND in step]
+        if not startup_steps:
             found.append(
-                f"AGENTS.md: ROUTE-3 Start must require reading {HANDBOOK_ROUTES}"
+                "AGENTS.md: ROUTE-4 Start must require running `python tools/tools.py startup`"
             )
-        elif not any(_required_route_step(step) for step in route_steps):
+        elif not any("ascending order" in step.lower() for step in startup_steps):
             found.append(
-                f"AGENTS.md: ROUTE-3 the Start step for {HANDBOOK_ROUTES} must read it as a "
-                "required step before acting"
+                "AGENTS.md: ROUTE-4 the Start step for startup must require its ascending order"
             )
+    return found
+
+
+def _startup_route_problems(ctx) -> list[str]:
+    found: list[str] = []
+    steps = ctx.kernel.startup_steps(ctx, ctx.tools)
+    if not any(step["command"] == ["handbook", "routes"] for step in steps):
+        found.append(
+            "tools/handbook/tool.toml: ROUTE-3 the generated startup steps must include `handbook routes`"
+        )
     return found
 
 
@@ -111,15 +121,6 @@ def _numbered_steps(text: str) -> list[str]:
     if current is not None:
         steps.append(" ".join(current))
     return steps
-
-
-def _required_route_step(step: str) -> bool:
-    text = step.lower()
-    return (
-        text.startswith("read ")
-        and "before acting" in text
-        and "required read step" in text
-    )
 
 
 def _subject_problems(docs: Path) -> list[str]:

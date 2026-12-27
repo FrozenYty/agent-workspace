@@ -91,6 +91,10 @@ def load_kinds(ctx) -> list[Kind]:
             raise lib.UsageError(f"{where}: a kind needs at least one command")
         verb_names: set[str] = set()
         for spec in command_specs:
+            if "startup_order" in spec:
+                raise lib.UsageError(
+                    f"{where}: startup_order is only allowed on tool.toml commands"
+                )
             verb = spec.get("name")
             if not verb or not re.fullmatch(r"[a-z][a-z0-9-]*", verb):
                 raise lib.UsageError(f"{where}: command names must be lowercase")

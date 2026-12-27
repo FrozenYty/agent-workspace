@@ -22,3 +22,4 @@ path = ["notice"]
 summary = "Print a cached notice when a newer template release is available."
 mutates = true
 requires_session = false
+startup_order = 50

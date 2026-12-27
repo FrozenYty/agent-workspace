@@ -317,6 +317,93 @@ def _config_problems(
     return issues
 
 
+def _startup_problems(ctx) -> list[str]:
+    root = ctx.root
+    issues: list[str] = []
+    orders: dict[int, str] = {}
+    for step in ctx.kernel.startup_steps(ctx, {}):
+        orders[step["order"]] = f"kernel {' '.join(step['command']) or '(root)'}"
+    manifests: list[tuple[Path, dict]] = []
+    for path in sorted((root / "tools").glob("*/tool.toml")):
+        relative = path.relative_to(root).as_posix()
+        try:
+            with path.open("rb") as handle:
+                data = tomllib.load(handle)
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        manifests.append((path, data))
+        for raw in data.get("commands", []):
+            if not isinstance(raw, dict) or "startup_order" not in raw:
+                continue
+            command_path = tuple(raw.get("path", []))
+            label = " ".join(command_path) or "(root)"
+            value = raw["startup_order"]
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                issues.append(f"{relative}: STARTUP-1 startup_order must be a positive integer")
+                continue
+            params = raw.get("params", [])
+            if isinstance(params, list) and any(
+                isinstance(param, dict) and param.get("required") for param in params
+            ):
+                issues.append(
+                    f"{relative}: STARTUP-1 startup command {label} must not have required params"
+                )
+            if bool(raw.get("requires_session", False)):
+                issues.append(
+                    f"{relative}: STARTUP-1 startup command {label} must not require a session"
+                )
+            if value in orders:
+                issues.append(
+                    f"{relative}: STARTUP-1 startup_order {value} is already used by {orders[value]}"
+                )
+            else:
+                orders[value] = f"{relative} {label}"
+    for path in sorted((root / "tools").rglob("protocol.toml")):
+        relative = path.relative_to(root).as_posix()
+        try:
+            with path.open("rb") as handle:
+                data = tomllib.load(handle)
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+        for raw in data.get("commands", []):
+            if isinstance(raw, dict) and "startup_order" in raw:
+                issues.append(
+                    f"{relative}: STARTUP-1 startup_order is only allowed on tool.toml commands"
+                )
+    for path, data in manifests:
+        if not any(
+            isinstance(raw, dict) and "startup_order" in raw
+            for raw in data.get("commands", [])
+        ):
+            continue
+        name = str(data.get("name") or path.parent.name)
+        readme = path.parent / "README.md"
+        try:
+            lines = readme.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        if not any(level == 2 and text == "Start" for _, level, text in _headings(lines)):
+            issues.append(
+                f"tools/{name}/README.md: STARTUP-2 a tool declaring startup commands needs a `## Start` section"
+            )
+    for step in ctx.kernel.startup_steps(ctx, {}):
+        owner = step["owner"].split("#", 1)[0]
+        try:
+            lines = (root / owner).read_text(encoding="utf-8").splitlines()
+        except OSError:
+            issues.append(
+                f"{owner}: STARTUP-2 a kernel startup step owner document cannot be read"
+            )
+            continue
+        if not any(level == 2 and text == "Start" for _, level, text in _headings(lines)):
+            issues.append(
+                f"{owner}: STARTUP-2 a kernel startup step owner document needs a `## Start` section"
+            )
+    return issues
+
+
 def problems(ctx) -> list[str]:
     root = ctx.root
     found, issues = _manifests(root)
@@ -325,6 +412,7 @@ def problems(ctx) -> list[str]:
     issues.extend(_tool_table_problems(found, expected, root))
     issues.extend(_owner_document_problems(root))
     issues.extend(_config_problems(expected, optional, ctx.config))
+    issues.extend(_startup_problems(ctx))
     for name, (_, optional) in sorted(found.items()):
         readme = root / "tools" / name / "README.md"
         if not readme.is_file():

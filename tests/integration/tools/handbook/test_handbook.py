@@ -360,3 +360,49 @@ def test_symlink_inside_a_page_is_rejected(workspace):
     result = run_ws(workspace, "handbook", "check", session=None)
     assert result.returncode == 1
     assert "PAGE-8" in result.stdout
+
+
+def test_routes_lists_active_routes_with_page_paths_and_triggers(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git", "--key", "git", "--when", "Before git.").ok
+    page_id = _first_page(handbook)
+    result = run_ws(workspace, "handbook", "routes", session=None)
+    assert result.ok, result.stdout + result.stderr
+    assert result.stdout == (
+        f"git  {page_id}  .agents/handbook/entries/{page_id}/page.md\n"
+        "  when: Before git.\n"
+        "routes: 1\n"
+    )
+    assert (handbook / "routes.md").read_text(encoding="utf-8").count("| `git` |") == 1
+
+    assert run_ws(workspace, "handbook", "archive", page_id, session=None).ok
+    archived = run_ws(workspace, "handbook", "routes", session=None)
+    assert archived.ok, archived.stdout + archived.stderr
+    assert archived.stdout == "routes: 0\n"
+
+
+def test_routes_on_an_empty_handbook_is_a_read_only_noop(workspace):
+    result = run_ws(workspace, "handbook", "routes", session=None)
+    assert result.ok, result.stdout + result.stderr
+    assert result.stdout == "routes: 0\n"
+    assert result.stderr == ""
+    assert not (workspace / ".agents" / "handbook").exists()
+    extra = run_ws(workspace, "handbook", "routes", "unexpected", session=None)
+    assert extra.returncode == 2
+    assert extra.stderr == "workspace: handbook routes: takes no arguments\n"
+
+
+def test_routes_reports_page_problems_without_listing_partial_routes(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git", "--key", "git", "--when", "Before git.").ok
+    page_id = _first_page(handbook)
+    _page(handbook, page_id).write_text(
+        _page(handbook, page_id).read_text(encoding="utf-8").replace("# Git", "Git"),
+        encoding="utf-8",
+    )
+    result = run_ws(workspace, "handbook", "routes", session=None)
+    assert result.returncode == 1
+    assert "PAGE-7" in result.stdout
+    assert "handbook routes: 1 problem(s); nothing listed" in result.stdout
+    assert not result.stdout.endswith("routes: 1\n")
+    assert not any(line.startswith("git  ") for line in result.stdout.splitlines())

@@ -33,6 +33,7 @@ class Command:
     params: list[dict] = field(default_factory=list)
     mutates: bool = False
     requires_session: bool = False
+    startup_order: int | None = None
     handler: Callable | None = None
 
 
@@ -43,6 +44,26 @@ class Tool:
     module: object
     commands: dict[tuple[str, ...], Command]
     optional: bool = False
+
+
+@dataclass(frozen=True)
+class StartupStep:
+    """A kernel-owned startup view step, ordered with tool-declared steps."""
+
+    order: int
+    command: tuple[str, ...]
+    summary: str
+    owner: str
+
+
+KERNEL_STARTUP_STEPS = (
+    StartupStep(
+        order=40,
+        command=("spec",),
+        summary="Show enabled commands for this instance.",
+        owner="tools/README.md#start",
+    ),
+)
 
 
 class Context:
@@ -100,7 +121,37 @@ def load_module(module_name: str, path: Path) -> object:
     return lib.load_code_module(module_name, path)
 
 
-def _command_from(raw: dict, handler: Callable, where: str) -> Command:
+def _command_label(path: tuple[str, ...]) -> str:
+    return " ".join(path) or "(root)"
+
+
+def _startup_order(raw: dict, where: str, path: tuple[str, ...]) -> int | None:
+    if "startup_order" not in raw:
+        return None
+    value = raw["startup_order"]
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise lib.UsageError(f"{where}: startup_order must be a positive integer")
+    params = raw.get("params", [])
+    if isinstance(params, list) and any(
+        isinstance(param, dict) and param.get("required") for param in params
+    ):
+        raise lib.UsageError(
+            f"{where}: startup command {_command_label(path)} must not have required params"
+        )
+    if bool(raw.get("requires_session", False)):
+        raise lib.UsageError(
+            f"{where}: startup command {_command_label(path)} must not require a session"
+        )
+    return value
+
+
+def _command_from(
+    raw: dict,
+    handler: Callable,
+    where: str,
+    *,
+    allow_startup_order: bool = True,
+) -> Command:
     path = tuple(raw.get("path", []))
     summary = raw.get("summary", "")
     if not summary:
@@ -108,12 +159,16 @@ def _command_from(raw: dict, handler: Callable, where: str) -> Command:
     params = raw.get("params", [])
     if not isinstance(params, list):
         raise lib.UsageError(f"{where}: params must be a list")
+    if "startup_order" in raw and not allow_startup_order:
+        raise lib.UsageError(f"{where}: startup_order is only allowed on manifest commands")
+    startup_order = _startup_order(raw, where, path) if allow_startup_order else None
     return Command(
         path=path,
         summary=summary,
         params=params,
         mutates=bool(raw.get("mutates", False)),
         requires_session=bool(raw.get("requires_session", False)),
+        startup_order=startup_order,
         handler=handler,
     )
 
@@ -148,6 +203,9 @@ class Kernel:
         tools: dict[str, Tool] = {}
         order_metadata: dict[str, tuple[int | None, bool]] = {}
         base_orders: dict[int, str] = {}
+        startup_orders: dict[int, str] = {
+            step.order: f"kernel {_command_label(step.command)}" for step in KERNEL_STARTUP_STEPS
+        }
         for manifest_path in sorted((self.root / "tools").glob("*/tool.toml")):
             with manifest_path.open("rb") as handle:
                 data = tomllib.load(handle)
@@ -171,6 +229,23 @@ class Kernel:
                         f"{where}: base_order {base_order} is already used by {base_orders[base_order]}"
                     )
                 base_orders[base_order] = name
+            seen_paths: set[tuple[str, ...]] = set()
+            for raw in data.get("commands", []):
+                if not isinstance(raw, dict):
+                    continue
+                path = tuple(raw.get("path", []))
+                if path in seen_paths:
+                    raise lib.UsageError(f"{where}: duplicate command {_command_label(path)}")
+                seen_paths.add(path)
+                startup_order = _startup_order(raw, where, path)
+                if startup_order is None:
+                    continue
+                if startup_order in startup_orders:
+                    raise lib.UsageError(
+                        f"{where}: startup_order {startup_order} is already used by "
+                        f"{startup_orders[startup_order]}"
+                    )
+                startup_orders[startup_order] = f"{where} {_command_label(path)}"
             if optional:
                 settings = ctx.config.get("tools", {}).get(name, {})
                 if not settings.get("enabled", False):
@@ -185,6 +260,8 @@ class Kernel:
             commands: dict[tuple[str, ...], Command] = {}
             for raw in data.get("commands", []):
                 path = tuple(raw.get("path", []))
+                if path in commands:
+                    raise lib.UsageError(f"{where}: duplicate command {_command_label(path)}")
                 handler = getattr(module, "HANDLERS", {}).get(path)
                 if handler is None:
                     raise lib.UsageError(f"{where}: no handler for {' '.join(path)}")
@@ -198,7 +275,9 @@ class Kernel:
                     handler = raw.get("handler")
                     if handler is None:
                         raise lib.UsageError(f"{where}: dynamic command {' '.join(path)} has no handler")
-                    commands[path] = _command_from(raw, handler, where)
+                    commands[path] = _command_from(
+                        raw, handler, where, allow_startup_order=False
+                    )
             if not commands:
                 raise lib.UsageError(f"{where}: a tool needs at least one command")
             tools[name] = Tool(
@@ -213,6 +292,38 @@ class Kernel:
             raise lib.UsageError("tools: no tool manifests found")
         order = lib.canonical_tool_order(order_metadata)
         return {name: tools[name] for name in order}
+
+    def startup_steps(self, ctx: Context, tools: dict[str, Tool]) -> list[dict]:
+        steps = [
+            {
+                "order": step.order,
+                "command": list(step.command),
+                "summary": step.summary,
+                "owner": step.owner,
+            }
+            for step in KERNEL_STARTUP_STEPS
+        ]
+        for name, tool in tools.items():
+            for path, command in tool.commands.items():
+                if command.startup_order is None:
+                    continue
+                steps.append(
+                    {
+                        "order": command.startup_order,
+                        "command": [name, *path],
+                        "summary": command.summary,
+                        "owner": f"tools/{name}/README.md#start",
+                    }
+                )
+        return sorted(steps, key=lambda step: step["order"])
+
+    def print_startup(self, ctx: Context, tools: dict[str, Tool]) -> None:
+        print("startup — run these steps in ascending order")
+        for step in self.startup_steps(ctx, tools):
+            print("")
+            print(f" {step['order']:>3}  python tools/tools.py {' '.join(step['command'])}")
+            print(f"      {step['summary']}")
+            print(f"      owner: {step['owner']}")
 
     def spec(self, ctx: Context, tools: dict[str, Tool], only: str | None = None) -> dict:
         result: dict = {
@@ -272,6 +383,11 @@ class Kernel:
             if argv[0] == "spec":
                 only = argv[1] if len(argv) > 1 else None
                 lib.emit(self.spec(ctx, tools, only))
+                return 0
+            if argv[0] == "startup":
+                if len(argv) > 1:
+                    raise lib.UsageError("startup: takes no arguments")
+                self.print_startup(ctx, tools)
                 return 0
             tool_name = argv[0]
             if tool_name not in tools:

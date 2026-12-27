@@ -437,3 +437,83 @@ def test_handbook_must_not_declare_enablement(workspace):
         "tools/handbook/README.md: ARCH-4 non-optional tools must not declare `## Enablement`"
         in result.stdout
     )
+
+
+def test_tool_declaring_startup_requires_an_owner_start_section(workspace):
+    path = workspace / "tools" / "state" / "README.md"
+    text = path.read_text(encoding="utf-8")
+    assert "## Start" in text
+    path.write_text(text.replace("## Start", "## Start notes", 1), encoding="utf-8")
+
+    result = _check(workspace)
+
+    assert result.returncode == 1
+    assert "tools/state/README.md: STARTUP-2" in result.stdout
+
+
+def _startup_problems(workspace: Path) -> list[str]:
+    import importlib.util
+    import sys
+    import tomllib
+    from types import SimpleNamespace
+
+    tools_dir = workspace / "tools"
+    if str(tools_dir) not in sys.path:
+        sys.path.insert(0, str(tools_dir))
+    spec = importlib.util.spec_from_file_location(
+        "ws_architecture_startup_unit",
+        workspace / "tools" / "check" / "checks" / "architecture.py",
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    config = tomllib.loads((workspace / "config.toml").read_text(encoding="utf-8"))
+    kernel = SimpleNamespace(
+        startup_steps=lambda ctx, tools: [
+            {
+                "order": 40,
+                "command": ["spec"],
+                "summary": "Show enabled commands for this instance.",
+                "owner": "tools/README.md#start",
+            }
+        ]
+    )
+    ctx = SimpleNamespace(root=workspace, config=config, kernel=kernel)
+    return module._startup_problems(ctx)
+
+
+def test_startup_1_sees_the_kernel_step_in_both_directions(workspace):
+    path = workspace / "tools" / "state" / "tool.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace("startup_order = 10", "startup_order = 40", 1),
+        encoding="utf-8",
+        newline="\n",
+    )
+    problems = _startup_problems(workspace)
+    assert any("STARTUP-1" in problem and "already used by kernel spec" in problem for problem in problems)
+
+
+def test_startup_1_rejects_protocol_manifest_startup_order(workspace):
+    protocol = workspace / "tools" / "handbook" / "protocol.toml"
+    text = protocol.read_text(encoding="utf-8")
+    protocol.write_text(
+        text.replace("[[commands]]\n", "[[commands]]\nstartup_order = 60\n", 1),
+        encoding="utf-8",
+        newline="\n",
+    )
+    problems = _startup_problems(workspace)
+    assert any(
+        "STARTUP-1" in problem and "only allowed on tool.toml commands" in problem
+        for problem in problems
+    )
+
+
+def test_kernel_startup_owner_requires_a_start_section(workspace):
+    readme = workspace / "tools" / "README.md"
+    text = readme.read_text(encoding="utf-8")
+    assert "## Start" in text
+    readme.write_text(text.replace("## Start", "## Start notes", 1), encoding="utf-8")
+    result = _check(workspace)
+    assert result.returncode == 1
+    assert "tools/README.md: STARTUP-2" in result.stdout

@@ -87,6 +87,27 @@ def cmd_list(ctx, argv: list[str]) -> int:
     return 0
 
 
+def cmd_routes(ctx, argv: list[str]) -> int:
+    if argv:
+        raise lib.UsageError("handbook routes: takes no arguments")
+    pages, problems = page_format.pages(ctx)
+    if problems:
+        return _report_problems(
+            problems, f"handbook routes: {len(problems)} problem(s); nothing listed"
+        )
+    by_id = {page.id: page for page in pages}
+    routes = routes_view.rows(pages)
+    for key, page_id, when in routes:
+        page = by_id.get(page_id)
+        page_path = (
+            f"{page.path.relative_to(ctx.root).as_posix()}/page.md" if page else "(unknown page)"
+        )
+        print(f"{key}  {page_id}  {page_path}")
+        print(f"  when: {when}")
+    print(f"routes: {len(routes)}")
+    return 0
+
+
 def cmd_index(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("handbook index: takes no arguments")
@@ -161,6 +182,7 @@ def cmd_check(ctx, argv: list[str]) -> int:
 
 HANDLERS = {
     ("list",): cmd_list,
+    ("routes",): cmd_routes,
     ("check",): cmd_check,
     ("index",): cmd_index,
     ("new",): cmd_new,

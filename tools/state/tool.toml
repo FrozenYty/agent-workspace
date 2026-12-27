@@ -10,6 +10,7 @@ path = ["read"]
 summary = "Print a generated view."
 mutates = false
 requires_session = false
+startup_order = 10
 [[commands.params]]
 name = "view"
 kind = "value"
