@@ -72,7 +72,7 @@ def test_world_changes_are_visible_on_the_next_invocation(workspace):
 
     version = workspace / "VERSION"
     version.write_text("v9.8.7\n", encoding="utf-8")
-    assert run_ws(workspace, "--version", session=None).stdout.strip() == "workspace 9.8.7"
+    assert run_ws(workspace, "--version", session=None).stdout.strip() == "workspace v9.8.7"
 
 
 def test_session_overlay_does_not_leak_or_mutate_process_environment(workspace):

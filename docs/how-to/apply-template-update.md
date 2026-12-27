@@ -19,8 +19,13 @@ the owner decides whether to take a pre-release or a release that needs conflict
 - Run `python tools/tools.py update status`. It is read-only and tells you local and latest
   versions. Update releases may be pre-releases; compare the versions and decide whether the
   owner wants this one.
-- If a Start-time `update notice` pointed here, `update status` is still the live source of
-  truth: the notice may be up to `notice_ttl_hours` old, or throttled by a failed attempt.
+- A Start-time `update notice` is a cached hint, not the live answer. A known update prints from
+  cache even after `notice_ttl_hours` until the local version changes; an up-to-date observation
+  may be refreshed at most that old. If it prints `update: check failed (...)` on stderr and
+  exits 2, the check did not complete — do not read it as up to date; continue with
+  `update status` for the live answer and raw details (stderr, exit 2) only when the owner asks
+  for details or requests this update procedure; a Start-time Agent does not run it
+  automatically.
 - If status says `up to date` or `local version is ahead`, there is nothing to download.
 
 ## Download the snapshots
@@ -67,12 +72,21 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+The v0.5.0 output-contract release changes CLI output and the notice cache, not records or data.
+Merge the template-owned files; merge `config.toml` by hand and remove the retired
+`notice_retry_minutes` from `[tools.update]` (an old config with it still works; the field is
+ignored). Keep `notice`, `notice_ttl_hours`, `notice_timeout_seconds` and
+`git_timeout_seconds`. An old schema-1 notice cache is disposable: it is ignored and refreshed on
+the next successful check. No record, state view or figure package needs migration; `VERSION`
+changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-contract.md) and the
+[tool output contract](../reference/output-contract.md).
+
 ## Merge
 
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.2.0/from tmp/cache/update/v0.2.0/to
+   git diff --no-index tmp/cache/update/v0.5.0/from tmp/cache/update/v0.5.0/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -106,15 +120,17 @@ check now always runs; an existing empty or absent area stays valid.
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.2.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.5.0/to/VERSION VERSION
    ```
 
-   Use the actual target directory. Do not edit `VERSION` early: it is the record that the
-   update was applied, and `update status` compares it with upstream.
+   Use the actual target directory. The marker keeps its `v` prefix; after copying,
+   `python tools/tools.py --version` and `spec.version` report that tag. Do not edit `VERSION`
+   early: it is the record that the update was applied, and `update status` compares it with
+   upstream.
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.2.0 — <change>
+   sync: agent-workspace@v0.5.0 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if
@@ -130,6 +146,9 @@ check now always runs; an existing empty or absent area stays valid.
 - Resolve conflicts or ask the owner; do not replace instance records with template files.
 - A failed `update download` leaves an existing target cache untouched. Re-run download or use
   `tmp cache clean update` to discard cached data.
+- If `update notice` printed `update: check failed (...)` and `update status` also cannot reach
+  the source, the check did not happen: leave the checkout unchanged and do not report it as up
+  to date.
 
 ## Do not
 

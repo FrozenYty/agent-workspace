@@ -101,20 +101,21 @@ def _tick(recall_file, entry_name: str) -> None:
     recall_file.write_text("\n".join(updated) + "\n", encoding="utf-8")
 
 
-def test_search_requires_session_and_empty_result_is_a_failed_probe(workspace):
+def test_search_requires_session_and_empty_result_is_a_successful_no_match(workspace):
     enable(workspace, "memory")
     _reindex(workspace)
     _entry(workspace, "empty-entry", _warning_body(), triggers="known | search")
     _reindex(workspace)
 
     no_session = run_ws(workspace, "memory", "search", "known", session=None)
-    assert not no_session.ok
+    assert no_session.returncode == 2
+    assert no_session.stdout == ""
+    assert "session_env" in no_session.stderr
 
     result = run_ws(workspace, "memory", "search", "no-such-word", session="session-a")
-    assert result.returncode == 1
-    assert result.stdout.strip() == (
-        "search: nothing matched — a search that finds nothing is a failed probe, not an empty success"
-    )
+    assert result.ok, result.stdout + result.stderr
+    assert result.stdout == "memory search: no matches\n"
+    assert result.stderr == ""
     recall_file = workspace.joinpath(*MEMORY, "recalls", "session-a.md")
     assert not recall_file.exists()
 
@@ -144,9 +145,16 @@ def test_search_records_recall_checklist_and_check_reports_pending(workspace):
 
     checked = run_ws(workspace, "memory", "check", session="session-a")
     assert checked.ok, checked.stdout + checked.stderr
-    assert "memory: recalled this session without a citation: 2" in checked.stdout
+    lines = checked.stdout.splitlines()
+    assert "memory: recalled this session without a citation (2)" in checked.stdout
     assert "  - recall-one [warning]" in checked.stdout
     assert "  - recall-two [warning]" in checked.stdout
+    assert lines[-2] == (
+        "unverified this run: HIST-1 uses ledger append-only, HIST-2 entries not deleted or renamed "
+        "(git history is the evidence)"
+    )
+    assert lines[-1] == "memory check: 0 problem(s)"
+    assert lines.index("memory: recalled this session without a citation (2)") < len(lines) - 2
     aggregate = run_ws(workspace, "check", session="session-a")
     assert aggregate.ok, aggregate.stdout + aggregate.stderr
     assert "recalled this session without a citation" not in aggregate.stdout
@@ -169,7 +177,7 @@ def test_search_records_recall_checklist_and_check_reports_pending(workspace):
 
     checked = run_ws(workspace, "memory", "check", session="session-a")
     assert checked.ok, checked.stdout + checked.stderr
-    assert "memory: recalled this session without a citation: 1" in checked.stdout
+    assert "memory: recalled this session without a citation (1)" in checked.stdout
     assert "  - recall-one [warning]" not in checked.stdout
     assert "  - recall-two [warning]" in checked.stdout
 
@@ -332,7 +340,7 @@ def test_search_orders_by_use_then_status_then_last_cited_then_name(workspace):
     assert any("retired-zero [warning] [retired] [cited 0] — " in line for line in lines)
     pending = run_ws(workspace, "memory", "check", session="session-a")
     assert pending.ok, pending.stdout + pending.stderr
-    assert "memory: recalled this session without a citation: 1" in pending.stdout
+    assert "memory: recalled this session without a citation (1)" in pending.stdout
     assert "  - verified-zero [warning]" in pending.stdout
     assert "  - candidate-zero [warning]" not in pending.stdout
     assert "  - retired-zero [warning]" not in pending.stdout

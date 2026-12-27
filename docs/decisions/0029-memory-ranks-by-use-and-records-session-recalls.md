@@ -5,6 +5,11 @@
 - **Supersedes:** 0007, 0011
 - **Superseded by:** —
 
+> Amended by [ADR 0047](0047-adopt-a-tool-output-contract.md): a `memory search` miss now prints
+> `memory search: no matches` on stdout and exits 0 without recording a recall; it is a
+> successful empty result, not a failed probe. The rank order, recall recording and all other
+> clauses remain.
+
 ## Context
 
 The memory views ranked entries differently: `index.md` used citation count, then `verified_on`,

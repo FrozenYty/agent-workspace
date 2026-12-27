@@ -70,10 +70,11 @@ memory revive <entry>
 - `search` searches names, triggers and bodies of all entries; it reports matches in the shared
   rank order with `[kinds]`, `[retired]` when applicable, and `[cited N]`. The displayed line
   prefers a body line containing every query word, then the first body line containing any query
-  word, then the H1 title. An empty search exits 1 with a failed-probe message. The search line is
-  a locator, not evidence: always read the full entry.
+  word, then the H1 title. A search with no matches prints `memory search: no matches`, exits 0 and
+  records no recall. The search line is a locator, not evidence: always read the full entry.
 - `memory check` reports problems, never-cited verified entries, pending recalled entries for the
-  current session, and what `HIST` could not verify.
+  current session (`memory: recalled this session without a citation (N)`), and what `HIST` could
+  not verify, then ends with `memory check: N problem(s)`.
 
 ## Entry format
 
@@ -245,10 +246,11 @@ Sessions resolve through the workspace session registry.
 `python tools/tools.py memory check` validates the protocol, kinds, sources, entries, kind/source
 contracts, lifecycle fields, review due dates, source evidence patterns, inline links, sessions,
 uses rows, recall checklists and the generated views. Rule families follow the workspace invariant
-convention; check cites the family and number. The tool declares `protocol = "protocol.toml"`, so
-the repository `PROTO-*`/`STM-*` gates also cover the protocol/STM pair. The aggregate
-`python tools/tools.py check` includes memory area problems; pending recall notes are printed only
-by `memory check`, never by the aggregate check.
+convention; check cites the family and number. Findings and notes go to stdout; the `HIST` caveat
+comes before the final `memory check: N problem(s)` summary (exit 1 when there are problems). The
+tool declares `protocol = "protocol.toml"`, so the repository `PROTO-*`/`STM-*` gates also cover the
+protocol/STM pair. The aggregate `python tools/tools.py check` includes memory area problems;
+pending recall notes are printed only by `memory check`, never by the aggregate check.
 
 ## Enablement
 

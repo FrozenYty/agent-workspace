@@ -15,6 +15,7 @@ lives, and every owner document or reference owns its exact rule.
 | understand why a past choice changed | [decisions/](decisions/) |
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
 | look up the tools, areas and owner documents | [reference/roles.md](reference/roles.md) |
+| look up the tool output contract: streams, exit codes, event grammar, structured formats and version display | [reference/output-contract.md](reference/output-contract.md) |
 | look up the timestamp format | [reference/time.md](reference/time.md) |
 | look up the ID format and ordering | [reference/ids.md](reference/ids.md) |
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |
@@ -49,6 +50,7 @@ shape without reading all of it, start with:
 - [0041 — Template releases use annotated SemVer tags and Agent-merged snapshots](decisions/0041-template-releases-use-annotated-semver-tags-and-agent-merged-snapshots.md)
 - [0043 — Handbook is required and its routes are read before work](decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md)
 - [0044 — Harness runtime temp stays outside the workspace](decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md)
+- [0047 — Adopt a tool output contract](decisions/0047-adopt-a-tool-output-contract.md)
 
 ## Type directories
 

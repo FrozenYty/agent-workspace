@@ -45,9 +45,9 @@ def check(ctx, pages: list[Page]) -> list[str]:
         return []
     routes = _path(ctx)
     if not ctx.host.fs.exists(routes):
-        return ["handbook/routes.md: ROUTES-1 generated routes are missing; run handbook index"]
+        return ["handbook/routes.md: ROUTES-1 generated routes are missing; run `handbook index`"]
     expected = render(pages)
     actual = ctx.host.fs.read_text(routes)
     if actual != expected:
-        return ["handbook/routes.md: ROUTES-2 routes do not match active keyed pages; run handbook index"]
+        return ["handbook/routes.md: ROUTES-2 routes do not match active keyed pages; run `handbook index`"]
     return []

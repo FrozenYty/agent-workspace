@@ -23,7 +23,10 @@ an AI assistant uses [start.md](docs/how-to/start.md).
 
 The tools and areas are mapped in [roles.md](docs/reference/roles.md); the system map is in
 [architecture.md](docs/reference/architecture.md). Each tool's own README owns its contract,
-commands, and enablement steps.
+commands, and enablement steps. Every CLI line follows the [tool output
+contract](docs/reference/output-contract.md): stdout is the result, stderr is the reason there
+is no result, and exit codes 0/1/2/3 distinguish a result, a negative verdict, inability to run
+and a refusal.
 
 ## Choose your path
 
@@ -49,7 +52,7 @@ name. The table is the map; each owner README is the manual.
 | handbook | required | `.agents/handbook/` | local facts, policies and files, self-registered by key; routes are read at start; empty is valid |
 | state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views; reads the session registry for references |
 | tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
-| update | required | — | template release status, cached notice and snapshot downloads under `tmp/cache/update`; never merges |
+| update | required | — | template release status, success-only cached notice and snapshot downloads under `tmp/cache/update`; never merges |
 | identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |
 | memory | optional | `.agents/memory/` | evidence-backed reusable claims with review, citations and recall checklists |
 
@@ -98,20 +101,25 @@ python tools/tools.py update notice
 
 `host check` shows the workspace ports and whether the session variable resolves; read its
 `session.id` row, not just the exit code. `spec` lists the tools and commands enabled in this
-instance. `check` is the structural gate. For the manual setup steps (host facts, optional tools,
-verification), follow [specialize.md](docs/how-to/specialize.md). The examples use
-`python tools/tools.py`; `workspace` is an internal identifier generated views print, not a
-command to run. Python bytecode is never written by the tools; workspace runtime scratch lives in
-`tmp/`, and tool-owned caches and probes live under `tmp/cache/<tool>/`. Harness-owned runtime temp
-stays outside the workspace. The repository root is authored-only: nothing generated belongs there.
+instance. `check` is the structural gate. `python tools/tools.py --version` prints the release
+tag, for example `workspace v0.5.0`, and `spec.version` uses the same `v`-prefixed spelling. For
+the manual setup steps (host facts, optional tools, verification), follow
+[specialize.md](docs/how-to/specialize.md). The examples use `python tools/tools.py`;
+`workspace` is an internal identifier generated views print, not a command to run. Python
+bytecode is never written by the tools; workspace runtime scratch lives in `tmp/`, and
+tool-owned caches and probes live under `tmp/cache/<tool>/`. Harness-owned runtime temp stays
+outside the workspace. The repository root is authored-only: nothing generated belongs there.
 
 `update status` is an explicit, read-only network query about template releases; it is not part
-of `check`. `update notice` is the best-effort cached reminder run at Start: it writes only
-`tmp/cache/update/notice.toml`, stays silent on failure and never changes `VERSION` or applies
-anything. `update download` writes only `tmp/cache/update/`; the template source is
-`[tools.update].source` in `config.toml` (the public template by default, change it for a fork).
-Notice TTL, retry, notice timeout and git timeout are explicit `[tools.update]` settings.
-An Agent merges updates; see
+of `check`. `update notice` is the cached reminder run at Start: it writes only
+`tmp/cache/update/notice.toml` and caches successful observations. A known update prints on
+stdout (`update: local version ... -> ...`); an up-to-date or disabled notice is silent exit 0.
+A check that cannot complete prints one `update: check failed (...)` line on stderr and exits 2
+without writing or overwriting the cache; tell the owner and do not treat the checkout as up to
+date. The notice never changes `VERSION` or applies anything. `update download` writes only
+`tmp/cache/update/`; the template source is `[tools.update].source` in `config.toml` (the public
+template by default, change it for a fork). Notice TTL, notice timeout and git timeout are
+explicit `[tools.update]` settings. An Agent merges updates; see
 [apply a template update](docs/how-to/apply-template-update.md).
 
 With an AI assistant, the update prompt is: "Check for a template update and apply it if
@@ -131,6 +139,8 @@ appropriate; follow `docs/how-to/apply-template-update.md`."
 
 - [Docs router](docs/README.md) — find the page for the question you have.
 - [Workspace concepts](docs/reference/concepts.md) — one-line map of the workspace vocabulary.
+- [Tool output contract](docs/reference/output-contract.md) — streams, exit codes, event grammar,
+  structured formats and version display.
 - [Tools, areas and roles](docs/reference/roles.md) — the ownership map and boundaries.
 - [Optional-tool policy](docs/reference/optional-tools.md) — owner choice, offer rules, and the
   `## Enablement` contract.
@@ -159,7 +169,9 @@ behavior gate and resets instance-owned configuration and records only in its te
 configured workspace can run both; it needs `check` for its own configuration and records. CI
 runs both gates on the template. Design reasons are in
 [docs/explanation/philosophy.md](docs/explanation/philosophy.md) and
-[tool-design.md](docs/explanation/tool-design.md); decisions are in [docs/decisions/](docs/decisions/).
+[tool-design.md](docs/explanation/tool-design.md); the tool interface is the [output
+contract](docs/reference/output-contract.md); decisions are in
+[docs/decisions/](docs/decisions/).
 
 ## License
 

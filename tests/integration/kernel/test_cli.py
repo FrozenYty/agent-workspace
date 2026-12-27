@@ -50,7 +50,7 @@ def _add_tool(workspace, name: str, *, optional: bool = False, base_order: int |
 def test_version_is_printed_without_loading_tools(workspace):
     result = run_ws(workspace, "--version", session=None)
     assert result.ok, result.stderr
-    version = (workspace / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
+    version = (workspace / "VERSION").read_text(encoding="utf-8").strip()
     assert result.stdout.strip() == f"workspace {version}"
 
 
@@ -58,10 +58,10 @@ def test_version_surfaces_follow_the_root_version_file(workspace):
     (workspace / "VERSION").write_text("v0.7.3-rc.2\n", encoding="utf-8")
     result = run_ws(workspace, "--version", session=None)
     assert result.ok, result.stderr
-    assert result.stdout.strip() == "workspace 0.7.3-rc.2"
+    assert result.stdout.strip() == "workspace v0.7.3-rc.2"
     spec = run_ws(workspace, "spec", session=None)
     assert spec.ok, spec.stderr
-    assert json.loads(spec.stdout)["version"] == "0.7.3-rc.2"
+    assert json.loads(spec.stdout)["version"] == "v0.7.3-rc.2"
 
 
 def test_version_surfaces_report_a_missing_or_invalid_version(workspace):
@@ -90,7 +90,7 @@ def test_spec_has_version_and_tools(workspace):
     assert result.ok, result.stderr
     data = json.loads(result.stdout)
     assert data["root"] == "workspace"
-    assert data["version"] == (workspace / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
+    assert data["version"] == (workspace / "VERSION").read_text(encoding="utf-8").strip()
     names = {entry["name"] for entry in data["tools"]}
     assert {"check", "handbook", "host", "state", "tmp", "update"} <= names
     assert "identity" not in names
@@ -157,4 +157,12 @@ def test_duplicate_base_order_is_rejected(workspace):
 def test_unknown_tool_is_a_usage_error(workspace):
     result = run_ws(workspace, "no-such-tool", session=None)
     assert result.returncode == 2
-    assert "unknown tool" in result.stderr
+    assert result.stderr == (
+        "workspace: unknown tool 'no-such-tool'; try `python tools/tools.py --help`\n"
+    )
+
+
+def test_unknown_command_is_a_usage_error_without_a_duplicate_root(workspace):
+    result = run_ws(workspace, "host", "bogus", session=None)
+    assert result.returncode == 2
+    assert result.stderr == "workspace: host: unknown command 'bogus'\n"

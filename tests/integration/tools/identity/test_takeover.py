@@ -19,6 +19,10 @@ def test_takeover_and_release_guards(workspace):
     )
     assert result.ok, result.stderr
     assert "active: session-b" in run_ws(workspace, "identity", "list", session=None).stdout
+    shown = run_ws(workspace, "identity", "show", identity, session=None)
+    assert shown.ok, shown.stderr
+    assert "lease:             active (session-b)" in shown.stdout
+    assert "latest succession: none" in shown.stdout
 
     result = run_ws(workspace, "identity", "release", identity, "--succession", "bad", session="session-a")
     assert result.returncode == 3

@@ -2,7 +2,9 @@
 
 This page maps the workspace's tools to the areas they own and their owner documents. The system
 layers and file tree live in [architecture.md](architecture.md); record fields, states and
-commands live in each protocol reference or tool README.
+commands live in each protocol reference or tool README. Every tool's stdout, stderr, exit
+codes and line shapes follow the [tool output contract](output-contract.md); the owner README
+owns its command-specific output and examples, and the contract owns the shared rules.
 
 ## Tools
 
@@ -18,7 +20,7 @@ no area. The map lists every tool, enabled or not; `spec` lists only enabled too
 | handbook | required | `.agents/handbook/` | Owner-authored local facts, policies and files, self-registered by key; routes are read at start; empty is valid. | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views; reads the session registry for references. | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | required | `tmp/` | Managed scratch entries and tool-owned caches/probes; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
-| update | required | — | Reports template release status, prints a cached notice and downloads `from`/`to` snapshots under `tmp/cache/update/`; no protocol and no merge. | [tools/update/README.md](../../tools/update/README.md) |
+| update | required | — | Reports template release status, prints a success-only cached notice and downloads `from`/`to` snapshots under `tmp/cache/update/`; no protocol and no merge. | [tools/update/README.md](../../tools/update/README.md) |
 | identity | optional | `.agents/identity/` | Durable persona cards and their session lease; a session is anonymous until it assumes one. | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | optional | `.agents/memory/` | Evidence-backed reusable claims with review, citations and session recall checklists. | [tools/memory/README.md](../../tools/memory/README.md) |
 
@@ -30,6 +32,11 @@ its area may be empty or absent, and its content is always owner-authored.
 ## Ownership
 
 - Each tool owns its area, commands and checks; it does not import another tool's internals.
+- The command line is part of the interface: stdout is the answer, stderr is why there is no
+  answer, and exits 0/1/2/3 mean result, negative verdict, unable to produce a result and
+  refusal. Event lines follow the [output contract](output-contract.md); the kernel writes the
+  root prefix once and a tool never includes it. Version surfaces print the `v`-prefixed
+  release tag.
 - Every write has one owner and one deterministic location: durable records and views in the
   owning area, regenerable tool output under `tmp/cache/<tool>/`; the repository root is
   authored-only. Tool output is not a place to store durable work.

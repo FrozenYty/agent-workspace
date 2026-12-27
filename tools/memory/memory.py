@@ -253,7 +253,7 @@ class Engine:
             problems.append("memory/uses.md: PLACE-1 the citation ledger is missing")
         for path in (paths.index, paths.retired):
             if not self.fs.exists(path):
-                problems.append(f"memory/{path.name}: GEN-1 the view is missing; run memory index")
+                problems.append(f"memory/{path.name}: GEN-1 the view is missing; run `memory index`")
         entries, parse_problems = entry_mod.scan_all(self)
         problems.extend(parse_problems)
         for item in entries:
@@ -288,7 +288,7 @@ def cmd_list(ctx, argv: list[str]) -> int:
     path = paths.retired if retired else paths.index
     fs = ctx.host.fs
     if not fs.exists(path):
-        raise lib.UsageError(f"memory list: {path.name} is missing; run memory index")
+        raise lib.UsageError(f"memory list: {path.name} is missing; run `memory index`")
     sys.stdout.write(fs.read_text(path))
     return 0
 
@@ -322,7 +322,7 @@ def cmd_check(ctx, argv: list[str]) -> int:
     if ctx.session:
         pending = recalls.pending(engine, entries, ctx.session)
         if pending:
-            print(f"memory: recalled this session without a citation: {len(pending)}")
+            print(f"memory: recalled this session without a citation ({len(pending)})")
             for item in pending:
                 kinds = views.tags(engine, entry_mod.parse_kinds(item["fm"].get("kinds")))
                 print(f"  - {item['name']} [{kinds}]")
@@ -345,8 +345,8 @@ def cmd_search(ctx, argv: list[str]) -> int:
     engine = Engine(ctx)
     hits, counts = views.search(engine, argv)
     if not hits:
-        print("search: nothing matched — a search that finds nothing is a failed probe, not an empty success")
-        return 1
+        print("memory search: no matches")
+        return 0
     recalls.record(engine, session, [hit["item"]["name"] for hit in hits], views.cited_by_session(engine, session))
     for hit in hits:
         print(views.render_search_hit(engine, hit, counts))

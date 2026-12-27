@@ -255,7 +255,7 @@ def _cleanup_probe(temporary: Path, results: list[CheckResult]) -> None:
         leftover = True
         detail = detail or str(exc)
     if leftover:
-        message = f"probe left behind at {temporary}; run tmp cache clean host"
+        message = f"probe left behind at {temporary}; run `tmp cache clean host`"
         if detail:
             message = f"{detail}; {message}"
         results.append(CheckResult("fail", "base", "fs.cleanup", message))

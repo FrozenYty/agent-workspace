@@ -38,7 +38,7 @@ def test_real_entry_version_does_not_load_tools(workspace):
     result = run_ws(workspace, "--version", session=None, real_cli=True)
 
     assert result.ok, result.stderr
-    version = (workspace / "VERSION").read_text(encoding="utf-8").strip().removeprefix("v")
+    version = (workspace / "VERSION").read_text(encoding="utf-8").strip()
     assert result.stdout.strip() == f"workspace {version}"
 
 

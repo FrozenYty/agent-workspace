@@ -8,6 +8,12 @@
 > Helper spelling updated by [ADR 0045](0045-inject-the-workspace-root-and-run-tests-in-process.md):
 > `read_version_tag(path)` / `display_version(path)` take an explicit VERSION path; the root-bound
 > kernel and update tool supply `<ctx.root>/VERSION`. The version-record decision is unchanged.
+>
+> Amended by [ADR 0047](0047-adopt-a-tool-output-contract.md): user-facing version surfaces now
+> use the `v`-prefixed release-tag spelling (`workspace v0.5.0`, `spec.version` `"v0.5.0"`),
+> matching `VERSION`, annotated tags and `update status`. `lib.root_version(path)` is the single
+> reader (the `display_version` helper was renamed `root_version`); the bare-SemVer display
+> variant described below is retired. The single-version-record and validation rules remain.
 
 ## Context
 

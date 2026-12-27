@@ -100,10 +100,16 @@ def _specialize(workspace: Path) -> None:
         text = text.replace(old, new, 1)
     config.write_text(text, encoding="utf-8", newline="\n")
 
-    _ok(_run(workspace, "handbook", "check"), "empty handbook check")
+    handbook_check = _ok(_run(workspace, "handbook", "check"), "empty handbook check")
+    assert handbook_check.stdout == "handbook check: 0 problem(s)\n"
     _ok(_run(workspace, "state", "fold"), "state fold")
     _ok(_run(workspace, "identity", "fold"), "identity fold")
-    _ok(_run(workspace, "state", "check"), "state check")
+    state_check = _ok(_run(workspace, "state", "check"), "state check")
+    assert state_check.stdout.splitlines()[-2:] == [
+        "unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming "
+        "(git history is the evidence)",
+        "state check: 0 problem(s)",
+    ]
     _ok(_run(workspace, "identity", "check"), "identity check")
     _ok(_run(workspace, "memory", "index"), "memory index")
     _ok(_run(workspace, "memory", "check"), "memory check")
@@ -149,7 +155,7 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
     _ok(_run(workspace, "state", "task", "claim", task, session=SESSION_A), "task claim")
     assert _frontmatter(entries / f"{task}.md")["claimed_by"] == SESSION_A
 
-    _ok(
+    created_handbook = _ok(
         _run(
             workspace,
             "handbook",
@@ -166,6 +172,7 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
     )
     handbook_entries = workspace / ".agents" / "handbook" / "entries"
     page_id = next(path.name for path in handbook_entries.iterdir() if path.is_dir())
+    assert created_handbook.stdout == f"handbook: created .agents/handbook/entries/{page_id}\n"
     page = handbook_entries / page_id / "page.md"
     body = page.read_text(encoding="utf-8").rstrip("\n")
     page.write_text(

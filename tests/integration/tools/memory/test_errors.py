@@ -10,3 +10,9 @@ def test_malformed_memory_entry_is_a_check_problem(workspace):
     assert result.returncode == 1
     assert "PARSE-1" in result.stdout
     assert result.stderr == ""
+    lines = result.stdout.splitlines()
+    assert lines[-2] == (
+        "unverified this run: HIST-1 uses ledger append-only, HIST-2 entries not deleted or renamed "
+        "(git history is the evidence)"
+    )
+    assert lines[-1] == "memory check: 1 problem(s)"

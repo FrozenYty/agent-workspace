@@ -6,15 +6,18 @@ is in `decisions/`.
 
 ## Now
 
-- Keep the behavior suite and the 75% coverage floor green; add a test when a
-  new branch becomes risky.
+- Keep the [tool output contract](reference/output-contract.md) and the `v`-prefixed version
+  display introduced in v0.5.0 as the interface: every new CLI line follows the contract,
+  updates its exact-output test and owner README example, and keeps `check` green at the 75%
+  coverage floor.
 - Keep `python tools/tools.py` as the only documented entry; generated views keep
   `workspace` as the internal identifier (ADR 0024).
 
 ## Next
 
-- Use the cached `update notice` and explicit update timing settings in real sessions; decide
-  whether a read-only `update plan` is justified by merge friction.
+- Use the success-only `update notice` and explicit update timing settings in real sessions;
+  decide whether failure reporting needs tuning, and whether a read-only `update plan` is
+  justified by merge friction.
 - Specialize a second host and fix the first friction it exposes.
 - Record a live harness/model acceptance of the relay workflow using the manual evaluation
   method; it stays separate from the deterministic e2e and is not a CI gate (ADR 0033).

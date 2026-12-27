@@ -40,9 +40,9 @@ def check(ctx, pages: list[Page]) -> list[str]:
         return []
     index = _path(ctx)
     if not ctx.host.fs.exists(index):
-        return ["handbook/index.md: INDEX-1 generated index is missing; run handbook index"]
+        return ["handbook/index.md: INDEX-1 generated index is missing; run `handbook index`"]
     expected = render(pages)
     actual = ctx.host.fs.read_text(index)
     if actual != expected:
-        return ["handbook/index.md: INDEX-2 index does not match pages; run handbook index"]
+        return ["handbook/index.md: INDEX-2 index does not match pages; run `handbook index`"]
     return []

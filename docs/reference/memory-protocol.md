@@ -208,14 +208,15 @@ workspace session registry. A use is allowed only for a structurally valid verif
   duplicate, and no unknown files.
 - `memory check` prints a note, not a failure, for the current session's unticked recalled entries
   that are verified and not yet cited by that session, in rank order with names and kinds. Ticked
-  entries and entries cited by the session are excluded. Without a session id, the pending note is
-  skipped; area validation still runs.
+  entries and entries cited by the session are excluded. The note line is
+  `memory: recalled this session without a citation (N)`, followed by indented `- <name> [kinds]`
+  rows. Without a session id, the pending note is skipped; area validation still runs. Findings
+  and notes precede the `HIST` caveat and the final `memory check: N problem(s)` summary.
 - `memory search` output is a locator: `name [kinds][ [retired]] [cited N] — <line>`, where the
   line prefers a body line containing every query word, then the first body line containing any
   query word, then the H1 title. `[cited N]` is always shown, including `0`. There are no line
   numbers, limits or match totals; the entry must be read in full. No match prints
-  `search: nothing matched — a search that finds nothing is a failed probe, not an empty success`
-  and exits 1 without recording a recall.
+  `memory search: no matches` on stdout, exits 0 and records no recall.
 - Entries are revised in place with `Former claim`; retired entries are kept. Git is the history
   evidence for entries and uses. `memory check` reports what `HIST` could not verify; recall
   checklists are session working state and are not claimed append-only.

@@ -217,7 +217,7 @@ class Kernel:
     def spec(self, ctx: Context, tools: dict[str, Tool], only: str | None = None) -> dict:
         result: dict = {
             "root": lib.root_command(ctx.config),
-            "version": lib.display_version(self.root / "VERSION"),
+            "version": lib.root_version(self.root / "VERSION"),
             "tools": [],
         }
         for name, tool in tools.items():
@@ -259,7 +259,7 @@ class Kernel:
         command = "workspace"
         try:
             if argv and argv[0] in ("--version", "version"):
-                print(f"workspace {lib.display_version(self.root / 'VERSION')}")
+                print(f"workspace {lib.root_version(self.root / 'VERSION')}")
                 return 0
             config = self.load_config()
             command = lib.root_command(config)
@@ -275,7 +275,9 @@ class Kernel:
                 return 0
             tool_name = argv[0]
             if tool_name not in tools:
-                raise lib.UsageError(f"{command}: unknown tool {tool_name!r}; try {command} --help")
+                raise lib.UsageError(
+                    f"unknown tool {tool_name!r}; try `python tools/tools.py --help`"
+                )
             tool = tools[tool_name]
             rest = argv[1:]
             if rest and rest[0] in ("-h", "--help"):
@@ -329,7 +331,7 @@ def dispatch(ctx: Context, tool: Tool, rest: list[str], command: str) -> int:
         best = tool.commands[()]
     if best is None or best_path is None:
         raise lib.UsageError(
-            f"{command} {tool.name}: unknown command {rest[0] if rest else '(none)'}"
+            f"{tool.name}: unknown command {rest[0] if rest else '(none)'!r}"
         )
     remaining = rest[len(best_path) :]
     if any(item in ("-h", "--help") for item in remaining):

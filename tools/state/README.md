@@ -98,7 +98,9 @@ removes the lock file; a later state command recreates it.
 
 Some rules need history rather than a file to prove: append-only, no deletion and no renaming.
 The tool upholds them and git records them; the check output names what it could not verify in
-that run, so a green result never claims more than it proved.
+that run, so a green result never claims more than it proved. Findings go to stdout, followed by
+the `HIST` caveat and the final `state check: N problem(s)` summary; the exit code is 1 when there
+are problems and 0 otherwise.
 
 ## Extending
 

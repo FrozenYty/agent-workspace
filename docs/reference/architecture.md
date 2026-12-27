@@ -98,6 +98,15 @@ live in its own reference or owner README (for example [state-protocol.md](state
 and [memory-protocol.md](memory-protocol.md)). A new protocol-owning tool adds its own surface
 reference and owner README.
 
+The command line is another cross-cutting interface, not an area. Every stdout and stderr line,
+exit code, check finding and summary, label block and version surface follows the
+[tool output contract](output-contract.md) (ADR 0047): stdout is the answer, stderr is why
+there is no answer, exits 0/1/2/3 mean result, negative verdict, unable to produce a result and
+refusal. The kernel writes the root prefix once; tools own their event lines; checks own
+findings and summaries; views keep their own layout. User-facing version surfaces print the
+`v`-prefixed release tag (`workspace v0.5.0`, `spec.version` `"v0.5.0"`), read through
+`lib.root_version(path)`.
+
 ## Tools
 
 | Tool | Responsibility | Owner document |
@@ -107,7 +116,7 @@ reference and owner README.
 | handbook | Required local facts, policies and files; single `handbook-page` protocol; empty is valid | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | State records, protocol adapters and views; reads the session registry for references | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
-| update | Template release status, cached notice and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
+| update | Template release status, success-only cached notice and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
 | identity | Optional persona cards and session lease; single `lease` protocol; anonymous until assumed | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 
@@ -156,6 +165,8 @@ the harness or OS, never by `tmp` commands. See
 - [explanation/tool-design.md](../explanation/tool-design.md) — why the tool layer
   is shaped this way.
 - [reference/host-facts.md](host-facts.md) — the facts a specialization fills.
+- [reference/output-contract.md](output-contract.md) — the CLI interface: streams, exit codes,
+  event grammar, structured formats and version display (ADR 0047).
 - [how-to/specialize.md](../how-to/specialize.md) — how to make one instance.
 - [how-to/start.md](../how-to/start.md) — how an AI assistant guides the one-time setup.
 - [reference/optional-tools.md](optional-tools.md) — owner-choice policy and `## Enablement`.

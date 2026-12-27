@@ -214,7 +214,7 @@ class Engine:
         rows = self.index_rows()
         index = self.root / "index.md"
         if rows and not self.fs.exists(index):
-            problems.append("tmp/index.md: GEN-1 the index is missing; run tmp index")
+            problems.append("tmp/index.md: GEN-1 the index is missing; run `tmp index`")
         if self.fs.exists(index):
             actual = self.fs.read_text(index)
             if actual != self.index_text():

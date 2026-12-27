@@ -101,10 +101,13 @@ command list.
 
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
 --version`, `python tools/tools.py version` and `spec.version` read that root file through the
-pure `lib.display_version(path)` helper and report the tag without its leading `v` (for example
-`0.4.0` for `VERSION` `v0.4.0`). `update status` reads the same file and keeps the tag spelling. No code
-constant or second version file is maintained; a missing or invalid `VERSION` is a usage error
-on these surfaces. The display rule is [ADR 0042](../docs/decisions/0042-version-surfaces-read-the-root-version.md).
+pure `lib.root_version(path)` helper and report the `v`-prefixed tag spelling: `workspace
+v0.5.0`, and `spec.version` `"v0.5.0"`, for `VERSION` `v0.5.0`. `update status` reads the same
+file and keeps the same `v` prefix. No code constant or second version file is maintained; a
+missing or invalid `VERSION` is a usage error on these surfaces. The display rule is
+[ADR 0047](../docs/decisions/0047-adopt-a-tool-output-contract.md), which amends
+[ADR 0042](../docs/decisions/0042-version-surfaces-read-the-root-version.md); see the
+[tool output contract](../docs/reference/output-contract.md).
 
 ## Tool order
 
@@ -196,6 +199,29 @@ the printed surface.
   tool has no area. Disabling after use does not delete authored data; follow its `Disable and
   roll back`. An area is created by the owning command, not by editing config.
 
+## Output contract
+
+Every CLI line a tool or check prints follows the [tool output contract](../docs/reference/output-contract.md)
+(ADR 0047). It is an interface, not a style suggestion, and it has no legacy exception list:
+
+- stdout is the answer; stderr is why there is no answer. Exit 0 means the command produced its
+  result, 1 a negative verdict (findings and summary on stdout), 2 that it could not produce a
+  result and 3 a policy or state refusal.
+- A one-line event uses `<scope>: <event> [(<qualifier>)] [; <next step>]`: one scope colon
+  (`update:`, or `<tool> <command>:` for a command-level verdict), lowercase event, a
+  parenthesised qualifier, at most one next step with commands in backticks, no trailing period
+  and ASCII `->`. The kernel writes the root command prefix once; a tool never includes it.
+- Structured formats are not event lines: check findings keep `path: CODE message: detail`,
+  check summaries end the report, label blocks use lowercase aligned keys, lists and views keep
+  their own layout, JSON stays pure on stdout and a `new` command prints only its bare ID.
+- Version surfaces use the release tag with its `v` prefix (`workspace v0.5.0`,
+  `spec.version` `"v0.5.0"`).
+
+`check` and `<tool> check` findings are stdout with exit 1; `update notice` reports a failed
+check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. New output follows
+the checklist in the contract and updates its exact-output test and owner README/example in the
+same change. The contract applies to both this template and the sibling knowledge template.
+
 ## Outputs and caches
 
 Every write has an owner and a deterministic location. The repository root is authored-only: no
@@ -240,7 +266,9 @@ top-level `.cache`. See
    rows in canonical order if it has them. If it owns an area, add a row to the `AGENTS.md` area
    table (manual today).
 8. Run `python tools/tools.py spec`, `python tools/tools.py check` and pytest.
-9. Add an in-process behavior test when the new branch can fail (see `tests/README.md`); a real
+9. Follow the [output contract](../docs/reference/output-contract.md) for every line the tool
+   prints; add the exact-output test and the owner README example in the same change.
+10. Add an in-process behavior test when the new branch can fail (see `tests/README.md`); a real
    subprocess test is only for entry/process behavior. Tests must prove workspace data changes are
    observed and that two roots do not leak when the tool has stateful caches.
 

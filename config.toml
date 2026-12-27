@@ -39,7 +39,6 @@ history_days = 30
 source = "https://github.com/FrozenYty/agent-workspace"
 notice = true
 notice_ttl_hours = 24
-notice_retry_minutes = 60
 notice_timeout_seconds = 10
 git_timeout_seconds = 120
 

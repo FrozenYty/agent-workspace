@@ -23,9 +23,8 @@ MERGE_GUIDE = "docs/how-to/apply-template-update.md"
 DEFAULT_GIT_TIMEOUT_SECONDS = 120
 DEFAULT_NOTICE = True
 DEFAULT_NOTICE_TTL_HOURS = 24
-DEFAULT_NOTICE_RETRY_MINUTES = 60
 DEFAULT_NOTICE_TIMEOUT_SECONDS = 10
-NOTICE_SCHEMA = 1
+NOTICE_SCHEMA = 2
 
 # One tag contract for display/spec validation and release selection.
 SEMVER_RE = lib.VERSION_TAG_RE
@@ -248,7 +247,7 @@ def cmd_status(ctx, argv: list[str]) -> int:
             _field("compare", url)
     if state == "update available":
         print()
-        print("Run `python tools/tools.py update download` to fetch from/to snapshots into tmp.")
+        print("run `python tools/tools.py update download` to fetch from/to snapshots into tmp")
     return 0
 
 
@@ -278,11 +277,6 @@ def _read_notice(ctx, source: str) -> dict | None:
     created_at = data.get("created_at")
     if not isinstance(created_at, str):
         return None
-    result = data.get("result")
-    if result == "error":
-        return {"result": "error", "created_at": created_at}
-    if result != "ok":
-        return None
     if not isinstance(data.get("from_version"), str) or not isinstance(data.get("to_version"), str):
         return None
     try:
@@ -309,7 +303,6 @@ def _read_notice(ctx, source: str) -> dict | None:
     elif releases:
         return None
     return {
-        "result": "ok",
         "created_at": created_at,
         "from": old,
         "to": new,
@@ -317,38 +310,29 @@ def _read_notice(ctx, source: str) -> dict | None:
     }
 
 
-def _fresh(age: timedelta | None, result: str, ttl_hours: int, retry_minutes: int) -> bool:
+def _fresh(age: timedelta | None, ttl_hours: int) -> bool:
     if age is None:
         return False
-    limit = timedelta(hours=ttl_hours) if result == "ok" else timedelta(minutes=retry_minutes)
-    return age < limit
+    return age < timedelta(hours=ttl_hours)
 
 
 def _write_notice(
     ctx,
     *,
-    result: str,
     source: str,
-    old: Version | None = None,
-    new: Version | None = None,
-    releases: list[Version] | None = None,
+    old: Version,
+    new: Version,
+    releases: list[Version],
 ) -> None:
     lines = [
         f"schema = {NOTICE_SCHEMA}",
         f"source = {_toml_string(source)}",
         f"created_at = {_toml_string(ctx.now_stamp())}",
         "",
-        f"result = {_toml_string(result)}",
+        f"from_version = {_toml_string(old.tag)}",
+        f"to_version = {_toml_string(new.tag)}",
+        f"releases = [{', '.join(_toml_string(version.tag) for version in releases)}]",
     ]
-    if result == "ok":
-        assert old is not None and new is not None and releases is not None
-        lines.extend(
-            [
-                f"from_version = {_toml_string(old.tag)}",
-                f"to_version = {_toml_string(new.tag)}",
-                f"releases = [{', '.join(_toml_string(version.tag) for version in releases)}]",
-            ]
-        )
     try:
         ctx.host.fs.write_text_atomic(_notice_path(ctx), "\n".join(lines) + "\n")
     except OSError:
@@ -364,46 +348,68 @@ def _print_notice(old: Version, new: Version) -> None:
     )
 
 
+def _notice_failure_reason(exc: lib.WorkspaceError) -> str:
+    message = str(exc).lower()
+    if "timed out" in message:
+        return "network timeout"
+    if "config " in message:
+        return "configuration error"
+    if "version" in message:
+        return "local version error"
+    if "source" in message:
+        return "source error"
+    if "git" in message:
+        return "network error"
+    return "source error"
+
+
+def _print_notice_failure(exc: lib.WorkspaceError) -> int:
+    reason = _notice_failure_reason(exc)
+    print(
+        f"update: check failed ({reason}); will retry on next invocation; "
+        "run `python tools/tools.py update status` for details",
+        file=sys.stderr,
+    )
+    return 2
+
+
 def cmd_notice(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("update notice: takes no arguments")
     try:
-        if not _config_bool(ctx, "notice", DEFAULT_NOTICE):
-            return 0
+        enabled = _config_bool(ctx, "notice", DEFAULT_NOTICE)
+    except lib.WorkspaceError as exc:
+        return _print_notice_failure(exc)
+    if not enabled:
+        return 0
+    try:
         ttl_hours = _config_positive_int(ctx, "notice_ttl_hours", DEFAULT_NOTICE_TTL_HOURS)
-        retry_minutes = _config_positive_int(
-            ctx, "notice_retry_minutes", DEFAULT_NOTICE_RETRY_MINUTES
-        )
         timeout = _config_positive_int(
             ctx, "notice_timeout_seconds", DEFAULT_NOTICE_TIMEOUT_SECONDS
         )
-    except lib.WorkspaceError:
-        return 0
-    try:
         local = _local_version(ctx)
         source = _source(ctx)
-    except lib.WorkspaceError:
-        return 0
+    except lib.WorkspaceError as exc:
+        return _print_notice_failure(exc)
     cached = _read_notice(ctx, source)
-    if cached is not None and _fresh(
-        _cache_age(ctx, cached["created_at"]), cached["result"], ttl_hours, retry_minutes
-    ):
-        if cached["result"] == "error":
-            return 0
+    if cached is not None:
+        fresh = _fresh(_cache_age(ctx, cached["created_at"]), ttl_hours)
         old, new = cached["from"], cached["to"]
         if local == old:
             if old < new:
                 _print_notice(old, new)
+                return 0
+            if fresh:
+                return 0
+            # The cached relation is up to date/ahead and stale: refresh for a newer release.
+        elif local >= new and fresh:
             return 0
-        if local >= new:
-            return 0
-        # local changed to an intermediate/older version; refresh the cached relation.
+        # Otherwise local changed to an intermediate/older version, or the cache is stale.
     try:
         local, source, _, latest, state, releases = _inspect(ctx, timeout=timeout)
-    except lib.WorkspaceError:
-        _write_notice(ctx, result="error", source=source)
-        return 0
-    _write_notice(ctx, result="ok", source=source, old=local, new=latest, releases=releases)
+    except lib.WorkspaceError as exc:
+        return _print_notice_failure(exc)
+    _write_notice(ctx, source=source, old=local, new=latest, releases=releases)
     if state == "update available":
         _print_notice(local, latest)
     return 0
@@ -573,10 +579,10 @@ def cmd_download(ctx, argv: list[str]) -> int:
     finally:
         if staging.exists():
             _rmtree(staging)
-    print(f"Downloaded template snapshots {local.tag} -> {latest.tag}")
-    print(f"Bundle: {target.relative_to(ctx.root).as_posix()}/")
-    print(f"Read {target.relative_to(ctx.root).as_posix()}/update.toml and follow {MERGE_GUIDE}.")
-    print("Nothing tracked was changed.")
+    print(f"update: downloaded template snapshots {local.tag} -> {latest.tag}")
+    print(f"bundle: {target.relative_to(ctx.root).as_posix()}/")
+    print(f"read: {target.relative_to(ctx.root).as_posix()}/update.toml; follow {MERGE_GUIDE}")
+    print("nothing tracked was changed")
     return 0
 
 
@@ -585,7 +591,7 @@ def check(ctx) -> list[str]:
     try:
         _local_version(ctx)
     except lib.WorkspaceError as exc:
-        problems.append(f"update: VERSION: {exc}")
+        problems.append(f"update: {exc}")
     try:
         _source(ctx)
     except lib.WorkspaceError as exc:
@@ -593,7 +599,6 @@ def check(ctx) -> list[str]:
     for key, default, kind in (
         ("notice", DEFAULT_NOTICE, "bool"),
         ("notice_ttl_hours", DEFAULT_NOTICE_TTL_HOURS, "int"),
-        ("notice_retry_minutes", DEFAULT_NOTICE_RETRY_MINUTES, "int"),
         ("notice_timeout_seconds", DEFAULT_NOTICE_TIMEOUT_SECONDS, "int"),
         ("git_timeout_seconds", DEFAULT_GIT_TIMEOUT_SECONDS, "int"),
     ):

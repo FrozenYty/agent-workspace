@@ -15,6 +15,11 @@ def _fold_and_check(workspace) -> None:
     assert run_ws(workspace, "state", "fold", session=None).ok
     result = run_ws(workspace, "state", "check", session=None)
     assert result.ok, result.stdout + result.stderr
+    assert result.stdout.splitlines()[-2:] == [
+        "unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming "
+        "(git history is the evidence)",
+        "state check: 0 problem(s)",
+    ]
 
 
 def _task_text(workspace, task: str) -> tuple[Path, str]:
@@ -157,6 +162,7 @@ def test_task_checks_reject_empty_section_and_non_replayed_state(workspace):
     result = run_ws(workspace, "state", "check", session=None)
     assert result.returncode == 1
     assert "must not be empty" in result.stdout
+    assert result.stdout.splitlines()[-1] == "state check: 1 problem(s)"
     path.write_text(text, encoding="utf-8", newline="\n")
 
     assert run_ws(workspace, "state", "task", "claim", task, session="session-a").ok
@@ -197,6 +203,12 @@ def test_task_replay_rejects_malformed_and_unknown_events(workspace):
     assert result.returncode == 1
     assert "unknown session" in result.stdout
     assert "unknown event" in result.stdout
+    lines = result.stdout.splitlines()
+    assert lines[-2] == (
+        "unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming "
+        "(git history is the evidence)"
+    )
+    assert lines[-1] == "state check: 4 problem(s)"
 
 
 def test_task_terminal_time_is_a_validated_timestamp(workspace):

@@ -98,11 +98,17 @@ handbook restore <ID>
 - `new` writes a page with `status: active`; with a key and when, it registers in `routes.md`.
 - `archive` changes only `status`; the page and user files stay in place and leave the route view.
 - `restore` changes only `status`; a page with key and when registers again.
+- `new`, `archive` and `restore` print `handbook: created <repo-relative page directory>`,
+  `handbook: archived <ID>` and `handbook: restored <ID>` on stdout.
+- When page validation fails, `list` and `index` print the findings on stdout and end with
+  `handbook list: N problem(s); nothing listed` or `handbook index: N problem(s); nothing written`;
+  both exit 1, `list` prints no partial table and `index` writes no view.
 
 ## Check
 
-`handbook check` validates the area; aggregate `check` always runs it. It never judges page content,
-language or user file types.
+`handbook check` validates the area; aggregate `check` always runs it. It prints the findings and
+ends with `handbook check: N problem(s)` (exit 1 when any). It never judges page content, language
+or user file types.
 
 | Family | What it proves |
 |---|---|

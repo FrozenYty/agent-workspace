@@ -57,8 +57,9 @@ The required `update` tool uses two template-owned facts:
   the upstream URL; a fork or private copy should point it at its own published template.
 
 `python tools/tools.py update status` is an explicit read-only network query; `check` stays
-offline and only validates the local version marker and source setting. To move to a later
-release, the Agent follows
+offline and validates the local version marker, the source setting, the `notice` switch and the
+three timing settings (`notice_ttl_hours`, `notice_timeout_seconds`, `git_timeout_seconds`).
+To move to a later release, the Agent follows
 [apply a template update](apply-template-update.md): download snapshots, merge by ownership,
 run the gates, then update `VERSION`.
 

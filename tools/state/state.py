@@ -458,7 +458,7 @@ class Engine:
             problems.extend(protocol.module.problems(self, record))
         for view, path in (("current", self.current), ("history", self.history)):
             if not self.host.fs.exists(path):
-                problems.append(f"{path.name}: GEN-2 the view is missing; run state fold")
+                problems.append(f"{path.name}: GEN-2 the view is missing; run `state fold`")
                 continue
             expected = self.render_view(view, records)
             actual = self.host.fs.read_text(path)
@@ -525,7 +525,7 @@ def cmd_read(ctx, argv: list[str]) -> int:
             return 0
         path = engine.current if view == "current" else engine.history
         if not ctx.host.fs.exists(path):
-            raise lib.UsageError(f"state read: {path.name} does not exist; run state fold")
+            raise lib.UsageError(f"state read: {path.name} does not exist; run `state fold`")
         sys.stdout.write(ctx.host.fs.read_text(path))
     return 0
 
@@ -548,6 +548,7 @@ def cmd_check(ctx, argv: list[str]) -> int:
     for problem in problems:
         print(problem)
     print("unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming (git history is the evidence)")
+    print(f"state check: {len(problems)} problem(s)")
     return 1 if problems else 0
 
 

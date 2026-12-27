@@ -19,6 +19,10 @@ def test_identity_release_and_successor_assume(workspace):
     result = run_ws(workspace, "identity", "assume", identity, session="session-a")
     assert result.ok, result.stderr
     assert "`session-a`" in (workspace / ".agents" / "sessions.md").read_text(encoding="utf-8")
+    shown = run_ws(workspace, "identity", "show", identity, session=None)
+    assert shown.ok, shown.stderr
+    assert "lease:             active (session-a)" in shown.stdout
+    assert "latest succession: none" in shown.stdout
 
     result = run_ws(
         workspace,
@@ -36,6 +40,10 @@ def test_identity_release_and_successor_assume(workspace):
 
     result = run_ws(workspace, "identity", "release", identity, "--succession", succession, session="session-a")
     assert result.ok, result.stderr
+    shown = run_ws(workspace, "identity", "show", identity, session=None)
+    assert shown.ok, shown.stderr
+    assert "lease:             dormant" in shown.stdout
+    assert f"latest succession: {succession}" in shown.stdout
 
     result = run_ws(
         workspace,
@@ -60,6 +68,10 @@ def test_identity_release_and_successor_assume(workspace):
     )
     assert result.ok, result.stderr
     assert "`session-b`" in (workspace / ".agents" / "sessions.md").read_text(encoding="utf-8")
+    shown = run_ws(workspace, "identity", "show", identity, session=None)
+    assert shown.ok, shown.stderr
+    assert "lease:             active (session-b)" in shown.stdout
+    assert f"latest succession: {succession}" in shown.stdout
 
     result = run_ws(workspace, "state", "fold", session=None)
     assert result.ok, result.stderr

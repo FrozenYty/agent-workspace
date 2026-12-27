@@ -68,12 +68,21 @@ def _table(pages) -> None:
     print(f"routes: {len(rows)}")
 
 
+def _report_problems(problems: list[str], summary: str) -> int:
+    for problem in problems:
+        print(problem)
+    print(summary)
+    return 1
+
+
 def cmd_list(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("handbook list: takes no arguments")
     pages, problems = page_format.pages(ctx)
     if problems:
-        raise lib.CheckFailed("\n".join(problems))
+        return _report_problems(
+            problems, f"handbook list: {len(problems)} problem(s); nothing listed"
+        )
     _table(pages)
     return 0
 
@@ -81,10 +90,12 @@ def cmd_list(ctx, argv: list[str]) -> int:
 def cmd_index(ctx, argv: list[str]) -> int:
     if argv:
         raise lib.UsageError("handbook index: takes no arguments")
-    page_format.ensure_entries(ctx)
     pages, problems = page_format.pages(ctx)
     if problems:
-        raise lib.CheckFailed("\n".join(problems))
+        return _report_problems(
+            problems, f"handbook index: {len(problems)} problem(s); nothing written"
+        )
+    page_format.ensure_entries(ctx)
     routes_view.write(ctx, pages)
     index_view.write(ctx, pages)
     print(f"handbook: index written; {len(pages)} page(s)")
@@ -99,7 +110,7 @@ def cmd_new(ctx, argv: list[str]) -> int:
     pages, _problems = page_format.pages(ctx)
     routes_view.write(ctx, pages)
     index_view.write(ctx, pages)
-    print(f"created: {page.path.relative_to(ctx.root).as_posix()}")
+    print(f"handbook: created {page.path.relative_to(ctx.root).as_posix()}")
     return 0
 
 
@@ -120,7 +131,7 @@ def cmd_archive(ctx, argv: list[str]) -> int:
     pages, _problems = page_format.pages(ctx)
     routes_view.write(ctx, pages)
     index_view.write(ctx, pages)
-    print(f"archived: {page.id}")
+    print(f"handbook: archived {page.id}")
     return 0
 
 
@@ -134,7 +145,7 @@ def cmd_restore(ctx, argv: list[str]) -> int:
     pages, _problems = page_format.pages(ctx)
     routes_view.write(ctx, pages)
     index_view.write(ctx, pages)
-    print(f"restored: {page.id}")
+    print(f"handbook: restored {page.id}")
     return 0
 
 

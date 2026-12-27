@@ -139,6 +139,21 @@ overrides the window. Generated views are never hand-edited.
 | `identity read current\|history [--all] [--days N]` | print a view |
 | `identity check` | validate cards, entries and views |
 
+`identity show <ID>` prints a lowercase aligned label block, a blank line and the card body:
+
+```text
+id:                PER…
+created:           2026-12-10T17:25:34+08:00
+display:           V.E.S.T.A.
+kind:              persona
+lease:             active (session-…)
+latest succession: SUC…
+```
+
+`lease` is `dormant` when no session holds the identity and `active (<session>)` otherwise;
+`latest succession` is `none` when no lease carries one. `identity check` prints the findings and
+ends with `identity check: N problem(s)` (exit 1 when any).
+
 ## Succession sequence
 
 The state protocol owns succession. Use this order:

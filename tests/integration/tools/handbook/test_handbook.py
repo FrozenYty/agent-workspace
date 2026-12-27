@@ -67,6 +67,9 @@ def test_new_creates_the_area_and_views_without_a_prior_index(workspace):
     )
     assert result.ok, result.stdout + result.stderr
     handbook = workspace / ".agents" / "handbook"
+    page_id = _first_page(handbook)
+    assert result.stdout == f"handbook: created .agents/handbook/entries/{page_id}\n"
+    assert result.stderr == ""
     assert (handbook / "index.md").is_file()
     assert (handbook / "routes.md").is_file()
     assert run_ws(workspace, "handbook", "check", session=None).ok
@@ -87,10 +90,66 @@ def test_index_preserves_owner_pages_and_files(workspace):
 
     result = run_ws(workspace, "handbook", "index", session=None)
     assert result.ok, result.stdout + result.stderr
+    assert result.stdout == "handbook: index written; 1 page(s)\n"
+    assert result.stderr == ""
     assert _page(handbook, page_id).read_bytes() == before_page
     assert (page_dir / "local.txt").read_bytes() == before_file
     assert page_id in (handbook / "routes.md").read_text(encoding="utf-8")
     assert run_ws(workspace, "check", session=None).ok
+
+
+def test_actions_report_handbook_prefixed_lines(workspace):
+    handbook = _setup(workspace)
+    created = _new(workspace, "--title", "Git", "--key", "git", "--when", "Before git.")
+    page_id = _first_page(handbook)
+    assert created.ok, created.stdout + created.stderr
+    assert created.stdout == f"handbook: created .agents/handbook/entries/{page_id}\n"
+    assert created.stderr == ""
+
+    archived = run_ws(workspace, "handbook", "archive", page_id, session=None)
+    assert archived.ok, archived.stdout + archived.stderr
+    assert archived.stdout == f"handbook: archived {page_id}\n"
+    assert archived.stderr == ""
+
+    restored = run_ws(workspace, "handbook", "restore", page_id, session=None)
+    assert restored.ok, restored.stdout + restored.stderr
+    assert restored.stdout == f"handbook: restored {page_id}\n"
+    assert restored.stderr == ""
+
+
+def test_invalid_page_makes_list_and_index_report_findings_without_partial_output(workspace):
+    handbook = _setup(workspace)
+    assert _new(workspace, "--title", "Git", "--key", "git", "--when", "Before git.").ok
+    page_id = _first_page(handbook)
+    page = _page(handbook, page_id)
+    index_path = handbook / "index.md"
+    routes_path = handbook / "routes.md"
+    before_index = index_path.read_bytes()
+    before_routes = routes_path.read_bytes()
+    page.write_text(
+        page.read_text(encoding="utf-8").replace("status: active", "status: stale"),
+        encoding="utf-8",
+    )
+    finding = f"{page_id}: PAGE-3 status must be active or archived"
+
+    listed = run_ws(workspace, "handbook", "list", session=None)
+    assert listed.returncode == 1
+    assert listed.stderr == ""
+    assert listed.stdout.splitlines() == [
+        finding,
+        "handbook list: 1 problem(s); nothing listed",
+    ]
+    assert "routes:" not in listed.stdout
+
+    indexed = run_ws(workspace, "handbook", "index", session=None)
+    assert indexed.returncode == 1
+    assert indexed.stderr == ""
+    assert indexed.stdout.splitlines() == [
+        finding,
+        "handbook index: 1 problem(s); nothing written",
+    ]
+    assert index_path.read_bytes() == before_index
+    assert routes_path.read_bytes() == before_routes
 
 
 def test_key_registers_a_page_in_catalog_and_routes(workspace):

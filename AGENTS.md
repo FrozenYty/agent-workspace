@@ -31,16 +31,24 @@ description of it, including this page, and **done means a check that can fail**
    query, not part of `check`. `update download` writes only `tmp/cache/update/`; merging from
    the `from/` and `to/` snapshots is Agent-owned, and `VERSION` changes last. Follow
    [apply a template update](docs/how-to/apply-template-update.md).
-9. Run `python tools/tools.py update notice` once at Start. It is a best-effort, cached
-   reminder that writes only `tmp/cache/update/notice.toml` and never affects `check`. If it
-   prints an update line, tell the owner and ask whether to inspect or apply it; do not
-   download or merge without the owner's decision.
+9. Run `python tools/tools.py update notice` once at Start. It is a cached reminder that
+   writes only `tmp/cache/update/notice.toml` and never affects `check`. If it prints an update
+   line on stdout, tell the owner and ask whether to inspect or apply it; do not download or
+   merge without the owner's decision. If it prints `update: check failed ...` on stderr and
+   exits 2, tell the owner that the update check failed; do not report the checkout as up to
+   date, and continue the task. Do not run `update status` automatically; the owner can ask
+   for details.
 
 ## Work
 
 - Read state before acting. State records the current work truth; its views are generated.
 - Declare or claim shared work through the state protocols the instance enables. Do not write over
   another session's record.
+- Follow the [tool output contract](docs/reference/output-contract.md): stdout is the answer,
+  stderr is why there is no answer; exit 1 is a negative verdict, exit 2 means the command could
+  not produce a result and exit 3 is a refusal. Read results and findings from stdout; report
+  version surfaces with the `v`-prefixed release tag (`workspace v0.5.0`). When you change CLI
+  output, update its exact-output test and owner README/example in the same change.
 - Put each artifact in the area that owns it (see the table below and `docs/reference/roles.md`);
   each owner README defines what belongs there. Do not use another tool's area as a substitute.
 - Durable local facts, policies and files belong in `.agents/handbook/`; disposable task material
@@ -141,4 +149,5 @@ changed, how it was verified, and what is left.
 Design reasons live in `docs/explanation/philosophy.md` and
 `docs/explanation/tool-design.md`. The optional-tool policy is
 `docs/reference/optional-tools.md`; the skill package contract is
-`docs/reference/skills.md`; the tool boundary lives in `tools/README.md`.
+`docs/reference/skills.md`; the tool boundary lives in `tools/README.md`; the output interface is
+the [tool output contract](docs/reference/output-contract.md).

@@ -60,10 +60,24 @@ def test_identity_views_and_show(workspace):
     assert identity in result.stdout
     assert "dormant" in result.stdout
 
-    result = run_ws(workspace, "identity", "show", identity, session=None)
-    assert result.ok, result.stderr
-    assert f"ID: {identity}" in result.stdout
-    assert "Kind: persona" in result.stdout
+    shown = run_ws(workspace, "identity", "show", identity, session=None)
+    assert shown.ok, shown.stderr
+    assert shown.stderr == ""
+    lines = shown.stdout.splitlines()
+    created = re.fullmatch(
+        r"created: {11}(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2})", lines[1]
+    )
+    assert created is not None
+    assert lines[:6] == [
+        f"id:                {identity}",
+        f"created:           {created.group(1)}",
+        "display:           V.E.S.T.A.",
+        "kind:              persona",
+        "lease:             dormant",
+        "latest succession: none",
+    ]
+    assert lines[6] == ""
+    assert lines[7] == "# V.E.S.T.A."
 
     assert run_ws(workspace, "identity", "fold", session=None).ok
     current = run_ws(workspace, "identity", "read", "current", session=None).stdout

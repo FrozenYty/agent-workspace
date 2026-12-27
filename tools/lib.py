@@ -82,9 +82,9 @@ def root_command(config: dict) -> str:
 def read_version_tag(path: Path) -> str:
     """Read the one local version record: root ``VERSION``, an annotated SemVer tag.
 
-    The tag keeps its leading ``v``. ``display_version`` is the bare SemVer spelling used
-    by the command surface. ``update`` uses the same reader so version display, spec,
-    and release comparison cannot drift from the file or from one another.
+    The tag keeps its leading ``v``; user-facing version surfaces use the same spelling.
+    ``update`` uses the same reader so version display, spec, and release comparison cannot
+    drift from the file or from one another.
     """
     source = Path(path)
     try:
@@ -107,9 +107,9 @@ def read_version_tag(path: Path) -> str:
     return text
 
 
-def display_version(path: Path) -> str:
-    """Return the version for ``--version`` and ``spec.version``: the root tag without ``v``."""
-    return read_version_tag(path)[1:]
+def root_version(path: Path) -> str:
+    """Return the user-facing version for ``--version`` and ``spec.version``: the root tag."""
+    return read_version_tag(path)
 
 
 def canonical_tool_order(metadata: dict[str, tuple[int | None, bool]]) -> list[str]:
