@@ -33,8 +33,8 @@ and a refusal.
 | If you are… | Start here |
 |---|---|
 | A new owner with an AI assistant | Copy the [prompt below](#start-with-your-ai-assistant) into your assistant. It reads `AGENTS.md`, checks the checkout, explains the tools and offers optional tools one at a time. |
-| An owner who wants to inspect or configure manually | Follow [specialize this checkout](docs/how-to/specialize.md), then run `python tools/tools.py check`. |
-| Returning to a specialized checkout to look for a newer template | A session starts with the generated `startup` checklist, whose `update notice` step is the cached reminder; run `python tools/tools.py update status` for the live answer, then follow [apply a template update](docs/how-to/apply-template-update.md) if an update exists. |
+| An owner who wants to inspect or configure manually | Follow [specialize this checkout](docs/how-to/specialize.md), then close with the generated `finish` view (`python tools/tools.py finish`; its order-10 `check` is the gate). |
+| Returning to a specialized checkout to look for a newer template | A session opens with the generated `startup` checklist, whose `update notice` step is the cached reminder; it closes with the generated `finish` view. Run `python tools/tools.py update status` for the live answer, then follow [apply a template update](docs/how-to/apply-template-update.md) if an update exists. |
 | Looking up a word, a rule or an owner | Start at the [docs router](docs/README.md) or [workspace concepts](docs/reference/concepts.md); [roles.md](docs/reference/roles.md) maps tools and owners. |
 | Maintaining the template itself | Use the [docs router](docs/README.md), [architecture](docs/reference/architecture.md), [update release contract](tools/update/README.md) and [decisions](docs/decisions/). |
 
@@ -45,10 +45,17 @@ other required tools by name, then optional tools by name. The same order is use
 `--help`, this table, and the other `## Tools` maps; a new required or optional tool inserts by
 name. The table is the map; each owner README is the manual.
 
-Startup order is separate explicit command metadata (`startup_order` in `tool.toml`); the
-generated `python tools/tools.py startup` view prints the ordered checklist and each step's
-owner README. Canonical tool order does not imply or change it. See
-[startup order](docs/decisions/0049-explicit-startup-order.md).
+Start and finish are two symmetric, distinct phases. Startup is the unconditional pre-work
+context and baseline; Finish is the unconditional pre-report closure and is strictly read-only.
+Each has explicit per-phase command metadata (`startup_order` / `finish_order` in `tool.toml`)
+and a generated, read-only root view: `python tools/tools.py startup` and
+`python tools/tools.py finish` print the ascending checklists and each step's owner README.
+Canonical tool order does not imply or change them. Default template startup is 10 `state read`,
+20 `handbook routes`, 30 `check`, 40 `spec`, 50 `update notice`; default finish is 10 `check`.
+Enabled optional tools add their own read-only phase rows according to their manifests and owner
+enablement contracts; see the [start and finish lifecycle](docs/reference/lifecycle.md) and
+[ADR 0050](docs/decisions/0050-two-phase-lifecycle.md), which amends
+[ADR 0049](docs/decisions/0049-explicit-startup-order.md).
 
 | Tool | Required? | Area | What it is for |
 |---|---|---|---|
@@ -98,6 +105,7 @@ history). There is no installed command or launcher; use the entry directly:
 ```text
 python tools/tools.py host check
 python tools/tools.py startup
+python tools/tools.py finish
 python tools/tools.py spec
 python tools/tools.py state read
 python tools/tools.py check
@@ -106,14 +114,16 @@ python tools/tools.py update notice
 ```
 
 `host check` shows the workspace ports and whether the session variable resolves; read its
-`session.id` row, not just the exit code. `startup` prints the ordered startup checklist — each
-step's numeric order, command, step summary and owner pointer — and runs no tool command or
-handler; read each tool step's owner README `## Start` and the kernel `spec` step in
-`tools/README.md`, then carry out the steps in ascending order. `spec` lists the tools and
-commands enabled in this instance; it remains the capability inventory and carries no `startup`
-field. `check` is the structural gate. `python tools/tools.py --version` prints the
-release tag, for example `workspace v0.7.0`, and `spec.version` uses the same `v`-prefixed
-spelling. For the manual setup steps (host facts, optional tools, verification), follow
+`session.id` row, not just the exit code. `startup` prints the ordered pre-work checklist — each
+step's numeric order, command, summary and owner pointer — and `finish` prints the ordered
+read-only closure checklist in the same format; neither runs a tool command or handler. Read
+each step's owner README `## Start` / `## Finish`, carry out the steps in ascending order, and
+use the [start and finish lifecycle](docs/reference/lifecycle.md) as the phase map. `spec` lists
+the tools and commands enabled in this instance; it remains the capability inventory and carries
+no `startup`/`finish` array or order fields. `check` is the structural gate and is included in
+both views. `python tools/tools.py --version` prints the release tag, for example
+`workspace v0.8.0`, and `spec.version` uses the same `v`-prefixed spelling. For the manual setup
+steps (host facts, optional tools, verification), follow
 [specialize.md](docs/how-to/specialize.md). The examples use `python tools/tools.py`;
 `workspace` is an internal identifier generated views print, not a command to run. Python
 bytecode is never written by the tools; workspace runtime scratch lives in `tmp/`, and
@@ -159,8 +169,12 @@ appropriate; follow `docs/how-to/apply-template-update.md`."
 
 - [Docs router](docs/README.md) — find the page for the question you have.
 - [Workspace concepts](docs/reference/concepts.md) — one-line map of the workspace vocabulary.
-- [Startup order and view](docs/decisions/0049-explicit-startup-order.md) — why a session starts
-  with the explicit, generated checklist instead of an AGENTS runbook.
+- [Start and finish lifecycle](docs/reference/lifecycle.md) — admission rules, current phase
+  tables and the generated `startup`/`finish` views.
+- [Two-phase lifecycle](docs/decisions/0050-two-phase-lifecycle.md) — why Start and Finish are
+  symmetric, read-only closure and generated views; amends
+  [ADR 0049](docs/decisions/0049-explicit-startup-order.md), which introduced explicit startup
+  order.
 - [Tool output contract](docs/reference/output-contract.md) — streams, exit codes, event grammar,
   structured formats and version display.
 - [Tools, areas and roles](docs/reference/roles.md) — the ownership map and boundaries.

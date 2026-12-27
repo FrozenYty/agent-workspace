@@ -94,3 +94,10 @@ before importing. A `__pycache__` under `tools/` is a check failure, not an igno
 A tool that keeps a cache does so only when it pays off; a tool that needs ephemeral output, such
 as the host probe, uses `tmp/cache/<tool>/` and removes transient content in `finally`. The tmp
 directory is the only regenerable root; there is no top-level `.cache`.
+
+## Lifecycle
+
+`tmp` declares no `startup_order` or `finish_order` and owns no phase step. `tmp list` is a read
+convenience; `index`, scratch and cache commands mutate or delete disposable data and are task
+or administrative actions, not unconditional Startup or Finish obligations. See the
+[Start and finish lifecycle](../../docs/reference/lifecycle.md).

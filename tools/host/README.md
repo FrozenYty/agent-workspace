@@ -30,3 +30,9 @@ probe. This probe is one of the ephemeral writes a check may perform; state chec
 their write lock under `tmp/cache/state/` (see the [state README](../state/README.md)). A check
 never modifies authored files or workspace records. The location contract is recorded in
 [ADR 0034](../../docs/decisions/0034-tool-output-has-one-deterministic-location.md).
+
+## Lifecycle
+
+`host` declares no `startup_order` or `finish_order` and owns no phase step. `host check` is a
+diagnostic and setup verification command with an ephemeral probe, not an unconditional
+Startup or Finish obligation. See the [Start and finish lifecycle](../../docs/reference/lifecycle.md).

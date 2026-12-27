@@ -14,7 +14,7 @@ lives, and every owner document or reference owns its exact rule.
 | see what is still open | [roadmap.md](roadmap.md) |
 | understand why a past choice changed | [decisions/](decisions/) |
 | look up the current system | [reference/architecture.md](reference/architecture.md) |
-| look up the startup checklist, startup order or root views | [../tools/README.md](../tools/README.md), [reference/architecture.md](reference/architecture.md), [ADR 0049](decisions/0049-explicit-startup-order.md) |
+| look up the Start/Finish lifecycle, admission rules, phase tables or root views | [reference/lifecycle.md](reference/lifecycle.md), [../tools/README.md](../tools/README.md), [reference/architecture.md](reference/architecture.md), [ADR 0050](decisions/0050-two-phase-lifecycle.md) |
 | look up the tools, areas and owner documents | [reference/roles.md](reference/roles.md) |
 | look up the tool output contract: streams, exit codes, event grammar, structured formats and version display | [reference/output-contract.md](reference/output-contract.md) |
 | look up the timestamp format | [reference/time.md](reference/time.md) |
@@ -29,7 +29,7 @@ lives, and every owner document or reference owns its exact rule.
 | evaluate whether a skill is selected and followed | [how-to/evaluate-a-skill.md](how-to/evaluate-a-skill.md) |
 | look up a skill's evaluation cases | [reference/skill-evals/](reference/skill-evals/) |
 | look up a local fact or policy | [../tools/handbook/README.md](../tools/handbook/README.md) |
-| run the startup checklist and read the required local routes before acting | [../AGENTS.md](../AGENTS.md), [../tools/handbook/README.md](../tools/handbook/README.md) |
+| run the startup and finish checklists and read the required local routes before acting | [../AGENTS.md](../AGENTS.md), [reference/lifecycle.md](reference/lifecycle.md), [../tools/handbook/README.md](../tools/handbook/README.md) |
 | add or change a protocol or its STM | [reference/protocol.md](reference/protocol.md) |
 | add or change a state record type | [reference/state-protocol.md](reference/state-protocol.md) |
 | author or change memory kinds, sources and entries | [reference/memory-protocol.md](reference/memory-protocol.md) |
@@ -54,6 +54,7 @@ shape without reading all of it, start with:
 - [0047 — Adopt a tool output contract](decisions/0047-adopt-a-tool-output-contract.md)
 - [0048 — Bound update retries with an invocation deadline](decisions/0048-bound-update-retries-with-an-invocation-deadline.md)
 - [0049 — Explicit startup order drives the generated startup view](decisions/0049-explicit-startup-order.md)
+- [0050 — Start and Finish are a symmetric two-phase lifecycle](decisions/0050-two-phase-lifecycle.md)
 
 ## Type directories
 
@@ -101,7 +102,8 @@ number. [ADR 0018](decisions/0018-subject-layers-under-docs-types.md) owns this 
 - An explanation must remain true when every tool and area is renamed. A sentence that names a
   tool, area, command or file belongs in reference or the owner page.
 - Pages link to generated truth (`python tools/tools.py spec`, `python tools/tools.py startup`,
-  `python tools/tools.py check`) instead of copying exhaustive lists.
+  `python tools/tools.py finish`, `python tools/tools.py check`) instead of copying exhaustive
+  command lists.
 - Write an ADR when a choice changes a dependency direction, ownership, a long-lived format or
   interface, optionality, or a rule a future session must follow. A page move, wording change or
   tool implementation detail does not earn one.

@@ -9,6 +9,12 @@
 > `memory search: no matches` on stdout and exits 0 without recording a recall; it is a
 > successful empty result, not a failed probe. The rank order, recall recording and all other
 > clauses remain.
+>
+> Amended by [ADR 0050](0050-two-phase-lifecycle.md): when memory is enabled, the generated
+> startup and finish views carry read-only `memory list` (25) and `memory check` (20) steps, and
+> AGENTS carries out every generated finish step and reads its owner README. Memory remains
+> optional at enablement and no other skill requires its method; "no leakage" below is read with
+> this conditional phase participation. Rank, recall, citation and STM clauses remain.
 
 ## Context
 
@@ -52,11 +58,17 @@ or totals.
   uncited recalled entries, in rank order with names and kinds; ticked entries and entries cited by
   the session are excluded. The note does not fail the check, and `check(ctx)` stays problems-only.
   The aggregate `tools.py check` validates recall files as area problems but never prints pending
-  notes. The method lives only in the memory-owned `memory-lifecycle` skill, which tells the agent
-  to run `memory check` before stopping, open each listed entry and either cite or tick it.
-- **No leakage into other skills.** Memory is optional; no other skill or `AGENTS.md` requires its
-  review step. There is no `memory show` command, no new review command, and no global check
-  reminder. Stronger automation would be a harness extension, outside the template.
+  notes. The method lives only in the memory-owned `memory-lifecycle` skill; its owner `## Finish`
+  section points there, and the generated finish view carries the read-only `memory check` entry
+  point. The skill tells the agent to run `memory check` before stopping, open each listed entry
+  and either cite or tick it.
+- **No leakage into other skills; conditional phase participation.** Memory is optional at
+  enablement; no other skill requires its review method or names a memory command; AGENTS names
+  the memory area only in its area map, not in the Start/Finish boot. Under ADR 0050, enabling
+  memory contributes only the generated read-only `memory list` startup row and `memory check`
+  finish row; AGENTS carries out the generic finish view and reads the memory owner README. There
+  is no `memory show` command, no new review command, and no global check reminder. Stronger
+  automation would be a harness extension, outside the template.
 - **Files and validation.** `.agents/memory/recalls/<session>.md` is a per-session directory under
   the memory area, not a single global `recalls.md`: per-session isolation keeps concurrent search
   and tick writes from sharing one writable file. `memory check` validates recall files and the

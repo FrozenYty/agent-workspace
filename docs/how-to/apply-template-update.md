@@ -36,6 +36,9 @@ the owner decides whether to take a pre-release or a release that needs conflict
   status` for the live answer and raw details (stderr, exit 2) only when the owner asks for
   details or requests this update procedure; a Start-time Agent does not run it automatically.
 - If status says `up to date` or `local version is ahead`, there is nothing to download.
+- The finish view is the closure checklist. `python tools/tools.py finish` includes `check` at
+  order 10 and any enabled optional closure checks; carry out its steps in ascending order and
+  follow each owner README `## Finish` before reporting. `check` always runs as that first step.
 
 ## Download the snapshots
 
@@ -87,6 +90,47 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.7 to v0.8
+
+v0.8.0 is the two-phase lifecycle release. It adds the symmetric `finish` view, explicit
+`finish_order` metadata, read-only optional phase steps and owner README `## Finish` sections.
+It changes no configuration, state records, handbook data, caches or schemas:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of the template-owned changes in
+   `tools/`, `tests/`, `docs/`, `README.md` and `AGENTS.md`, including the kernel/view changes,
+   `finish_order` declarations, `startup_order` on the optional tools, the
+   [start and finish lifecycle](../reference/lifecycle.md),
+   [ADR 0050](../decisions/0050-two-phase-lifecycle.md), the updated AGENTS Start and new Finish
+   steps, the owner README `## Start`/`## Finish` sections and the updated maps. Keep local
+   `config.toml`, records, handbook pages and caches; none is migrated.
+2. **Change no configuration or data.** `startup_order` and `finish_order` are command metadata
+   in `tools/*/tool.toml`; the kernel-owned `spec` step stays in `KERNEL_STARTUP_STEPS` and
+   there is no kernel finish step. There is no new `[tools.*]` setting, footer, phase STM, state
+   field, cache field or data migration. Existing `[tools.update]` settings and field order
+   stay as they are; do not reorder TOML keys.
+3. **Follow the two-phase boot and owner READMEs.** Default startup is unchanged: 10
+   `state read`, 20 `handbook routes`, 30 `check`, 40 `spec`, 50 `update notice`. Default finish
+   is 10 `check`. If identity is enabled, startup adds 15 `identity read` and finish adds 30
+   `identity check`; if memory is enabled, startup adds 25 `memory list` and finish adds 20
+   `memory check`. AGENTS Start keeps its fixed three steps; AGENTS Finish begins with
+   `python tools/tools.py finish` and reads each step's owner README `## Finish`. Finish is
+   strictly read-only and optional startup is read-only; `update notice` remains the only
+   required mutating startup step and writes only its disposable cache. Read the
+   [start and finish lifecycle](../reference/lifecycle.md) for admission and the full tables.
+4. **Check the new surface.** `spec` is unchanged: it remains the capability inventory with no
+   `startup`/`finish` array and no `startup_order`/`finish_order` field; root `--help` still
+   lists tools only. `python tools/tools.py check` validates startup and finish declarations
+   (`STARTUP-1`/`FINISH-1`, including optional-startup and finish read-only rules, protocol-
+   manifest rejection and kernel-step collisions), owner `## Start`/`## Finish` sections
+   (`STARTUP-2`/`FINISH-2`), the AGENTS Start/Finish steps (`ROUTE-4`, `ROUTE-5`) and the workspace
+   handbook-route rule (`ROUTE-3`); it must exit 0. No record, cache, config or schema migration is
+   needed.
+5. **Update the version last.** Copy `to/VERSION` (`v0.8.0`) only after the merge and gates
+   pass; `--version` and `spec.version` then report `workspace v0.8.0`.
+
+The migrations below are historical records for earlier releases; apply them in order only if
+your checkout is older than the version they start from.
+
 ## Migrate v0.6 to v0.7
 
 v0.7.0 is the explicit startup-order release. It adds the generated startup view and boot
@@ -114,15 +158,12 @@ not change configuration, state records, handbook data, caches or schemas:
 4. **Check the new surface.** `spec` is unchanged: it remains the capability inventory with no
    `startup` array or `startup_order` field. `python tools/tools.py check` validates startup
    declarations (`STARTUP-1`, including protocol-manifest rejection and kernel-step collisions),
-   tool and kernel-step owner `## Start` sections (`STARTUP-2`), and the AGENTS boot (`ROUTE-3`,
-   `ROUTE-4`); it must exit 0. Kernel discovery also rejects duplicate static command paths
+   tool and kernel-step owner `## Start` sections (`STARTUP-2`), and the AGENTS Start (`ROUTE-4`)
+   plus the handbook-route rule (`ROUTE-3`); it must exit 0. Kernel discovery also rejects duplicate static command paths
    within one tool. No TOML field reordering is required — key order is not normative — and no
    record, cache or schema migration is needed.
 5. **Update the version last.** Copy `to/VERSION` (`v0.7.0`) only after the merge and gates
    pass; `--version` and `spec.version` then report `workspace v0.7.0`.
-
-The migrations below are historical records for earlier releases; apply them in order only if
-your checkout is older than the version they start from.
 
 ## Migrate v0.5 to v0.6
 
@@ -176,7 +217,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.7.0/from tmp/cache/update/v0.7.0/to
+   git diff --no-index tmp/cache/update/v0.8.0/from tmp/cache/update/v0.8.0/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -189,12 +230,14 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
    over your own; merge new settings (for example a new tool's default setting) into it.
    Never copy `tmp/` from a snapshot.
 5. Regenerate generated views with their owning commands. Do not copy generated files from `to/`.
-6. Run the gates before marking the update applied. `check` always runs; pytest is proportional
-   to the change and the template's release CI already ran the full suite on the exact `to/`
-   snapshot:
+6. Run the finish view before marking the update applied. `python tools/tools.py finish`
+   starts with `check` at order 10 and any enabled optional closure checks; carry out its steps
+   in ascending order and follow each owner README `## Finish`. `check` always runs; pytest is
+   proportional to the change and the template's release CI already ran the full suite on the
+   exact `to/` snapshot:
 
    ```text
-   python tools/tools.py check
+   python tools/tools.py finish
    python -B -m pytest -q tests/integration/tools/<changed-tool>   # when tool code changed
    ```
 
@@ -210,7 +253,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.7.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.8.0/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -220,7 +263,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.7.0 — <change>
+   sync: agent-workspace@v0.8.0 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if

@@ -4,13 +4,74 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Now
+## Current — v0.8.0
 
-- Keep startup explicit and machine-readable (v0.7.0): `startup_order` on static manifest
-  commands, the kernel-owned `spec` step at 40, and the generated `startup` view as the only
-  ordered startup contract. `spec` stays the capability inventory and AGENTS keeps the fixed
-  three-step boot; a new startup obligation declares a unique order and an owner README
-  `## Start` ([ADR 0049](decisions/0049-explicit-startup-order.md)).
+v0.8.0 is the two-phase lifecycle release. It adds the symmetric Start/Finish boot contract,
+explicit `finish_order` metadata, the generated read-only `finish` view and owner README
+`## Finish` sections; it changes no state record, handbook page, config value, cache or schema:
+
+- `startup_order` and `finish_order` are optional positive integers on static `[[commands]]` in
+  `tool.toml`, in independent per-phase namespaces unique across tool manifests, disabled
+  optional tools and kernel steps; a command may carry both (only `check` does). Every phase
+  command has no required params and no required session; finish is strictly read-only, optional
+  startup is read-only, and only required `update notice` writes its disposable cache. Dynamic
+  and protocol-manifest declarations are rejected. `STARTUP-1`/`STARTUP-2` keep their checks and
+  gain the optional-startup mutation rule; new `FINISH-1`/`FINISH-2` validate finish declarations,
+  read-only safety and owner `## Finish` sections;
+- the kernel exposes the read-only root view `python tools/tools.py finish` alongside `startup`
+  and `spec`. Both phase views take no arguments, run no command or handler, print ascending
+  steps with order, command, summary and owner pointer, and keep root `--help` tools-only;
+  `spec` remains the capability inventory with no `startup`/`finish` array or order fields.
+  `check` is the dual-phase gate at startup 30 and finish 10. Workspace default startup is
+  unchanged at 10 `state read`, 20 `handbook routes`, 30 `check`, 40 `spec`, 50 `update notice`;
+  default finish is 10 `check`. Enabling identity adds read-only startup 15 `identity read` and
+  finish 30 `identity check`; enabling memory adds read-only startup 25 `memory list` and finish
+  20 `memory check`. Knowledge startup remains 30/40/50 and its finish is 10 `check`. No kernel
+  finish step exists;
+- `AGENTS.md` Start keeps its fixed three steps and startup role. Finish now begins with the
+  generated finish view (`python tools/tools.py finish`), reads each step's owner README
+  `## Finish`, carries out steps in ascending order and reports failed finish steps; the old
+  hardcoded `Always run check` block is replaced by the order-10 view step. The pytest
+  conditions, skill `Done when`, `git status` and three-part report rules remain. `ROUTE-5`
+  checks the finish step; `ROUTE-3`/`ROUTE-4` are unchanged;
+- the [start and finish lifecycle](reference/lifecycle.md) is the normative guide to phase
+  semantics, admission tests, current tables and exclusions: finish is strictly read-only;
+  optional startup reads (`identity read`, `memory list`) are read-only; memory/identity
+  search, use, write, assume, release, takeover, fold and index are task/admin and never phase
+  steps; host/tmp and other state/handbook/update commands are excluded by admission. There is
+  no footer, config phase switch, `spec` phase array or phase STM; existing record STMs remain
+  ([ADR 0050](decisions/0050-two-phase-lifecycle.md), amending
+  [ADR 0049](decisions/0049-explicit-startup-order.md));
+- no record, handbook, state, config, cache or schema migration is required from v0.7.0. A v0.7
+  checkout merges the template-owned files, follows the two-phase boot, runs the gates and
+  copies `VERSION` (`v0.8.0`) last; the existing `v0.7.0` tag is immutable. The reference suite
+  gains coverage for the finish view, finish declarations and owner sections, optional phase
+  rows and the AGENTS Finish route; all tests remain offline. `update plan`, multi-channel
+  fallback and auto-apply remain deferred.
+
+## Previous release — v0.7.0
+
+This is the historical v0.7.0 record. v0.8.0 adds the symmetric finish view, finish metadata,
+optional read-only phase steps and the AGENTS Finish step (see Current); the startup view and
+handbook route read described here remain. v0.7.0 was the explicit startup-order release:
+
+- static manifest commands declare `startup_order` in one global namespace including kernel
+  `spec` at 40; the kernel prints the read-only `startup` view ascending with owner pointers,
+  and owner READMEs own `## Start` procedures; `ROUTE-4` and the workspace `ROUTE-3` check the
+  AGENTS boot and the `handbook routes` startup step 20
+  ([ADR 0049](decisions/0049-explicit-startup-order.md));
+- `AGENTS.md` Start became a fixed three-step boot, `handbook routes` became a command, `spec`
+  stayed the capability inventory, and TOML field-order normalization was withdrawn;
+- no config, record, handbook, cache or schema migration was required from v0.6.0.
+
+Earlier releases: v0.6.0 bounded update retries and one invocation deadline; v0.5.0 the tool
+output contract and reliable update notice; v0.4.0 the cached notice and explicit timing; v0.3.0
+injected root and in-process tests; v0.2.0 required handbook, route reads and version surfaces;
+v0.1.x annotated releases, update snapshots and AI-first docs. Tags and decisions are the
+record for their detail.
+
+## Ongoing
+
 - Keep the [tool output contract](reference/output-contract.md) and the `v`-prefixed version
   display introduced in v0.5.0 as the interface: every new CLI line follows the contract,
   updates its exact-output test and owner README example, and keeps `check` green at the 75%
@@ -25,8 +86,9 @@ is in `decisions/`.
 
 ## Next
 
-- Exercise the startup view and owner README `## Start` sections in real sessions; decide whether
-  the explicit 10-gap order values need tuning, or a real dependency between startup steps
+- Exercise the `startup`/`finish` views and owner README `## Start`/`## Finish` sections in real
+  sessions; decide whether the explicit 10-gap order values need tuning, whether an optional
+  phase row is admitted too broadly or too narrowly, or whether a real dependency between steps
   warrants a narrow declared edge.
 - Exercise the retry/deadline settings and the success-only `update notice` in real sessions;
   decide whether the default `max_retries = 1`, the 360 s `total_timeout_seconds` ceiling or

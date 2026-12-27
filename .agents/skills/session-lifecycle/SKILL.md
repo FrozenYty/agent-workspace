@@ -34,13 +34,13 @@ A session is temporary; the workspace persists. This method keeps one session's 
 2. Name one unit of work and its owner. If another session already holds the same unit, stop and report the overlap instead of writing over it.
 3. Put disposable working material under `tmp/` and give it a one-line purpose. Do not park project files at the repository root.
 4. Make the smallest durable change that answers the unit of work. Record what is true now in state; record only a proven, reusable conclusion in memory.
-5. Run `python tools/tools.py check` after the change. If it fails, fix the source or the owning generated view; never edit a generated view to silence the check.
+5. Run the finish view `python tools/tools.py finish` after the change and carry out its steps in ascending order. Its order-10 `check` must exit 0; if a step or later write changes the tree, rerun `finish` before stopping. If check fails, fix the source or the owning generated view; never edit a generated view to silence the check.
 6. Before stopping, write a hand-off that answers four questions: what is true now, what to do first, what was tried and failed, and what will bite. A hand-off is independent of tasks: do not create or hold a task to write one. Acknowledge a current hand-off you relied on; retire one you replace or absorb, with a reason.
-7. Stop only when the check passes and the hand-off can be understood without this conversation. If either condition is false, say what remains and why.
+7. Stop only when the finish view's final check passes and the hand-off can be understood without this conversation. If either condition is false, say what remains and why.
 
 ## Done when
 
-- `python tools/tools.py check` exits 0 for the workspace after the change.
+- `python tools/tools.py finish` was run after the final write, its order-10 `python tools/tools.py check` exits 0 for the workspace, and every enabled finish step was followed.
 - The current state view reflects the work, or the work is explicitly recorded as disposable scratch.
 - A current hand-off exists for work that will outlive the session, and it answers the four successor questions.
 - No untracked project file was left at the repository root.
@@ -56,4 +56,4 @@ A session is temporary; the workspace persists. This method keeps one session's 
 
 ## Example
 
-A session starts with a claimed task. It reads `state current`, writes a small scratch note under `tmp/`, updates the task with the result, runs `python tools/tools.py check`, and writes a hand-off naming the next work and the unresolved risk. It stops only after the check exits 0 and the hand-off contains the first next action and the risk.
+A session starts with a claimed task. It reads `state current`, writes a small scratch note under `tmp/`, updates the task with the result, runs `python tools/tools.py finish`, and writes a hand-off naming the next work and the unresolved risk. It stops only after the finish view's order-10 `check` exits 0 and the hand-off contains the first next action and the risk.

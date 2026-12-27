@@ -10,10 +10,11 @@ description of it, including this page, and **done means a check that can fail**
    [workspace concepts](docs/reference/concepts.md) as needed. If the checkout is not specialized
    yet (template defaults; see `docs/reference/optional-tools.md`), or the owner asks to configure
    or reconfigure it, follow `docs/how-to/start.md` first.
-2. Run `python tools/tools.py startup`. Read each tool step's owner README `## Start`; the kernel
-   `spec` step is described in `tools/README.md`. Carry out the steps in the ascending order
-   shown. Report a failed startup step to the owner and follow that README; do not silently skip
-   it or claim success.
+2. Run `python tools/tools.py startup`, the pre-work phase view; the
+   [Start and finish lifecycle](docs/reference/lifecycle.md) owns phase admission and the current
+   order map. Read each tool step's owner README `## Start`; the kernel `spec` step is described
+   in `tools/README.md`. Carry out the steps in the ascending order shown. Report a failed
+   startup step to the owner and follow that README; do not silently skip it or claim success.
 3. Use `.agents/skills/` when a task matches a method. A skill is self-contained; optional
    capabilities are checked in its `Before you start` section, not assumed. Enablement is not
    use; a skill may check `spec` and never enables a tool.
@@ -26,13 +27,13 @@ description of it, including this page, and **done means a check that can fail**
 - Follow the [tool output contract](docs/reference/output-contract.md): stdout is the answer,
   stderr is why there is no answer; exit 1 is a negative verdict, exit 2 means the command could
   not produce a result and exit 3 is a refusal. Read results and findings from stdout; report
-  version surfaces with the `v`-prefixed release tag (`workspace v0.7.0`). When you change CLI
+  version surfaces with the `v`-prefixed release tag (`workspace v0.8.0`). When you change CLI
   output, update its exact-output test and owner README/example in the same change.
-- Before using an area, read its owning tool's README, any `## Start` section and the views it
-  generates; `docs/reference/roles.md` and the table below map owners to areas. Optional tools may
-  be disabled; do not assume one is present, and do not create its area or a substitute. When a
-  tool owns personas or leases, read its current view before assuming, releasing or taking over;
-  a lease is not a knowledge store.
+- Before using an area, read its owning tool's README, any `## Start` section, any `## Finish`
+  section that closes work in it, and the views it generates; `docs/reference/roles.md` and the
+  table below map owners to areas. Optional tools may be disabled; do not assume one is present,
+  and do not create its area or a substitute. When a tool owns personas or leases, read its
+  current view before assuming, releasing or taking over; a lease is not a knowledge store.
 - Before changing host configuration, read `docs/reference/host-facts.md`; before making a new
   instance, read `docs/how-to/specialize.md`. A template update is an explicit, Agent-owned
   procedure in [apply a template update](docs/how-to/apply-template-update.md); `update status` is
@@ -70,8 +71,9 @@ description of it, including this page, and **done means a check that can fail**
 
 Tool order is canonical (see `docs/reference/architecture.md` and `docs/reference/roles.md`). The
 tool-owned area rows below follow it; skills and repository directories follow because they are
-not tools. Startup order is explicit command metadata, independent of this canonical order
-([ADR 0049](docs/decisions/0049-explicit-startup-order.md)).
+not tools. Startup and finish orders are explicit command metadata, independent of this
+canonical order ([ADR 0049](docs/decisions/0049-explicit-startup-order.md),
+[ADR 0050](docs/decisions/0050-two-phase-lifecycle.md)).
 
 | Area | Holds | Availability |
 |---|---|---|
@@ -105,6 +107,11 @@ Do not leave a stray file at the repository root. The root is authored-only (plu
   in `tmp/`.
 - Optional tools follow the [optional-tool policy](docs/reference/optional-tools.md); each owner
   README owns its effects and `Disable and roll back`.
+- Start and finish are two distinct generated views built from static manifest metadata plus the
+  kernel `spec` step. Finish is strictly read-only; optional-tool startup is read-only; only the
+  documented required cache-writing startup step (`update notice`) writes its disposable cache.
+  No config phase switch, footer, `spec` phase array or phase STM is added; see the
+  [Start and finish lifecycle](docs/reference/lifecycle.md).
 - Do not add a remote, write secrets, or commit and push without the owner's request.
 - English is the language of the artifact and the code. The conversation may speak another
   language; the repository does not. User-owned documents in an area whose owner README allows
@@ -112,31 +119,34 @@ Do not leave a stray file at the repository root. The root is authored-only (plu
 
 ## Finish
 
-Always run:
+1. Run `python tools/tools.py finish`, the closure gate. Read each finish step's owner README
+   `## Finish`, carry out the steps in the ascending order shown, and report a failed finish
+   step to the owner and follow that README; do not silently skip it or claim success. The
+   [Start and finish lifecycle](docs/reference/lifecycle.md) owns phase admission and the current
+   order map. The finish view includes `check` at order 10 and adds the read-only closure steps of
+   enabled optional tools; startup and finish are distinct views. A red `check` is not done: fix
+   the problems you introduced, including probe files and leftover temporary directories; if a
+   problem remains, name its path and cause.
+   If a finish step or any later action changes authored files or records after an earlier finish
+   step passed, rerun `python tools/tools.py finish` before reporting so the final closure gate
+   sees the final tree.
+2. When code or tests changed, run the affected pytest targets. Run the full parallel suite:
 
-```text
-python tools/tools.py check
-```
+   ```text
+   python -B -m pytest -q -n 8
+   ```
 
-When code or tests changed, run the affected pytest targets. Run the full parallel suite:
-
-```text
-python -B -m pytest -q -n 8
-```
-
-for shared core/kernel/host/test-harness changes (`tools/kernel.py`, `tools/lib.py`, `tools/host/`,
-`tests/support.py`, `tests/conftest.py`, `pytest.ini`), local code/test conflicts or edits, and
-before a release. CI runs the full suite; release steps and the coverage gate live in
-[Versions and releases](tools/update/README.md#versions-and-releases) and
-[tests/README.md](tests/README.md#coverage). For a template update, follow
-[apply a template update](docs/how-to/apply-template-update.md): a clean template-owned merge does
-not default to full pytest; changed tools get their targeted tests, and `check` always runs.
-
-`check` is the structural gate over the current tree. `pytest` is the reference implementation's
-behavior gate; a configured workspace that only changed config, records, docs or skills does not
-need it. If you loaded a skill this session, meet its `Done when` before reporting; name any unmet
-condition. Before reporting, run `git status --short` when the checkout is a git checkout:
-untracked entries at the repository root are stray. A red `check` is not done: fix the problems
-you introduced, including probe files and leftover temporary directories; if a problem remains,
-name its path and cause. Report in three parts: what changed, how it was verified, and what is
-left.
+   for shared core/kernel/host/test-harness changes (`tools/kernel.py`, `tools/lib.py`,
+   `tools/host/`, `tests/support.py`, `tests/conftest.py`, `pytest.ini`), local code/test
+   conflicts or edits, and before a release. CI runs the full suite; release steps and the
+   coverage gate live in [Versions and releases](tools/update/README.md#versions-and-releases)
+   and [tests/README.md](tests/README.md#coverage). For a template update, follow
+   [apply a template update](docs/how-to/apply-template-update.md): a clean template-owned merge
+   does not default to full pytest; changed tools get their targeted tests, and `check` always
+   runs.
+3. `check` is the structural gate over the current tree. `pytest` is the reference
+   implementation's behavior gate; a configured workspace that only changed config, records,
+   docs or skills does not need it. If you loaded a skill this session, meet its `Done when`
+   before reporting; name any unmet condition. Before reporting, run `git status --short` when the
+   checkout is a git checkout: untracked entries at the repository root are stray. Report in
+   three parts: what changed, how it was verified, and what is left.

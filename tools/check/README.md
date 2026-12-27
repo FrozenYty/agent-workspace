@@ -15,6 +15,17 @@ an update check. It modifies no authored file or workspace record; its ephemeral
 `host check` probe under `tmp/cache/host/` and the state write lock under `tmp/cache/state/`
 (see [Command](#command) and the [state README](../state/README.md)).
 
+## Finish
+
+`check` is finish step 10: `python tools/tools.py finish` includes
+`python tools/tools.py check` as its first step, so a finish view is never empty in this
+workspace. Run the finish view before reporting as the final closure gate over the current tree;
+read findings on stdout, report a failed finish step to the owner and follow this README, and
+name any remaining problem by path and cause. The gate remains read-only over authored files and
+records, and its documented ephemeral lock/probe mechanics are unchanged (see [Command](#command)).
+`check` does not replace the whole finish view: carry out every enabled optional tool's finish
+step in ascending order. A red `check` is not done.
+
 ## Shape
 
 ```text
@@ -40,17 +51,28 @@ tools/check/
 - every discovered tool's exported `check(ctx)` result;
 - the docs layout, page H1s, ADR numbering and supersession links;
 - docs/router navigation: `ROUTE-1` every how-to is named in the router, `ROUTE-2` the README
-  links the router, `ROUTE-4` the AGENTS Start section has a numbered step containing
-  `python tools/tools.py startup` that requires the ascending order shown;
+   links the router, `ROUTE-4` the AGENTS Start section has a numbered step containing
+   `python tools/tools.py startup` that requires the ascending order shown, and `ROUTE-5` the
+   AGENTS Finish section has a numbered step containing `python tools/tools.py finish` that
+   requires the ascending order shown;
 - the startup contract: `ROUTE-3` (workspace only; finding path `tools/handbook/tool.toml`)
-  checks that the generated startup steps include `handbook routes`; `STARTUP-1` checks the static
-  `startup_order` declarations: positive integers (not booleans), unique across tool manifests,
-  disabled optional tools and kernel-owned steps, with no required params and no required
-  session, and no `startup_order` in any `protocol.toml` command (tool.toml commands only);
-  kernel discovery rejects invalid or colliding declarations—including a dynamic
-  `extra_commands` declaration—with exit 2 before dispatch; `STARTUP-2` checks that every tool
-  declaring a startup command has a `## Start` section in its owner README and that the owner
-  document of every kernel-owned startup step (currently `tools/README.md`) has one;
+   checks that the generated startup steps include `handbook routes`; `STARTUP-1` checks the static
+   `startup_order` declarations: positive integers (not booleans), unique across tool manifests,
+   disabled optional tools and kernel-owned steps, with no required params and no required
+   session, no mutation on an optional tool's startup command, and no `startup_order` in any
+   `protocol.toml` command (tool.toml commands only); a required startup command may write only
+   documented disposable cache;
+   kernel discovery rejects invalid or colliding declarations—including a dynamic
+   `extra_commands` declaration—with exit 2 before dispatch; `STARTUP-2` checks that every tool
+   declaring a startup command has a `## Start` section in its owner README and that the owner
+   document of every kernel-owned startup step (currently `tools/README.md`) has one;
+- the finish contract: `FINISH-1` checks static `finish_order` declarations with the same
+   positive-integer, per-phase uniqueness (tool manifests, disabled optional tools and kernel
+   steps), no-required-params and no-session rules, adds that every finish command has
+   `mutates = false`, and rejects `finish_order` in protocol manifests; `FINISH-2` checks that
+   every tool declaring a finish command has a `## Finish` section in its owner README and that
+   any kernel-owned finish step's owner document has one (none currently). `AGENTS.md` Finish
+   runs the generated view and carries out its steps in ascending order;
 - Python bytecode and tool caches outside `tmp/`;
 - every tool's `protocol` posture: `none`, one root protocol, or `protocols/`;
 - protocol manifests and their paired STMs: names, states, initial/terminal, events and commands;

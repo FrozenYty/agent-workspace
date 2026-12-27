@@ -16,8 +16,9 @@ criterion, ranking, or assistant-side judgment that turns a tool on.
   does not imply content: handbook is required while its pages are owner-authored and an empty
   or absent handbook is valid; identity and memory remain the optional tools. See
   [ADR 0043](../decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md).
-- `optional` controls enablement, not ordering. Order is canonical and derived from manifests;
-  see [architecture.md](architecture.md).
+- `optional` controls enablement, not ordering. Canonical order is derived from manifests; see
+  [architecture.md](architecture.md). Start and finish order is separate explicit metadata; an
+  optional tool's phase rows appear only when the tool is enabled.
 - A tool that was never enabled contributes no commands, no area and no checks; a disabled tool
   contributes no commands and no checks while its authored data remains on disk. Nothing
   substitutes for it or copies its data elsewhere.
@@ -27,6 +28,26 @@ criterion, ranking, or assistant-side judgment that turns a tool on.
 - Enabling a tool may run commands that create empty generated areas or views. Those are not
   authored records: setup creates no task, handoff, persona, lease, page, memory entry, use,
   recall, or other user record.
+
+## Lifecycle phases
+
+The [Start and finish lifecycle](lifecycle.md) owns phase admission, the complete phase tables and
+the read-only rules. For optional tools:
+
+- An optional tool may declare read-only startup and finish steps. Enablement `Effects` must say
+  which rows it adds; the owner `## Start` and `## Finish` sections own their procedures.
+- When memory is enabled, the workspace `startup` view adds `memory list` at order 25 and the
+  `finish` view adds `memory check` at order 20. When identity is enabled, `startup` adds
+  `identity read` at order 15 and `finish` adds `identity check` at order 30. Enabling both adds
+  all four; the default template has neither. Disabling a tool removes its rows from both views.
+- Enablement is not use. The optional startup steps are read-only (`mutates = false`); all finish
+  steps are read-only (`mutates = false`). Startup never searches, uses, writes, cites, assumes,
+  releases or takes over. `memory search`, `use`, `verify`, `revise`, `retire`, `revive`, `index`
+  and `identity new`, `assume`, `release`, `takeover`, `fold` are task or administrative actions
+  and never phase steps; writing a memory or changing a lease is conditional task work, not
+  phase work. Finish is strictly read-only; optional startup must not mutate.
+- There is no footer, no config phase toggle, no `spec` phase array and no phase STM. Optional
+  phase rows follow ordinary enablement/discovery; a disabled optional tool contributes none.
 
 ## Offer and consent
 
@@ -93,7 +114,8 @@ known consequence of having no setup ledger, not silent re-offering.
 - The `## Tools` tables in [README](../../README.md), [architecture.md](architecture.md), and
   [roles.md](roles.md) list every tool in canonical order, enabled or not. `spec` and `--help`
   list only enabled tools; `startup` lists enabled tool startup steps plus the kernel `spec`
-  row. Do not use them to enumerate optional tools.
+  row, and `finish` lists enabled tool finish steps (there are no kernel finish steps today).
+  Do not use them to enumerate optional tools.
 - Each optional tool's owner `README.md` has one `## Enablement` section. The guided setup reads
   that section for Effects, Enable, Verify, and Disable and roll back.
 - The switch is `[tools.<name>].enabled` in `config.toml`; `[tools]` tables keep canonical order
@@ -114,9 +136,9 @@ with these H3 subsections in order:
 
 | Order | Heading | What belongs there | What must not appear |
 |---|---|---|---|
-| 1 | `### Effects` | Concrete change before/after: paths/area, commands, generated views, cross-tool registrations (such as a state protocol), initial empty state, persistent data, check coverage, factual limits, and what disabling leaves behind. | Benefits, recommendations, "when to enable", or the global default-off/owner-choice policy. |
+| 1 | `### Effects` | Concrete change before/after: paths/area, commands, generated views, phase rows added or removed by enablement (read-only startup/finish steps, with orders), cross-tool registrations (such as a state protocol), initial empty state, persistent data, check coverage, factual limits, and what disabling leaves behind. | Benefits, recommendations, "when to enable", or the global default-off/owner-choice policy. |
 | 2 | `### Enable` | Exact `[tools.<name>]` table with `enabled = true` and ordered steps: config edit, required folds/indexes, checks. Do not create user records. | Criteria, advice, alternatives, or a full command catalogue. |
-| 3 | `### Verify` | Copy-paste commands and the observable result that proves the state (for example `spec`, generated views, check exit codes) plus a failure signal. | "Run the checks" without an observable result, or proof based only on command success. |
+| 3 | `### Verify` | Copy-paste commands and the observable result that proves the state (for example `spec`, generated views including any enabled `startup`/`finish` rows, check exit codes) plus a failure signal. | "Run the checks" without an observable result, or proof based only on command success. |
 | 4 | `### Disable and roll back` | Exact `enabled = false` steps, post-disable folds and checks, what disappears, what remains or is ignored, disable versus deliberate data deletion, and partial or irreversible effects. | "Disabling deletes data", automatic cleanup, or a generic rollback promise. |
 | 5 | `### When disabled` (optional, last) | Only tool-specific off consequences not already covered above, such as another tool losing a registered protocol. | Global absent/off policy or a repeat of Effects. |
 
@@ -142,7 +164,8 @@ check the tool can prove.
 
 Disabling is not deletion. Disabling removes the tool's commands and protocol registration; an
 authored area and its records remain on disk, and data deletion is a separate owner decision.
-Do not auto-clean or remove areas as a side effect of changing `enabled`.
+Any read-only startup/finish rows the tool declared disappear from both generated views when it
+is disabled. Do not auto-clean or remove areas as a side effect of changing `enabled`.
 
 A tool can register protocols or records in another tool. If those records remain, disabling the
 tool can leave them unparseable. For example, enabling identity registers the state succession
@@ -155,13 +178,16 @@ exist, and setup does not promise one.
 
 1. Add `tools/<name>/tool.toml` with `optional = true`, the entry module, and `README.md`.
 2. Add `## Enablement` with the H3 contract above, linking this page. Put tool-specific facts in
-   the owner README, not in the onboarding narrative.
+   the owner README, not in the onboarding narrative. If it declares phase steps, follow the
+   lifecycle admission rules, add the owner `## Start`/`## Finish` sections, and name the
+   read-only rows in Effects and Verify; optional startup and all finish steps must be read-only.
 3. Add one row to each `## Tools` map in README, architecture, and roles (`ARCH-1` enforces
    membership, order, and required/optional claims).
 4. If the tool has settings or ID prefixes, add them to `config.toml` in canonical order
    (`ARCH-3`). If it owns an area, add a row to the `AGENTS.md` area table (manual today; no
    `area` manifest field exists).
-5. Add behavior tests when a branch can fail; run `check` and pytest.
+5. Add behavior tests when a branch can fail, including enabled and disabled `startup`/`finish`
+   rows if it declares phase steps; run `check` and pytest.
 
 The guided setup and the manual procedure do not name current optional tools or their steps; the
 maps and owner READMEs do. Adding an optional tool adds its map rows and owner README, not a
@@ -176,6 +202,10 @@ foundation tools add map rows but no `## Enablement`; a new foundation tool also
 - `ARCH-2` checks that every tool has an owner `README.md`.
 - `ARCH-3` checks `config.toml` tool and prefix-group names and order.
 - `ARCH-4` checks the optional `## Enablement` contract above.
+- `STARTUP-1` and `FINISH-1` check phase declarations, including that optional-tool startup
+  commands and every finish command are read-only; `STARTUP-2`/`FINISH-2` check the owner
+  `## Start`/`## Finish` sections; `ROUTE-4`/`ROUTE-5` check the AGENTS boot. The
+  [Start and finish lifecycle](lifecycle.md) owns admission and the current tables.
 - [ADR 0032](../decisions/0032-onboarding-is-generic-and-optional-is-owner-choice.md) records
   the onboarding policy: the owner chooses, tools own enablement, and maps/manuals/orchestration
   stay separate.

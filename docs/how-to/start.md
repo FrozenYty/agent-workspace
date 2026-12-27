@@ -16,6 +16,8 @@ the policy and reply rules before opening the conversation.
   and the kernel `spec` step in `tools/README.md`, then carry out the steps in the ascending
   order shown. Follow the handbook routes step: open the active pages whose `when` matches this
   setup work; an absent or empty handbook is valid, and setup never authors a page.
+  The [start and finish lifecycle](../reference/lifecycle.md) owns phase admission; setup closes
+  with the generated `finish` view before reporting completion.
 - Confirm this is the workspace checkout and Python 3.11 or newer is available. The startup
   steps include the baseline read-only reads (`state read`, `handbook routes`, `check`, `spec`)
   and the advisory `update notice`; also run `python tools/tools.py host check` and read its
@@ -138,7 +140,8 @@ Use read-only verification; never create a synthetic record or persona to prove 
 4. Run `python tools/tools.py handbook check`; an absent area is valid and must report no
    problem. Never create a page to make this pass.
 5. Run each enabled tool's `## Enablement` **Verify** commands and read their observable result.
-6. Run `python tools/tools.py check`; it must exit 0. Never edit generated views to make it pass.
+6. Run the finish view (`python tools/tools.py finish`); its order-10 `check` must exit 0, along
+   with any enabled optional closure checks. Never edit generated views to make it pass.
 7. For an enabled tool that owns personas or leases, confirm the owner knows the session is
    anonymous until a persona is assumed; do not create or assume one unless the owner asks
    through its lifecycle.

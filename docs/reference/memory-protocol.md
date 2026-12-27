@@ -245,12 +245,17 @@ area problems (including malformed recall/uses rows) but never prints session-sc
 
 Memory is optional. Its rules live only in memory-owned surfaces: this reference, the memory tool
 and its README, the memory-lifecycle skill and its entry reference, and memory command output.
-Other skills and `AGENTS.md` do not require memory; the aggregate check does not print recall
-notes. Therefore a review reminder appears only when an agent uses memory's own method or command:
-the memory-lifecycle skill tells the agent to run `memory check` before stopping, and
-`memory check` lists pending recalls. There is no workspace-wide enforcement; stronger reminder or
+No other skill requires the memory review method or names a memory command; `AGENTS.md` names the
+memory area only in its area map, not in the Start/Finish boot; the aggregate check does not print
+recall notes. Since [ADR 0050](../decisions/0050-two-phase-lifecycle.md), an enabled memory tool
+contributes the read-only `memory list` startup row and `memory check` finish row to the generic
+generated views; AGENTS carries out every finish step and reads its owner `## Finish`. That makes
+the review command conditionally part of the closure workflow without making memory use
+unconditional or putting the review method in another skill: the memory-lifecycle skill still owns
+search, writing, citation and tick procedure, and `memory check` lists pending recalls for the
+session. There is no automatic workspace-wide enforcement or harness hook; stronger reminder or
 automation would be a harness extension outside the template. Memory never adds itself to an
-unrelated workflow.
+unrelated workflow; its phase rows appear only when the owner enabled it and remain read-only.
 
 ## Size
 

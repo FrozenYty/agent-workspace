@@ -6,6 +6,34 @@ session currently holds it. It is not state, memory or tmp.
 Identity is optional. Enabling it does not require or create a persona; a
 session is anonymous until it assumes one.
 
+## Start
+
+`identity read` is optional-tool startup step 15 when identity is enabled: `python tools/tools.py
+startup` prints `python tools/tools.py identity read` at order 15 with this owner pointer. The
+command is read-only and prints the generated current lease view; read it before deciding
+anything. Report whether this session holds the identity, is anonymous, or another session holds
+the lease; an anonymous session and a dormant identity are valid, and do not invent a persona.
+Startup never assumes, releases or takes over an identity and never force-releases a valid lease.
+Load the [identity-lifecycle skill](../../.agents/skills/identity-lifecycle/SKILL.md) when the
+work involves creating, assuming, holding, releasing or taking over a persona; those actions
+need an explicit owner request and are task-triggered, not startup steps. A failed startup step
+is reported to the owner and followed in this README; do not skip it or claim success.
+
+## Finish
+
+`identity check` is optional-tool finish step 30 when identity is enabled: `python tools/tools.py
+finish` prints `python tools/tools.py identity check` at order 30 with this owner pointer. Before
+reporting, run the finish step `python tools/tools.py identity check` (read-only) to validate
+cards, lease entries and generated views. If this session changed a lease or persona, meet the
+[identity-lifecycle skill](../../.agents/skills/identity-lifecycle/SKILL.md) `Done when`
+conditions before reporting: regenerate and read the current lease again after a change, ensure a
+release carries a succession ID and a takeover a recorded reason, and fold views when needed.
+Those are task actions and administrative steps, not finish steps. Do not force-release a valid
+lease merely to finish and never assume, release or take over another session's identity from
+the finish step. If you only read the lease at startup and changed nothing, `identity check` is
+enough. Report a failed finish step to the owner and follow this README; do not skip it or claim
+success.
+
 ## Model
 
 ```text
@@ -136,8 +164,8 @@ overrides the window. Generated views are never hand-edited.
 | `identity takeover <ID> --reason … [--succession SUC]` | replace another session |
 | `identity history <ID>` | print one identity's raw lease entries |
 | `identity fold` | regenerate the views |
-| `identity read current\|history [--all] [--days N]` | print a view |
-| `identity check` | validate cards, entries and views |
+| `identity read current\|history [--all] [--days N]` | print a view; read-only optional-tool startup step 15 when enabled |
+| `identity check` | validate cards, entries and views; read-only optional-tool finish step 30 when enabled |
 
 `identity show <ID>` prints a lowercase aligned label block, a blank line and the card body:
 
@@ -153,6 +181,12 @@ latest succession: SUC…
 `lease` is `dormant` when no session holds the identity and `active (<session>)` otherwise;
 `latest succession` is `none` when no lease carries one. `identity check` prints the findings and
 ends with `identity check: N problem(s)` (exit 1 when any).
+
+The only phase commands are read-only `identity read` (startup step 15) and `identity check`
+(finish step 30). `new`, `assume`, `release`, `takeover` and `fold` are task actions or
+administrative mutations, never phase steps; `list`, `show` and `history` are read conveniences.
+Startup never assumes, releases or takes over a lease, and finish never mutates one. See the
+[Start and finish lifecycle](../../docs/reference/lifecycle.md).
 
 ## Succession sequence
 
@@ -179,6 +213,13 @@ See the [optional-tool policy](../../docs/reference/optional-tools.md).
 ### Effects
 
 - Adds the `identity` commands and the owner of `.agents/identity/`.
+- Adds read-only phase steps while enabled: `identity read` as startup step 15 and
+  `identity check` as finish step 30 (in ascending order, between `state read` and `handbook
+  routes` at Start, and after `check` and any enabled memory check at Finish). Enabling does not
+  run them, assume or release a lease, create a persona or take over an identity; startup only
+  reads the current lease, and finish only validates read-only. Disabling removes both rows from
+  the generated views. No footer, config phase switch or phase STM is added; see the
+  [Start and finish lifecycle](../../docs/reference/lifecycle.md).
 - Registers the state `succession` protocol: the state tool gains its commands,
   records and views. Applying or removing that registration changes the state
   views; run `state fold` when it changes and `state check` after.
@@ -188,11 +229,11 @@ See the [optional-tool policy](../../docs/reference/optional-tools.md).
   anonymous.
 - Persona cards and lease entries are authored data. `history_days` bounds the
   generated history window.
-- Disabling removes the commands and the state `succession` registration, but
-  leaves cards, lease entries and the area on disk. If `.agents/state/entries/`
-  contains any `SUC…` succession record, that record refers to a protocol that
-  is no longer registered and `state check` fails until the owner resolves it;
-  do not disable in that state without a deliberate decision.
+- Disabling removes the commands, both phase rows (startup 15 `identity read`, finish 30
+  `identity check`) and the state `succession` registration, but leaves cards, lease entries and
+  the area on disk. If `.agents/state/entries/` contains any `SUC…` succession record, that
+  record refers to a protocol that is no longer registered and `state check` fails until the
+  owner resolves it; do not disable in that state without a deliberate decision.
 
 ### Enable
 
@@ -225,6 +266,9 @@ it is not part of enablement and is used only when the owner asks.
 
 - `python tools/tools.py spec` lists the identity commands and the state
   succession commands.
+- `python tools/tools.py startup` prints `identity read` at order 15, and
+  `python tools/tools.py finish` prints `identity check` at order 30; both carry the
+  `tools/identity/README.md#start` / `#finish` owner pointers.
 - `.agents/identity/current.md` and `.agents/identity/history.md` exist;
   `python tools/tools.py identity read current` shows no active lease (the
   session is anonymous); with no cards, `python tools/tools.py identity list`
@@ -234,8 +278,9 @@ it is not part of enablement and is used only when the owner asks.
 - Before a later `identity assume`, confirm the session binding with
   `python tools/tools.py host check` and read its `session.id` row; do not create
   a synthetic record to prove it.
-- A failure signal is a missing view, a check problem, or identity/succession
-  absent from `spec` after the config edit and folds.
+- A failure signal is a missing view, a check problem, identity/succession absent from `spec`
+  after the config edit and folds, or either phase row missing from the generated views or
+  pointing at the wrong owner.
 
 ### Disable and roll back
 
@@ -255,8 +300,8 @@ records:
   ```
 
   The commands and succession registration are removed; cards, lease entries and
-  the area remain on disk unless the owner deliberately removes them. Disabling
-  never deletes them.
+  the area remain on disk unless the owner deliberately removes them; both phase rows disappear
+  from `startup` and `finish`. Disabling never deletes them.
 
 Re-enabling follows the **Enable** steps again. If any lease is active or any
 card matters for continuity, use the identity-lifecycle skill to release or

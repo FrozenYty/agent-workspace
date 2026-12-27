@@ -111,6 +111,7 @@ Every base port should be `ok`. Read the `session.id` row, not only the exit cod
 
 ```text
 python tools/tools.py startup
+python tools/tools.py finish
 python tools/tools.py spec
 python tools/tools.py state read
 python tools/tools.py handbook routes
@@ -119,12 +120,16 @@ python tools/tools.py handbook check
 python tools/tools.py check
 ```
 
-- `startup` prints the ordered startup checklist: 10 `state read`, 20 `handbook routes`, 30
-  `check`, 40 `spec`, 50 `update notice`. Read each tool step's owner README `## Start` and the
-  kernel `spec` step in `tools/README.md`, then carry out the steps in the ascending order
-  shown; report a failed step rather than skipping it.
+- `startup` prints the ordered pre-work checklist: default template 10 `state read`, 20
+  `handbook routes`, 30 `check`, 40 `spec`, 50 `update notice`. `finish` prints the closure
+  checklist: default 10 `check`. Enabled optional tools may add their own read-only rows to
+  either view; see [the lifecycle reference](../reference/lifecycle.md) and each owner README.
+  Read each step's owner README `## Start` / `## Finish` and the kernel `spec` step in
+  `tools/README.md`, carry out the steps in ascending order, and report a failed step rather
+  than skipping it.
 - `spec` must list exactly the tools and commands enabled in this workspace; it is the capability
-  inventory and carries no `startup` field. The ordered obligations are in `startup`.
+  inventory and carries no `startup`/`finish` array or order fields. The ordered obligations are
+  in the generated `startup` and `finish` views.
 - `state read` prints the current view; an empty state is valid at the start.
 - `handbook routes` prints `routes: 0` for an empty handbook (or the active routes with page
   paths and triggers); `handbook list` prints `routes: 0`; `handbook check` passes with an absent
@@ -140,9 +145,9 @@ python tools/tools.py check
 
 ## Done when
 
-- [ ] `python tools/tools.py startup` ran in ascending order; each tool step's owner README
-      `## Start` and the kernel `spec` step in `tools/README.md` were followed, and no failed
-      step was silently skipped.
+- [ ] `python tools/tools.py startup` and `python tools/tools.py finish` ran in ascending order;
+      each tool step's owner README `## Start` / `## Finish` and the kernel `spec` step in
+      `tools/README.md` were followed, and no failed step was silently skipped.
 - [ ] The host facts and chosen optional tool switches are in `config.toml`, in canonical order.
 - [ ] `host check` has no base failure, and its `session.id` row is `ok` or the limitation is
       explicitly reported.

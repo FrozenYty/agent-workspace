@@ -14,8 +14,11 @@ generated `current.md` view and any active hand-off before writing or claiming w
 Run `state read` again before acting on records that may have changed since the startup read.
 The command is read-only, takes an optional `view` value (`current` by default, or `history`) and
 `--all`, and never edits a view. A failed startup step is reported to the owner and followed in
-this README; do not skip it or claim success. The kernel's `startup` view owns the order; this
-README owns the procedure.
+this README; do not skip it or claim success. The generated `startup` view owns the order; this
+README owns the procedure. Startup is the pre-work phase; state declares no `finish_order` and
+has no finish step. `state check` runs through the aggregate `check` at finish step 10, while
+`state fold` and the protocol commands are task or administrative mutations and are never phase
+steps. See the [Start and finish lifecycle](../../docs/reference/lifecycle.md).
 
 ## Shape
 

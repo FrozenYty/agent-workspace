@@ -9,6 +9,38 @@ The protocol manifest is [protocol.toml](protocol.toml), its companion matrix is
 [`docs/reference/memory-protocol.md`](../../docs/reference/memory-protocol.md). Kinds and sources
 are registered adapter contracts, not protocols.
 
+## Start
+
+`memory list` is optional-tool startup step 25 when memory is enabled: `python tools/tools.py
+startup` prints `python tools/tools.py memory list` at order 25 with this owner pointer. The
+command is read-only and prints the generated active index (or the retired view with `--retired`);
+read the index before deriving. If `index.md` is missing, run `python tools/tools.py memory index`
+as an administrative regeneration before reading; `memory index` is not a startup step. When the
+task matches its triggers, load the [memory-lifecycle skill](../../.agents/skills/memory-lifecycle/SKILL.md):
+search before deriving, read full entries before relying on them, and use an entry only if it
+changes a decision. Startup itself performs none of that work: it neither searches, cites, writes
+nor records or ticks a recall, and it never assumes an entry is reusable. A failed startup step
+is reported to the owner and followed in this README; do not skip it or claim success.
+
+## Finish
+
+`memory check` is optional-tool finish step 20 when memory is enabled: `python tools/tools.py
+finish` prints `python tools/tools.py memory check` at order 20 with this owner pointer. Before
+running `finish` (therefore before its order-10 `check`), complete any task-triggered memory
+write, revision or verification and run `python tools/tools.py memory index` after an entry or
+citation change so the views are current. If a correction or reusable claim arose, follow the
+[memory-lifecycle skill](../../.agents/skills/memory-lifecycle/SKILL.md) to write or revise it and
+follow the skill's verification and `Done when` rules; a candidate with a re-runnable next step is
+allowed when evidence cannot be re-run. Then run the finish view and review every pending recall
+that `memory check` lists for this session. Open each listed entry in full: if it changed a
+decision, call `memory use`; if not, tick its recalled line. That citation, tick or resulting
+`memory index` writes after the order-10 `check`; rerun `python tools/tools.py finish` before
+reporting so the final closure gate validates the final tree. `memory check` only reads and
+reports; it never writes an entry, citation, recall or tick. Index regeneration is an
+administrative step, not a finish step. Report a failed finish step to the owner and follow this
+README; do not skip it or claim success. When memory work was done, meet the memory-lifecycle
+`Done when` conditions before reporting and name any unmet condition.
+
 ## Shape
 
 ```text
@@ -59,7 +91,8 @@ memory retire <entry> --reason ...
 memory revive <entry>
 ```
 
-- `list` reads the generated view; `index` regenerates both views.
+- `list` reads the generated view; it is the read-only optional-tool startup step 25 when memory
+  is enabled. `index` regenerates both views and is administrative, never a phase step.
 - `sources` prints the generated source selection tree.
 - `use` appends a citation to a verified active entry; the session must resolve through the session
   ledger. It also ticks the matching recall line in the current session's checklist, if the entry
@@ -72,9 +105,18 @@ memory revive <entry>
   prefers a body line containing every query word, then the first body line containing any query
   word, then the H1 title. A search with no matches prints `memory search: no matches`, exits 0 and
   records no recall. The search line is a locator, not evidence: always read the full entry.
-- `memory check` reports problems, never-cited verified entries, pending recalled entries for the
-  current session (`memory: recalled this session without a citation (N)`), and what `HIST` could
-  not verify, then ends with `memory check: N problem(s)`.
+  `search` requires a session and records recalled entries, so it is a task-triggered command,
+  never a phase step.
+- `memory check` is the read-only optional-tool finish step 20 when memory is enabled. It reports
+  problems, never-cited verified entries, pending recalled entries for the current session
+  (`memory: recalled this session without a citation (N)`), and what `HIST` could not verify, then
+  ends with `memory check: N problem(s)`. It writes nothing.
+
+The only phase commands are read-only `memory list` (startup step 25) and `memory check` (finish
+step 20). `search`, `use`, `verify`, `reverify`, `revise`, `retire`, `revive` and `index` are
+task-triggered or administrative and are never phase steps; `sources` is a read convenience.
+Startup never searches, cites or writes, and finish never writes automatically. See the
+[Start and finish lifecycle](../../docs/reference/lifecycle.md).
 
 ## Entry format
 
@@ -259,6 +301,12 @@ See the [optional-tool policy](../../docs/reference/optional-tools.md).
 ### Effects
 
 - Adds the `memory` commands and the owner of `.agents/memory/`.
+- Adds read-only phase steps while enabled: `memory list` as startup step 25 and `memory check`
+  as finish step 20 (in ascending order, after `handbook routes` and after `check` respectively).
+  Enabling does not run them, search, cite, write or record a recall, and never assumes an entry
+  is reusable; the phase steps are read-only reads/validation only. Disabling removes both rows
+  from the generated views. No footer, config phase switch or phase STM is added; see the
+  [Start and finish lifecycle](../../docs/reference/lifecycle.md).
 - `memory index` creates the area, the generated `index.md` and `retired.md` views, and an empty
   citation ledger (`uses.md`). Entries are authored under `.agents/memory/entries/`; the recall
   directory appears with the first recorded `memory search`.
@@ -267,10 +315,14 @@ See the [optional-tool policy](../../docs/reference/optional-tools.md).
 - `review_days` sets the review window for verified entries; `max_entry_bytes` is a safety bound
   on entry size, not a routing rule. A longer artifact belongs in docs or a skill because its
   ownership differs.
-- Disabling removes the commands but leaves the area, entries, ledger, recall checklists and
-  views on disk; they are ignored while disabled. No state protocol is registered and no other
-  tool's records change. Memory rules are owned by the memory-lifecycle skill and this tool;
-  other skills and the workspace contract do not require memory.
+- Disabling removes the commands and both phase rows (startup 25 `memory list`, finish 20
+  `memory check`) but leaves the area, entries, ledger, recall checklists and views on disk; they
+  are ignored while disabled. No state protocol is registered and no other tool's records
+  change. Memory rules are owned by the memory-lifecycle skill and this tool; other skills do not
+  require memory. When memory is enabled, the generic workspace lifecycle includes only the
+  read-only `memory list` startup row and `memory check` finish row; the workspace contract carries
+  those generated rows without naming memory in the Start/Finish boot. This is conditional phase
+  participation, not enablement becoming use.
 
 ### Enable
 
@@ -296,11 +348,15 @@ Enabling does not author an entry, use or recall checklist.
 ### Verify
 
 - `python tools/tools.py spec` lists the memory commands.
+- `python tools/tools.py startup` prints `memory list` at order 25, and
+  `python tools/tools.py finish` prints `memory check` at order 20; both carry
+  `tools/memory/README.md#start` / `#finish` owner pointers.
 - `.agents/memory/index.md`, `.agents/memory/retired.md` and `.agents/memory/uses.md` exist;
   `python tools/tools.py memory list` and `memory list --retired` succeed with no entries.
 - `python tools/tools.py memory check` and `python tools/tools.py check` exit 0.
-- A failure signal is a missing generated view or ledger, a check problem, or memory still absent
-  from `spec` after the config edit.
+- A failure signal is a missing generated view or ledger, a check problem, memory still absent
+  from `spec` after the config edit, or either phase row missing from the generated views or
+  pointing at the wrong owner.
 
 ### Disable and roll back
 
@@ -311,7 +367,8 @@ After the owner chooses to disable it, set (keeping the other settings in place)
 enabled = false
 ```
 
-Then run `python tools/tools.py check`. The kernel stops discovering the commands; entries, ledger,
-recall checklists and generated views remain on disk and are ignored. Remove the area only if the
-owner deliberately chooses to discard those records; nothing deletes it automatically. Re-enabling
-follows the **Enable** steps again.
+Then run the finish view (`python tools/tools.py finish`); its order-10 `check` must exit 0. The
+kernel stops discovering the commands; entries, ledger, recall checklists and generated views
+remain on disk and are ignored; both phase rows disappear from `startup` and `finish`. Remove the
+area only if the owner deliberately chooses to discard those records; nothing deletes it
+automatically. Re-enabling follows the **Enable** steps again and restores both rows.

@@ -25,7 +25,10 @@ not write `routes.md`. A failed validation prints the findings on stdout and end
 `handbook routes: N problem(s); nothing listed` (exit 1); regenerate stale views with
 `handbook index` when pages are valid. `routes.md` remains the generated view; `handbook routes`
 is the startup read contract. A failed startup step is reported to the owner and followed in
-this README; do not skip it or claim success.
+this README; do not skip it or claim success. Handbook declares no `finish_order` and has no
+finish step: `handbook check` runs through aggregate `check` at finish step 10, while `list` is
+a read convenience and `index`, `new`, `archive` and `restore` are task or administrative
+mutations. See the [Start and finish lifecycle](../../docs/reference/lifecycle.md).
 
 ## Shape
 

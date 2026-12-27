@@ -27,6 +27,10 @@
 > `## Start`, and `tools/update/README.md` `## Start` owns the notice response rules. The
 > statement above that the Start instruction is unchanged no longer describes the current Start
 > contract; the output contract itself is unchanged.
+>
+> Amended by [ADR 0050](0050-two-phase-lifecycle.md): the root-view documentation now covers the
+> symmetric `finish` view as well as `startup`. Streams, exit codes, event grammar, structured
+> formats and version display are unchanged.
 
 ## Context
 

@@ -71,8 +71,9 @@ those commands; the README owns the tool's contract and refusals. The exact mani
 entry exports are in [`tools/README.md`](../../tools/README.md); this page does not repeat them.
 
 `python tools/tools.py spec` renders the capability surface a caller sees and
-`python tools/tools.py startup` renders the ordered startup checklist from command metadata, so
-a tool does not maintain a second command list in prose.
+`python tools/tools.py startup` / `finish` render the ordered phase checklists from command
+metadata, so a tool does not maintain a second command list in prose. The two phases and their
+admission rules are in the [start and finish lifecycle](../reference/lifecycle.md).
 
 ## Checks have owners
 
@@ -119,7 +120,9 @@ is real: another tool must not create its files, copy its data into state, or pr
 capability exists.
 
 The `## Tools` maps list every tool, enabled or not; `spec` and `--help` list only enabled
-tools, and `startup` lists only enabled tool startup steps plus the kernel `spec` row.
+tools; `startup` lists only enabled tool startup steps plus the kernel `spec` row, and `finish`
+lists only enabled tool finish steps (there are no kernel finish steps). Optional tools may add
+read-only phase rows when enabled; the lifecycle reference owns admission.
 Optionality is not encoded in a record's name, a skill's name or a fallback
 directory.
 Each optional tool's owner README owns its effects, steps and disabling; the policy and

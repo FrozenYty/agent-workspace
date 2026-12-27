@@ -11,6 +11,12 @@
 > `handbook routes` startup step printed by the generated `startup` view, and the update-notice
 > response rules live in its owner README. Also records the withdrawal of the proposed TOML
 > field-order normalization.
+>
+> Amended by [ADR 0050](0050-two-phase-lifecycle.md): the single-ordered-view and fixed-Start
+> clauses are amended. `startup` remains the pre-work phase and the AGENTS Start boot keeps its
+> fixed three steps; the symmetric `finish` view, per-phase metadata and AGENTS Finish step now
+> complete the lifecycle. Statements below that `startup` is the only ordered contract or that
+> AGENTS has only a Start boot describe v0.7.0 history, not the current two-phase contract.
 
 ## Context
 
