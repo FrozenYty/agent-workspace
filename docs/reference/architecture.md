@@ -3,7 +3,8 @@
 This page is the stable map of the workspace: what the layers are, which tools
 exist, and where each tool's own documentation lives. It does not repeat command
 tables, card schemas or file trees; those belong to the owner document beside the
-tool. `python tools/tools.py spec` is the machine-readable source for commands and adapters.
+tool. `python tools/tools.py spec` is the machine-readable capability inventory for commands and
+adapters; `python tools/tools.py startup` is the ordered startup contract.
 
 ## Root
 
@@ -22,7 +23,7 @@ agent-workspace/
 │   └── <optional areas>/    created by their owning commands after enabling
 ├── tools/                   programs, source only
 │   ├── tools.py             process entry: resolve checkout root and call the kernel
-│   ├── kernel.py            root-bound Kernel, Context, discovery, validation, dispatch
+│   ├── kernel.py            root-bound Kernel, Context, discovery, validation, dispatch, root views
 │   ├── lib.py               pure shared record, ID and view helpers
 │   ├── host/                foundation tool
 │   ├── check/               aggregate check
@@ -48,7 +49,7 @@ and the owner READMEs.
 ```text
 host            filesystem, clock, environment, session (+ advisory lock)
 lib             pure record, ID and view helpers; session-registry helpers take the host
-kernel          root-bound Kernel/Context, discovery, manifest validation, dispatch
+kernel          root-bound Kernel/Context, discovery, manifest validation, dispatch, root views
 tools           discovered from tools/*/tool.toml (current map: the Tools table below)
 areas           handbook, state, tmp, and optional tool-owned areas (current map: the Tools table)
 ```
@@ -86,6 +87,57 @@ required or optional tool inserts it by name, and a foundation tool declares `ba
 tool's owner `README.md`; `ARCH-3` checks config table and prefix-group names and order;
 `ARCH-4` checks the `## Enablement` contract of optional tools.
 
+## Startup order and root views
+
+The kernel exposes two read-only root views in addition to tool commands:
+
+- `python tools/tools.py spec` is the **capability inventory**: enabled tools and commands,
+  params, version and root, as JSON. It carries no `startup` array and no `startup_order` field;
+  its shape is unchanged by startup order.
+- `python tools/tools.py startup` is the **sole ordered startup contract**: it takes no
+  arguments, runs no tool command or handler (discovery still imports tool modules and calls
+  their `extra_commands(ctx)`), and prints the startup steps in ascending numeric order, with
+  the order, copyable command, step summary and owner pointer. A tool command's owner is
+  `tools/<name>/README.md#start`; the kernel-owned `spec` step's owner is
+  `tools/README.md#start`. Root `--help` still lists tools only; `startup` is a view, not a
+  tool.
+
+A static `[[commands]]` entry in `tool.toml` declares `startup_order = <positive integer>`.
+Presence is the startup obligation; there is no separate startup flag. Values are unique across
+all tool manifests and kernel steps, including disabled optional tools; gaps of 10 are
+recommended. `startup_order` is allowed only on static `tool.toml` commands: a dynamic command
+from `extra_commands` or a `protocol.toml` command cannot declare it. A boolean, zero/negative
+value, required params or `requires_session = true` is rejected. Kernel discovery validates
+declarations before dispatch and exits 2 on an invalid or colliding value; `STARTUP-1` checks
+the static declaration rules, including protocol manifests and kernel-step collisions. Tools
+that load protocol commands through `lib.protocol_commands` fail in discovery first.
+
+`spec` has no manifest, so the kernel owns its startup entry in `KERNEL_STARTUP_STEPS` at order
+40, with summary "Show enabled commands for this instance." and owner
+`tools/README.md#start`. `check` is a normal root command in `tools/check/tool.toml` at order
+30. The current workspace order is:
+
+| Order | Step | Owner |
+|---:|---|---|
+| 10 | `state read` | `tools/state/README.md#start` |
+| 20 | `handbook routes` | `tools/handbook/README.md#start` |
+| 30 | `check` | `tools/check/README.md#start` |
+| 40 | `spec` | `tools/README.md#start` |
+| 50 | `update notice` | `tools/update/README.md#start` |
+
+The explicit order is not canonical tool order and not TOML key order. Every tool declaring a
+startup command has a `## Start` section in its owner README, and every kernel-owned startup
+step's owner document (currently `tools/README.md`) has one (`STARTUP-2`); the owner document
+owns the procedure and failure response. `AGENTS.md` keeps a fixed three-step boot: read the
+page and router; run `startup`, read each tool step's owner README `## Start` and the kernel
+`spec` step in `tools/README.md`, then carry out the steps in the ascending order shown; use
+skills when a task matches. `ROUTE-4` checks that the numbered AGENTS Start step contains
+`python tools/tools.py startup` and "ascending order"; `ROUTE-3` (workspace; finding path
+`tools/handbook/tool.toml`) checks that the generated startup steps include `handbook routes`.
+The decision is
+[ADR 0049](../decisions/0049-explicit-startup-order.md). TOML key order inside a table is not
+normative; only semantic arrays/tables/config order is, and no field-order rule or check exists.
+
 A tool may be a fixed engine plus discovered adapters. The adapter manifest is the extension
 point: state protocols, memory kinds and sources, and tmp kinds add capability without a kernel
 branch. The first instance of that pattern is [ADR 0003](../decisions/0003-adapter-architecture.md).
@@ -104,7 +156,7 @@ exit code, check finding and summary, label block and version surface follows th
 there is no answer, exits 0/1/2/3 mean result, negative verdict, unable to produce a result and
 refusal. The kernel writes the root prefix once; tools own their event lines; checks own
 findings and summaries; views keep their own layout. User-facing version surfaces print the
-`v`-prefixed release tag (`workspace v0.6.0`, `spec.version` `"v0.6.0"`), read through
+`v`-prefixed release tag (`workspace v0.7.0`, `spec.version` `"v0.7.0"`), read through
 `lib.root_version(path)`.
 
 ## Tools
@@ -112,8 +164,8 @@ findings and summaries; views keep their own layout. User-facing version surface
 | Tool | Responsibility | Owner document |
 |---|---|---|
 | host | Base ports: filesystem, clock, environment, session, advisory lock | [tools/host/README.md](../../tools/host/README.md) |
-| check | Aggregate check; docs, cache, protocol/STM, skill and session-registry contracts | [tools/check/README.md](../../tools/check/README.md) |
-| handbook | Required local facts, policies and files; single `handbook-page` protocol; empty is valid | [tools/handbook/README.md](../../tools/handbook/README.md) |
+| check | Aggregate check; docs, cache, protocol/STM, skill, session-registry, startup-contract and AGENTS-boot rules | [tools/check/README.md](../../tools/check/README.md) |
+| handbook | Required local facts, policies and files; single `handbook-page` protocol; `handbook routes` is the startup read; empty is valid | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | State records, protocol adapters and views; reads the session registry for references | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | update | Template release status, success-only cached notice with bounded retries and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
@@ -161,6 +213,8 @@ the harness or OS, never by `tmp` commands. See
 
 ## Cross-cutting contracts
 
+- [ADR 0049](../decisions/0049-explicit-startup-order.md) — explicit startup order, root views
+  and the AGENTS boot.
 - [AGENTS.md](../../AGENTS.md) — the session-facing workspace contract.
 - [explanation/tool-design.md](../explanation/tool-design.md) — why the tool layer
   is shaped this way.
@@ -180,7 +234,7 @@ the harness or OS, never by `tmp` commands. See
 - [docs/README.md](../README.md) — the question-based router for this directory.
 
 `python tools/tools.py check` is the green gate for a checkout; `python tools/tools.py spec` is
-the interface listing.
+the capability inventory and `python tools/tools.py startup` is the ordered startup checklist.
 `pytest` is the reference implementation's behavior gate; it normalizes a temporary copy, runs
 the root-bound kernel in-process by default, and can run on a configured checkout as well as the
 template. The small real-process contract suite keeps the entrypoint honest. See

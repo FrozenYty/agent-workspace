@@ -9,6 +9,24 @@ The tool manifest declares `protocol = "none"`; an update is not a state record.
 `VERSION` and the `sync:` commit are the durable history. A notice cache is disposable data
 under `tmp/cache/update/`.
 
+## Start
+
+`update notice` is startup step 50: run it once at Start through
+`python tools/tools.py startup`, which prints the owner pointer `tools/update/README.md#start`.
+It is a cached, advisory reminder that writes only `tmp/cache/update/notice.toml`; it never
+affects `check`, downloads snapshots or merges anything.
+
+- If it prints an update line on stdout, tell the owner and ask whether to inspect or apply it;
+  do not download or merge without the owner's decision.
+- If it prints `update: check failed ...` on stderr and exits 2, tell the owner that the update
+  check failed; do not report the checkout as up to date, and continue the task. Do not run
+  `update status` automatically; the owner can ask for details.
+- If it prints nothing and exits 0, continue the task.
+
+`update status` is the explicit live query for this procedure, not part of `check` or startup.
+The message, cache, retry and deadline behavior are specified below. A failed startup step is
+reported to the owner and followed in this README; do not skip it or claim success.
+
 ## Commands
 
 ```text
@@ -43,11 +61,11 @@ and never writes the notice cache.
 
 ### `update notice`
 
-A passive reminder for the Start step in `AGENTS.md`. It prints one stdout line only when a
-newer release is known to exist:
+A passive reminder run as startup step 50; [Start](#start) owns the response rules. It prints
+one stdout line only when a newer release is known to exist:
 
 ```text
-update: local version v0.5.0 -> v0.6.0; run `python tools/tools.py update status`
+update: local version v0.6.0 -> v0.7.0; run `python tools/tools.py update status`
 ```
 
 `(prerelease)` appears only when `to_version` is a prerelease; `->` is ASCII. Up to date, local
@@ -60,10 +78,13 @@ update: check failed (network error); will retry on next invocation; run `python
 
 The parenthesised reason is a short category: `network error`, `network timeout`, `source
 error`, `local version error`, `configuration error`. Raw git/network detail belongs to
-`update status`. A failure writes no cache and never removes or replaces an existing cache;
-the next invocation retries immediately. A transient failure is retried silently within the
-configured retry and deadline policy (see [Network attempts, retries and deadline](#network-attempts-retries-and-deadline));
-the stderr hint appears only when attempts or the shared deadline are exhausted. It never
+`update status`. A failed check writes no cache and never removes or replaces an existing cache;
+the next invocation checks again immediately. Failed network git attempts (including timeouts)
+are retried silently within the configured retry and deadline policy (see
+[Network attempts, retries and deadline](#network-attempts-retries-and-deadline)); the stderr
+hint appears after those retryable attempts or the shared deadline are exhausted.
+Configuration, local-version, missing-`git`, missing annotated release tag and clone-validation
+errors are not retried and print the stderr hint immediately on the first invocation. It never
 downloads, merges, changes `VERSION`, or writes outside its cache. `update status` is the live
 diagnostic; `update download` is the only downloader.
 
@@ -73,9 +94,9 @@ The cache is `tmp/cache/update/notice.toml`. It stores only successful check rel
 schema = 2
 source = "https://github.com/FrozenYty/agent-workspace"
 created_at = "2026-12-27T14:30:00+08:00"
-from_version = "v0.5.0"
-to_version = "v0.6.0"
-releases = ["v0.6.0"]
+from_version = "v0.6.0"
+to_version = "v0.7.0"
+releases = ["v0.7.0"]
 ```
 
 | Field | Meaning |
@@ -103,7 +124,7 @@ Reading uses the current local `VERSION`:
 - malformed, wrong-schema, other-source or legacy schema-1 cache: refresh; a future-dated cache
   is also refreshed unless it holds a known update (which prints regardless of age);
 - a failed refresh prints the stderr failure hint and exits 2; it does not overwrite the old
-  cache, and the next invocation retries immediately;
+  cache, and the next invocation checks again immediately;
 - local below latest but not an annotated upstream release: failure hint with `local version
   error`; `status` reports the detail.
 
@@ -229,7 +250,8 @@ The 360 s default equals the pre-retry download worst case (`ls-remote` 120 + tw
 disables retries; the deadline still applies. `max_retries` is a cap, not a promise of that
 many attempts: slow failures or earlier operations can consume the deadline first.
 
-When the deadline or attempts are exhausted, the command fails through the existing contract:
+When the retryable network attempts or the deadline are exhausted, the command fails through the
+existing contract:
 a deadline stop raises `network operation timed out after <N>s` (notice category `network
 timeout`); notice prints its stderr failure hint and exits 2 without writing or replacing a
 cache; status/download print stderr and exit 2; an existing download target is untouched.
@@ -249,7 +271,7 @@ There is no fallback channel, SSH auto-switch, backoff/jitter, warning line or n
   `git tag -a vX.Y.Z -m "..."`, and pushing the tag. GitHub Releases are optional and are not
   read by this tool.
 
-The template is currently `v0.6.0`.
+The template is currently `v0.7.0`.
 
 ## Merge is Agent-owned
 
@@ -259,12 +281,9 @@ and the local checkout, preserves instance-owned files, merges template-owned ch
 `sync: agent-workspace@vX.Y.Z — ...`. The complete procedure and ownership table live in
 [`docs/how-to/apply-template-update.md`](../../docs/how-to/apply-template-update.md).
 
-An ordinary session starts with the `update notice` reminder. If it prints an update, the
-owner decides whether to inspect/apply it. If it prints `update: check failed (...)` on stderr
-and exits 2, the Agent tells the owner the check failed (without claiming the checkout is up to
-date) and continues the task; it does not run `update status` automatically. For an owner
-using an AI assistant, the shortest prompt remains: "Check for a template update and apply it
-if appropriate; follow `docs/how-to/apply-template-update.md`."
+An ordinary session runs `update notice` as startup step 50; [Start](#start) above owns the
+response rules. For an owner using an AI assistant, the shortest prompt remains: "Check for a
+template update and apply it if appropriate; follow `docs/how-to/apply-template-update.md`."
 
 No merge, conflict classification, ownership automation, `apply` or `plan` command exists in
 this tool. `notice` is not an apply path.

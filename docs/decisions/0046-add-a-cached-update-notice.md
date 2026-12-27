@@ -19,6 +19,12 @@
 > `[tools.update]`; per-attempt timeouts stay per attempt. The output contract, notice cache and
 > Start reminder are unchanged. The current retry and timing contract is in ADR 0048 and
 > `tools/update/README.md`.
+>
+> Amended by [ADR 0049](0049-explicit-startup-order.md): the Start-reminder clause is amended.
+> `update notice` is now startup step 50 in the generated `startup` view, and its response rules
+> live in `tools/update/README.md` `## Start`; the statement above that the Start reminder is
+> unchanged no longer describes the current Start contract. The rest of this historical record,
+> including the notice cache and retry timing, stands.
 
 ## Context
 

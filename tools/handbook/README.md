@@ -10,6 +10,23 @@ no user content. An absent area or a handbook with zero pages is a valid empty s
 owner-authored: setup, template updates and `handbook index` never create a page, and the tool
 never invents a fact or copies one from another area. See [ADR 0043](../../docs/decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md).
 
+## Start
+
+`handbook routes` is startup step 20: run `python tools/tools.py handbook routes` at Start.
+It prints each active keyed route as `key  page_id  repo-relative page path`, then the next
+line `  when: <trigger>`, and ends with `routes: N`; an empty handbook prints `routes: 0`.
+Read the list and open each active page whose `when` applies to the work you are about to do,
+before acting. An absent or empty result means no local policy is registered; it does not mean
+the handbook is optional. Do not author a page merely to satisfy the read; handbook content is
+owner-authored.
+
+`routes` is read-only, takes no arguments and validates pages while it reads live data; it does
+not write `routes.md`. A failed validation prints the findings on stdout and ends with
+`handbook routes: N problem(s); nothing listed` (exit 1); regenerate stale views with
+`handbook index` when pages are valid. `routes.md` remains the generated view; `handbook routes`
+is the startup read contract. A failed startup step is reported to the owner and followed in
+this README; do not skip it or claim success.
+
 ## Shape
 
 ```text
@@ -70,15 +87,16 @@ it under Archived in the catalog.
 ## Empty state and the read contract
 
 - An absent `.agents/handbook/` directory, or an indexed handbook with zero pages, is valid.
-  `handbook list` prints `routes: 0`; `handbook check` and aggregate `check` exit 0.
+  `handbook list` and `handbook routes` print `routes: 0`; `handbook check` and aggregate `check`
+  exit 0.
 - `handbook index` creates the area and writes `index.md` and `routes.md`; it creates no page.
   `handbook new` creates the first page, its directory and the generated views.
 - Once `.agents/handbook/` exists, its generated views must exist and match the pages; see
   [Check](#check).
-- At session start, after `state read`, the workspace contract requires reading
-  `.agents/handbook/routes.md` when it exists. Open only the active pages whose `when` matches the
-  work about to be done; the route row carries the key, ID and trigger. An absent or empty registry
-  means no local policy is registered, not that the handbook is optional.
+- At session start, `python tools/tools.py startup` includes the `handbook routes` step (order
+  20, after `state read`). Run it and open only the active pages whose `when` matches the work
+  about to be done; each row carries the key, page ID, page path and trigger. An absent or empty
+  registry means no local policy is registered, not that the handbook is optional.
 - `index.md` and `routes.md` are generated views: read them, never hand-edit them. Run
   `handbook index` or the owning command after changing pages.
 
@@ -86,6 +104,7 @@ it under Archived in the catalog.
 
 ```text
 handbook list
+handbook routes
 handbook check
 handbook index
 handbook new --title ... [--key ... --when ...]
@@ -93,16 +112,21 @@ handbook archive <ID>
 handbook restore <ID>
 ```
 
-- `list` prints the active key registry (`key`, `id`, `title`); use `routes.md` for the trigger text.
+- `list` prints the active key registry (`key`, `id`, `title`); use `handbook routes` for the
+  page path and trigger text.
+- `routes` prints the active routes and page paths described under [Start](#start); it reads live
+  pages, writes nothing, and on validation failure prints the findings followed by
+  `handbook routes: N problem(s); nothing listed` (exit 1).
 - `index` creates the area and regenerates `index.md` and `routes.md`.
 - `new` writes a page with `status: active`; with a key and when, it registers in `routes.md`.
 - `archive` changes only `status`; the page and user files stay in place and leave the route view.
 - `restore` changes only `status`; a page with key and when registers again.
 - `new`, `archive` and `restore` print `handbook: created <repo-relative page directory>`,
   `handbook: archived <ID>` and `handbook: restored <ID>` on stdout.
-- When page validation fails, `list` and `index` print the findings on stdout and end with
-  `handbook list: N problem(s); nothing listed` or `handbook index: N problem(s); nothing written`;
-  both exit 1, `list` prints no partial table and `index` writes no view.
+- When page validation fails, `list`, `routes` and `index` print the findings on stdout and end
+  with `handbook list: N problem(s); nothing listed`, `handbook routes: N problem(s); nothing
+  listed` or `handbook index: N problem(s); nothing written`; all exit 1, `list` and `routes`
+  print no partial table and `index` writes no view.
 
 ## Check
 
@@ -129,7 +153,7 @@ not an empty handbook. Protocol and STM pairing is checked by the shared protoco
 fields, states, commands and views. [stm.md](stm.md) is its companion matrix and owns the small
 `active` ↔ `archived` transition; `tool.toml` declares `protocol = "protocol.toml"`. There is no
 review clock, evidence field, candidate state, event history or automatic expiry. `new`, `archive`
-and `restore` are protocol commands; `list`, `check` and `index` are engine commands.
+and `restore` are protocol commands; `list`, `routes`, `check` and `index` are engine commands.
 
 The page file is the record and git is its history. Archiving never moves a page or its files.
 This is deliberately smaller than state: handbook has one owner-authored page lifecycle, not

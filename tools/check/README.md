@@ -5,6 +5,16 @@ machine; it aggregates the checks exported by every tool and owns the
 repository-level contracts that no single tool owns, including the workspace
 session registry contract.
 
+## Start
+
+`check` is startup step 30: run `python tools/tools.py check` as the baseline before changing
+anything, so a pre-existing failure is not attributed to your work. Read findings on stdout;
+report a failed startup step to the owner and follow this README, and name any remaining problem
+by path and cause. A red `check` is not done at Finish either. `check` is offline and never runs
+an update check. It modifies no authored file or workspace record; its ephemeral writes are the
+`host check` probe under `tmp/cache/host/` and the state write lock under `tmp/cache/state/`
+(see [Command](#command) and the [state README](../state/README.md)).
+
 ## Shape
 
 ```text
@@ -30,8 +40,17 @@ tools/check/
 - every discovered tool's exported `check(ctx)` result;
 - the docs layout, page H1s, ADR numbering and supersession links;
 - docs/router navigation: `ROUTE-1` every how-to is named in the router, `ROUTE-2` the README
-  links the router, `ROUTE-3` the AGENTS Start section contains a numbered step that reads
-  `.agents/handbook/routes.md` as a required step before acting;
+  links the router, `ROUTE-4` the AGENTS Start section has a numbered step containing
+  `python tools/tools.py startup` that requires the ascending order shown;
+- the startup contract: `ROUTE-3` (workspace only; finding path `tools/handbook/tool.toml`)
+  checks that the generated startup steps include `handbook routes`; `STARTUP-1` checks the static
+  `startup_order` declarations: positive integers (not booleans), unique across tool manifests,
+  disabled optional tools and kernel-owned steps, with no required params and no required
+  session, and no `startup_order` in any `protocol.toml` command (tool.toml commands only);
+  kernel discovery rejects invalid or colliding declarations—including a dynamic
+  `extra_commands` declaration—with exit 2 before dispatch; `STARTUP-2` checks that every tool
+  declaring a startup command has a `## Start` section in its owner README and that the owner
+  document of every kernel-owned startup step (currently `tools/README.md`) has one;
 - Python bytecode and tool caches outside `tmp/`;
 - every tool's `protocol` posture: `none`, one root protocol, or `protocols/`;
 - protocol manifests and their paired STMs: names, states, initial/terminal, events and commands;
@@ -68,9 +87,11 @@ No arguments. Exit code:
 - `1` — at least one problem was reported.
 
 The gate does not modify authored files or records. It reads the session registry and never writes
-or locks it; the kernel writer holds the lock under `tmp/cache/kernel/`. The only write in a check
-run is the `host check` probe under `tmp/cache/host/`, removed in `finally`; a cleanup failure is
-reported as a problem. The output
+or locks it; the kernel writer holds the lock under `tmp/cache/kernel/`. The aggregate also runs
+state checks, which take state's write lock at `tmp/cache/state/state.lock` (see the
+[state README](../state/README.md)); the lock is the only state write in a check run. Besides
+that lock, the only write in a check run is the `host check` probe under `tmp/cache/host/`,
+removed in `finally`; a cleanup failure is reported as a problem. The output
 location contract is in
 [ADR 0034](../../docs/decisions/0034-tool-output-has-one-deterministic-location.md); the read-only
 ownership rule remains [ADR 0017](../../docs/decisions/0017-check-owns-repository-contracts.md).

@@ -15,23 +15,26 @@ the owner decides whether to take a pre-release or a release that needs conflict
 - `update status`, `update notice` and `update download` require `git` on `PATH` and network
   access to the configured template source; `check` remains offline. `update notice` is only a
   cached reminder and writes `tmp/cache/update/notice.toml`; it never downloads or applies.
-- A failed network git attempt (including a timeout) is retried silently within `max_retries`
-  and one shared `total_timeout_seconds` deadline for the invocation; missing `git`,
-  configuration/local-state errors and clone validation failures are immediate. A failed check
-  is reported only when attempts or the deadline run out; a deadline stop is `network operation
-  timed out after <N>s` (notice category `network timeout`).
+- Failed network git attempts (including timeouts) are retried silently within `max_retries`
+  and one shared `total_timeout_seconds` deadline for the invocation. Configuration,
+  local-version, missing-`git`, missing annotated release tag and clone-validation errors are
+  not retried and are reported on the first invocation. A failed network check is reported only
+  after those retryable attempts or the shared deadline are exhausted; a deadline stop is
+  `network operation timed out after <N>s` (notice category `network timeout`).
 - Have a clean or understood working tree. Do not start a merge over unrelated edits.
 - Run `python tools/tools.py update status`. It is read-only and tells you local and latest
   versions. Update releases may be pre-releases; compare the versions and decide whether the
   owner wants this one.
-- A Start-time `update notice` is a cached hint, not the live answer. A known update prints from
-  cache even after `notice_ttl_hours` until the local version changes; an up-to-date observation
-  may be refreshed at most that old. Failed network attempts are retried silently first; if it
-  still prints `update: check failed (...)` on stderr and exits 2, attempts or the shared
-  deadline were exhausted and the check did not complete — do not read it as up to date;
-  continue with `update status` for the live answer and raw details (stderr, exit 2) only when
-  the owner asks for details or requests this update procedure; a Start-time Agent does not run
-  it automatically.
+- The `update notice` startup step (order 50; [its owner README `## Start`](../../tools/update/README.md#start)
+  owns the response) is a cached hint, not the live answer. A known update prints from cache
+  even after `notice_ttl_hours` until the local version changes; an up-to-date observation may be
+  refreshed at most that old. Failed network attempts are retried silently first; a
+  configuration, local-version, missing-`git` or missing-annotated-release-tag error prints
+  `update: check failed (...)` on stderr and exits 2 immediately on the first invocation. If
+  retryable network attempts or the shared deadline are exhausted, it also prints that line and
+  exits 2; the check did not complete — do not read it as up to date. Continue with `update
+  status` for the live answer and raw details (stderr, exit 2) only when the owner asks for
+  details or requests this update procedure; a Start-time Agent does not run it automatically.
 - If status says `up to date` or `local version is ahead`, there is nothing to download.
 
 ## Download the snapshots
@@ -83,6 +86,43 @@ did this for handbook). Remove the legacy `[tools.<name>] enabled` block from lo
 keep the existing area, pages and files, and treat its generated views as generated and
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
+
+## Migrate v0.6 to v0.7
+
+v0.7.0 is the explicit startup-order release. It adds the generated startup view and boot
+contract, the `handbook routes` command and startup declarations on existing commands; it does
+not change configuration, state records, handbook data, caches or schemas:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of the template-owned changes
+   in `tools/`, `tests/`, `docs/`, `README.md` and `AGENTS.md`, including the startup-order
+   kernel/view, the new `handbook routes` command and `startup_order` declarations,
+   [ADR 0049](../decisions/0049-explicit-startup-order.md), the three-step AGENTS Start and the
+   owner document `## Start` sections (tool READMEs plus `tools/README.md` for `spec`). Keep
+   local `config.toml`, records, handbook pages and caches; none is migrated.
+2. **Change no configuration.** `startup_order` is command metadata in `tools/*/tool.toml`, and
+   the kernel-owned `spec` step lives in a kernel table; there is no new `[tools.*]` setting, no
+   new cache field and no config migration. Existing `[tools.update]` settings and field order
+   stay as they are.
+3. **Follow the new boot and owner READMEs.** `python tools/tools.py startup` prints the steps
+   in ascending order: 10 `state read`, 20 `handbook routes`, 30 `check`, 40 `spec`, 50
+   `update notice`. AGENTS Start keeps only the generic boot and the owner README rule;
+   `state`, `handbook`, `check` and `update` READMEs own their `## Start`, and `tools/README.md`
+   owns the kernel `spec` step's `## Start`. The update-notice response rules (ask before
+   inspecting or applying, report a failed check, never auto-run `update status`) live in the
+   update README; AGENTS keeps the generic failed-step rule. `handbook routes` is read-only and
+   reads live pages; `routes.md` remains a generated view.
+4. **Check the new surface.** `spec` is unchanged: it remains the capability inventory with no
+   `startup` array or `startup_order` field. `python tools/tools.py check` validates startup
+   declarations (`STARTUP-1`, including protocol-manifest rejection and kernel-step collisions),
+   tool and kernel-step owner `## Start` sections (`STARTUP-2`), and the AGENTS boot (`ROUTE-3`,
+   `ROUTE-4`); it must exit 0. Kernel discovery also rejects duplicate static command paths
+   within one tool. No TOML field reordering is required — key order is not normative — and no
+   record, cache or schema migration is needed.
+5. **Update the version last.** Copy `to/VERSION` (`v0.7.0`) only after the merge and gates
+   pass; `--version` and `spec.version` then report `workspace v0.7.0`.
+
+The migrations below are historical records for earlier releases; apply them in order only if
+your checkout is older than the version they start from.
 
 ## Migrate v0.5 to v0.6
 
@@ -136,7 +176,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.6.0/from tmp/cache/update/v0.6.0/to
+   git diff --no-index tmp/cache/update/v0.7.0/from tmp/cache/update/v0.7.0/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -170,7 +210,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.6.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.7.0/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -180,7 +220,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.6.0 — <change>
+   sync: agent-workspace@v0.7.0 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if

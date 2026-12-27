@@ -16,11 +16,11 @@ no area. The map lists every tool, enabled or not; `spec` lists only enabled too
 | Tool | Required? | Area | Role | Owner document |
 |---|---|---|---|---|
 | host | required (foundation) | — | Filesystem, clock, environment, session and advisory-lock ports. | [tools/host/README.md](../../tools/host/README.md) |
-| check | required (foundation) | — | Aggregates tool checks and owns the repository contracts, including the session registry; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
-| handbook | required | `.agents/handbook/` | Owner-authored local facts, policies and files, self-registered by key; routes are read at start; empty is valid. | [tools/handbook/README.md](../../tools/handbook/README.md) |
-| state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views; reads the session registry for references. | [tools/state/README.md](../../tools/state/README.md) |
+| check | required (foundation) | — | Aggregates tool checks and owns the repository contracts, including the session registry, startup declarations and the AGENTS boot; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
+| handbook | required | `.agents/handbook/` | Owner-authored local facts, policies and files, self-registered by key; routes are read at start through `handbook routes`; empty is valid. | [tools/handbook/README.md](../../tools/handbook/README.md) |
+| state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views; `state read` is startup step 10; reads the session registry for references. | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | required | `tmp/` | Managed scratch entries and tool-owned caches/probes; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
-| update | required | — | Reports template release status, prints a success-only cached notice with silent retries bounded by one shared network deadline and downloads `from`/`to` snapshots under `tmp/cache/update/`; no protocol and no merge. | [tools/update/README.md](../../tools/update/README.md) |
+| update | required | — | Reports template release status, prints a success-only cached notice as startup step 50 with silent retries bounded by one shared network deadline and downloads `from`/`to` snapshots under `tmp/cache/update/`; no protocol and no merge. | [tools/update/README.md](../../tools/update/README.md) |
 | identity | optional | `.agents/identity/` | Durable persona cards and their session lease; a session is anonymous until it assumes one. | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | optional | `.agents/memory/` | Evidence-backed reusable claims with review, citations and session recall checklists. | [tools/memory/README.md](../../tools/memory/README.md) |
 
@@ -28,6 +28,35 @@ The Role column is a map, not a manual: the owner README and the protocol refere
 shape, commands and refusals. Optional tools are off by default and are enabled only by the
 owner's explicit choice; see the [optional-tool policy](optional-tools.md). Handbook is required:
 its area may be empty or absent, and its content is always owner-authored.
+
+## Startup
+
+Startup is explicit command metadata, separate from canonical tool order. A static `[[commands]]`
+entry in `tool.toml` declares `startup_order`; presence is the startup obligation. The kernel
+validates the values (positive integers, globally unique across tool manifests, disabled
+optional tools and kernel steps) before dispatch and owns the generated read-only `startup`
+view, which is the sole ordered startup checklist. `spec` remains the capability inventory and
+has no `startup` array or `startup_order`.
+
+- **Owner READMEs** own each step's procedure and failure response through a `## Start` section
+  (`STARTUP-2`). Tool commands point to `tools/<name>/README.md#start`; the kernel-owned `spec`
+  step (order 40) points to `tools/README.md#start`; its owner document also has `## Start`.
+- **The kernel** owns the `startup` view and the kernel-owned `spec` step. `check` declares its
+  own root command as startup step 30 in `tools/check/tool.toml`.
+- **`check`** owns `STARTUP-1` (static declaration structure, uniqueness including kernel steps,
+  and no `startup_order` in protocol manifests), `STARTUP-2` (tool and kernel-step owner
+  `## Start` sections), `ROUTE-3` (workspace: the generated startup steps include `handbook
+  routes`) and `ROUTE-4` (the AGENTS Start step requires `python tools/tools.py startup` and its
+  ascending order). Invalid declarations fail kernel discovery with exit 2 for ordinary
+  dispatched commands (`--version` and `version` run before discovery).
+- **`AGENTS.md`** keeps the fixed three-step boot: read the page and router; run `startup`, read
+  each tool step's owner README `## Start` and the kernel `spec` step in `tools/README.md`, then
+  carry out the steps in ascending order; use skills when matched. Conditional procedures belong
+  in Work or the owner READMEs, not Start.
+
+Current workspace order: 10 `state read`, 20 `handbook routes`, 30 `check`, 40 `spec`, 50
+`update notice`. See [architecture](architecture.md#startup-order-and-root-views) and
+[ADR 0049](../decisions/0049-explicit-startup-order.md).
 
 ## Ownership
 

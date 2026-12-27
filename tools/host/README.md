@@ -26,6 +26,7 @@ Write probes run inside `tmp/cache/host/`, the host tool's deterministic output 
 cache directory may remain empty after a run; the probe directory itself is removed in `finally`.
 If removal fails, `host check` reports `fs.cleanup` and leaves the probe under `tmp/cache/host/`;
 `python tools/tools.py tmp cache clean host` removes it. The repository root is never used for a
-probe. This is the one ephemeral write a check may perform; it does not modify authored files or
-workspace records. The location contract is recorded in
+probe. This probe is one of the ephemeral writes a check may perform; state checks also take
+their write lock under `tmp/cache/state/` (see the [state README](../state/README.md)). A check
+never modifies authored files or workspace records. The location contract is recorded in
 [ADR 0034](../../docs/decisions/0034-tool-output-has-one-deterministic-location.md).

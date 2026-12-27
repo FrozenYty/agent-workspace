@@ -4,6 +4,12 @@
 reasoning is in [`docs/explanation/tool-design.md`](../docs/explanation/tool-design.md); this page
 is the local contract a tool change must obey.
 
+## Start
+
+`python tools/tools.py spec` is kernel startup step 40: it prints the enabled command inventory
+as JSON and does not execute a command or change the checkout. The ordered startup checklist is
+separate: `python tools/tools.py startup` (see [Startup order and view](#startup-order-and-view)).
+
 ## Shape
 
 Each tool is a directory with a manifest, an entry module and an owner page:
@@ -90,19 +96,80 @@ mutates = false
 requires_session = false
 ```
 
-`description`, `optional`, `base_order` and command params are optional. `optional = true` marks
-an optional tool; absent means required. `base_order` is a unique positive integer for foundation
-tools only. The kernel validates the manifest, builds the command tree and refuses a command with
-no handler.
-`python tools/tools.py spec` renders the same surface a caller sees; do not maintain a second
-command list.
+`description`, `optional`, `base_order`, command `startup_order` and command params are optional.
+`optional = true` marks an optional tool; absent means required. `base_order` is a unique
+positive integer for foundation tools only. Static command paths are unique within one tool's
+manifest: the kernel rejects a duplicate path in the same `tool.toml`, while different tools may
+share a path (for example a `check` subcommand). The kernel validates the manifest, builds the
+command tree and refuses a command with no handler.
+`python tools/tools.py spec` renders the capability surface a caller sees; do not maintain a
+second command list.
+
+## Startup order and view
+
+Startup order is explicit per-command metadata, not derived from canonical tool order, and there
+is no `startup = true` flag:
+
+```toml
+[[commands]]
+path = ["read"]
+summary = "Print a generated view."
+mutates = false
+requires_session = false
+startup_order = 10      # optional positive integer; presence means a startup obligation
+```
+
+- `startup_order` is allowed only on static `[[commands]]` in `tool.toml`. Presence makes the
+  command a startup obligation. It must be a positive integer, not a boolean. Values are
+  globally unique across all tool manifests and kernel-owned steps, including disabled optional
+  tools; gaps of 10 are recommended and not enforced. A collision names the conflicting owner.
+- A startup command takes no required params (optional params with defaults are allowed) and
+  must declare `requires_session = false`. `mutates` may be true only for a safe cache-writing
+  command; currently `update notice` writes only `tmp/cache/update/notice.toml`.
+- Dynamic commands from `extra_commands` cannot declare `startup_order` (kernel discovery rejects
+  them), and a `protocol.toml` command cannot declare it (protocol commands loaded through
+  `lib.protocol_commands` fail in discovery first; `STARTUP-1` also checks protocol manifests).
+  Kernel
+  discovery validates static declarations before dispatch: an invalid or colliding value makes
+  ordinary dispatched commands fail with exit 2 (`--version` and `version` are handled before
+  discovery). `STARTUP-1` also checks the static declaration rules and kernel-step collisions.
+- The kernel owns startup steps that have no manifest (`spec`, order 40, summary "Show enabled
+  commands for this instance.", owner `tools/README.md#start`) in
+  `KERNEL_STARTUP_STEPS`. `check` declares its root command at order 30 in its own manifest.
+  This README's [Start](#start) is the kernel `spec` step's owner `## Start`.
+- `python tools/tools.py startup` is the generated, read-only root view: no arguments, runs no
+  tool command or handler (discovery still imports tool modules and calls their
+  `extra_commands(ctx)`), prints the steps in ascending numeric order with order, copyable
+  command, step summary and owner pointer (`tools/<name>/README.md#start` for tool commands;
+  `tools/README.md#start` for `spec`). The summary comes from the command manifest for tool
+  steps and from `KERNEL_STARTUP_STEPS` for the kernel `spec` step. Root `--help` still lists
+  tools only; `startup` is a view, not a tool. The startup view is the sole ordered startup
+  contract.
+- `spec` remains the capability inventory and is unchanged: no `spec.startup`, and no `startup`
+  or `startup_order` field in its commands. The manifest is the source for machine consumers.
+- Current workspace order: 10 `state read`, 20 `handbook routes`, 30 `check`, 40 `spec`, 50
+  `update notice`. The sibling knowledge template uses 30 `check`, 40 `spec`, 50 `update notice`.
+- Every tool declaring a startup command must have a `## Start` section in its owner README, and
+  every kernel-owned startup step's owner document must have one (`tools/README.md#start` for
+  `spec`); `STARTUP-2` checks both. Each owner document owns the step's procedure and failure
+  response. `ROUTE-3` (workspace) checks that the generated startup steps include
+  `handbook routes` (finding path `tools/handbook/tool.toml`); `ROUTE-4` checks that the
+  numbered AGENTS Start step contains `python tools/tools.py startup` and "ascending order".
+  The AGENTS boot is fixed at three steps: tool steps use their owner README `## Start`, and
+  the kernel `spec` step is described in `tools/README.md`; conditional procedures live in Work
+  or owner READMEs.
+- TOML field order is not normative. A new field sits near its command flags where the owner
+  reads it best; only semantic arrays/tables and config order are authoritative. `[tools.update]`
+  keeps its locked field order ([ADR 0048](../docs/decisions/0048-bound-update-retries-with-an-invocation-deadline.md));
+  there is no role-order normalization, `docs/reference/toml.md` or field-order check.
+- Decision: [ADR 0049](../docs/decisions/0049-explicit-startup-order.md).
 
 ## Root version
 
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
 --version`, `python tools/tools.py version` and `spec.version` read that root file through the
 pure `lib.root_version(path)` helper and report the `v`-prefixed tag spelling: `workspace
-v0.6.0`, and `spec.version` `"v0.6.0"`, for `VERSION` `v0.6.0`. `update status` reads the same
+v0.7.0`, and `spec.version` `"v0.7.0"`, for `VERSION` `v0.7.0`. `update status` reads the same
 file and keeps the same `v` prefix. No code constant or second version file is maintained; a
 missing or invalid `VERSION` is a usage error on these surfaces. The display rule is
 [ADR 0047](../docs/decisions/0047-adopt-a-tool-output-contract.md), which amends
@@ -125,6 +192,8 @@ owner `README.md`, and `ARCH-3` checks the order of `[tools.<name>]` and `[ids.p
 `config.toml`. `ARCH-4` checks the `## Enablement` contract of optional tools. The order policy is
 recorded in
 [ADR 0031](../docs/decisions/0031-tool-order-derives-from-base-order-and-names.md).
+Canonical tool order is display/ownership order; startup order is separate explicit metadata
+([Startup order and view](#startup-order-and-view)).
 
 ## Optional tools
 
@@ -214,13 +283,16 @@ Every CLI line a tool or check prints follows the [tool output contract](../docs
 - Structured formats are not event lines: check findings keep `path: CODE message: detail`,
   check summaries end the report, label blocks use lowercase aligned keys, lists and views keep
   their own layout, JSON stays pure on stdout and a `new` command prints only its bare ID.
-- Version surfaces use the release tag with its `v` prefix (`workspace v0.6.0`,
-  `spec.version` `"v0.6.0"`).
+- Version surfaces use the release tag with its `v` prefix (`workspace v0.7.0`,
+  `spec.version` `"v0.7.0"`).
 
 `check` and `<tool> check` findings are stdout with exit 1; `update notice` reports a failed
-check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. Transient update
-attempts are retried silently within `max_retries` and one shared `total_timeout_seconds`
-deadline; the failure line appears only when attempts or the deadline are exhausted
+check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. Failed network git
+attempts (including timeouts) are retried silently within `max_retries` and one shared
+`total_timeout_seconds` deadline in each update command; the failure line appears only after
+those retryable attempts or the deadline are exhausted. Configuration, local-version,
+missing-`git`, missing annotated release tag and clone-validation errors are not retried and
+report immediately on the first invocation
 ([ADR 0048](../docs/decisions/0048-bound-update-retries-with-an-invocation-deadline.md)). New
 output follows the checklist in the contract and updates its exact-output test and owner
 README/example in the same change. The contract applies to both this template and the sibling
@@ -252,7 +324,9 @@ top-level `.cache`. See
 
 ## Adding a tool
 
-1. Create the directory, manifest, entry module and README.
+1. Create the directory, manifest, entry module and README. If the tool has a startup
+   obligation, declare a unique `startup_order` on that static command and add a `## Start`
+   section to the README.
 2. Add one handler per static command and `check(ctx)` if the tool owns area rules. Follow the
    runtime rules: take root/config/host/time from `ctx`, pass `ctx`/host into helpers, read mutable
    contracts via `ctx.root`, and define no module-level workspace state.

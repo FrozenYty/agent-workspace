@@ -70,15 +70,17 @@ The manifest declares the tool's identity, entry and command surface. The entry 
 those commands; the README owns the tool's contract and refusals. The exact manifest fields and
 entry exports are in [`tools/README.md`](../../tools/README.md); this page does not repeat them.
 
-`python tools/tools.py spec` renders the surface a caller sees, so a tool does not maintain a second command
-list in prose.
+`python tools/tools.py spec` renders the capability surface a caller sees and
+`python tools/tools.py startup` renders the ordered startup checklist from command metadata, so
+a tool does not maintain a second command list in prose.
 
 ## Checks have owners
 
-A tool owns the rules of its own area. Its check is read-only and returns problems, not prose; an
-ephemeral probe under `tmp/cache/<tool>/` is the only write, and the tool removes it before
-returning. The check tool aggregates those results through `Context.check_all()`; one broken tool
-check becomes a reported `CHECK-1`/`CHECK-2` problem instead of hiding every later check.
+A tool owns the rules of its own area. Its check is read-only and returns problems, not prose;
+any write is ephemeral under `tmp/cache/<tool>/` — a probe that the tool removes before
+returning, or a documented write lock such as state's. The check tool aggregates those results
+through `Context.check_all()`; one broken tool check becomes a reported `CHECK-1`/`CHECK-2`
+problem instead of hiding every later check.
 
 Repository-level contracts that no single tool owns live under `tools/check/checks/`: docs layout,
 caches, relative links, STM declarations and skill packages. They run over the tree, not over a
@@ -117,15 +119,17 @@ is real: another tool must not create its files, copy its data into state, or pr
 capability exists.
 
 The `## Tools` maps list every tool, enabled or not; `spec` and `--help` list only enabled
-tools. Optionality is not encoded in a record's name, a skill's name or a fallback directory.
+tools, and `startup` lists only enabled tool startup steps plus the kernel `spec` row.
+Optionality is not encoded in a record's name, a skill's name or a fallback
+directory.
 Each optional tool's owner README owns its effects, steps and disabling; the policy and
 `## Enablement` contract are in
 [`optional-tools.md`](../reference/optional-tools.md).
 
 Handbook is deliberately not in that set. It is the only durable home for owner-authored local
 facts, policies and reference files, so the capability is always available; its empty state is
-valid and setup never creates a page. The required read step in `AGENTS.md` is what turns its
-generated routes into an operative contract. See
+valid and setup never creates a page. The `handbook routes` startup step, printed by the
+kernel's generated `startup` view, is what turns its routes into an operative contract. See
 [ADR 0043](../decisions/0043-handbook-is-required-and-its-routes-are-read-before-work.md).
 
 ## What does not belong here

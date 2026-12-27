@@ -12,16 +12,19 @@ the policy and reply rules before opening the conversation.
 - Read `../../AGENTS.md`, `../../README.md`, [roles.md](../reference/roles.md),
   [optional-tools.md](../reference/optional-tools.md), and [specialize.md](specialize.md).
   Use the [docs router](../README.md) when the owner asks about a topic whose owner is not
-  obvious. When `.agents/handbook/routes.md` exists, read it and open the active pages whose
-  `when` matches this setup work; an absent or empty handbook is valid, and setup never authors a
-  page.
-- Confirm this is the workspace checkout and Python 3.11 or newer is available. Run the baseline
-  read-only checks:
-  `python tools/tools.py check`, `python tools/tools.py host check`,
-  `python tools/tools.py spec`, and `python tools/tools.py state read`.
-- Do not change any file yet. If this is a git checkout, inspect `git status`; if it shows local
-  changes, do not overwrite files the owner is editing, and report a conflicting `config.toml`
-  before proceeding. A plain copy without `.git` is also valid.
+  obvious. Run `python tools/tools.py startup`, read each tool step's owner README `## Start`
+  and the kernel `spec` step in `tools/README.md`, then carry out the steps in the ascending
+  order shown. Follow the handbook routes step: open the active pages whose `when` matches this
+  setup work; an absent or empty handbook is valid, and setup never authors a page.
+- Confirm this is the workspace checkout and Python 3.11 or newer is available. The startup
+  steps include the baseline read-only reads (`state read`, `handbook routes`, `check`, `spec`)
+  and the advisory `update notice`; also run `python tools/tools.py host check` and read its
+  `session.id` row. Report a failed startup step to its owner and follow that README; do not
+  silently skip it or claim success.
+- Do not change any authored file yet; the startup steps may write only their documented
+  disposable output under `tmp/cache/`. If this is a git checkout, inspect `git status`; if it
+  shows local changes, do not overwrite files the owner is editing, and report a conflicting
+  `config.toml` before proceeding. A plain copy without `.git` is also valid.
 - If the checkout is already specialized and the owner did not ask to reconfigure, stop: setup
   is not re-offered automatically. Use the read-only specialization heuristic in
   [optional-tools.md](../reference/optional-tools.md) (template defaults plus enabled tools and

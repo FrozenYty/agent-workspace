@@ -6,6 +6,17 @@ session references; it is not a state area. State owns no decisions, no memory, 
 Records are append-only and are never deleted; git is the audit trail; every tracked file is
 English.
 
+## Start
+
+`state read` is startup step 10: run `python tools/tools.py state read` at Start. Read the
+generated `current.md` view and any active hand-off before writing or claiming work; the
+[handoff protocol](protocols/handoff/README.md) owns the four-question continuation contract.
+Run `state read` again before acting on records that may have changed since the startup read.
+The command is read-only, takes an optional `view` value (`current` by default, or `history`) and
+`--all`, and never edits a view. A failed startup step is reported to the owner and followed in
+this README; do not skip it or claim success. The kernel's `startup` view owns the order; this
+README owns the procedure.
+
 ## Shape
 
     tools/state/

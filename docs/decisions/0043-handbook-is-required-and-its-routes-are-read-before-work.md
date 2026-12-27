@@ -5,6 +5,14 @@
 - **Supersedes:** 0019 (optional-tool status)
 - **Superseded by:** —
 
+> Amended by [ADR 0049](0049-explicit-startup-order.md): the Start-step and `ROUTE-3` mechanics
+> below are replaced by explicit startup order and the generated `startup` view. Routes are read
+> through the `handbook routes` startup step (order 20); AGENTS keeps a fixed three-step boot
+> that runs `python tools/tools.py startup` and follows each step's owner README; `ROUTE-3`
+> checks that the generated startup steps include `handbook routes`. The required-read and
+> owner-authored handbook rules stand; only the historical AGENTS route-step mechanics are
+> amended.
+
 ## Context
 
 ADR 0019 introduced handbook as an optional, self-registering home for user-owned local facts,

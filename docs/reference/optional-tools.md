@@ -92,7 +92,8 @@ known consequence of having no setup ledger, not silent re-offering.
 
 - The `## Tools` tables in [README](../../README.md), [architecture.md](architecture.md), and
   [roles.md](roles.md) list every tool in canonical order, enabled or not. `spec` and `--help`
-  list only enabled tools; do not use them to enumerate optional tools.
+  list only enabled tools; `startup` lists enabled tool startup steps plus the kernel `spec`
+  row. Do not use them to enumerate optional tools.
 - Each optional tool's owner `README.md` has one `## Enablement` section. The guided setup reads
   that section for Effects, Enable, Verify, and Disable and roll back.
 - The switch is `[tools.<name>].enabled` in `config.toml`; `[tools]` tables keep canonical order

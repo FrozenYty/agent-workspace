@@ -35,7 +35,7 @@ Every one-line event message (success, no-op, notice, failure, refusal) uses:
   notice:`). The kernel writes the root command (`workspace:`, `knowledge:`) only once in its
   own error wrapper. A tool must never include the root prefix itself.
 - **event** starts lowercase: a past-tense verb (`verified`, `downloaded`, `check failed`) or
-  a state clause (`local version v0.6.0 is up to date`). Runtime IDs/values stay verbatim.
+  a state clause (`local version v0.7.0 is up to date`). Runtime IDs/values stay verbatim.
 - **qualifier** (reason, state, count) is parenthesised: `check failed (network error)`,
   `(prerelease)`, `N problem(s)`. Do not chain a second prose colon.
 - **next step**: at most one `; <do this>` clause. Commands in backticks.
@@ -46,9 +46,9 @@ Examples:
 
 ```text
 memory: verified entry-name
-update: local version v0.5.0 -> v0.6.0; run `python tools/tools.py update status`
+update: local version v0.6.0 -> v0.7.0; run `python tools/tools.py update status`
 update: check failed (network error); will retry on next invocation; run `python tools/tools.py update status` for details
-update: local version v0.6.0 is up to date; nothing to download
+update: local version v0.7.0 is up to date; nothing to download
 ```
 
 Failure hint reasons are short categories: `network error`, `network timeout`, `source
@@ -70,8 +70,42 @@ details belong to `update status` (stderr, exit 2).
 - **Lists/tables**: one record per line; header/row layout owned by the command. Empty is a
   normal result: either empty output or a stable `<tool>: <state>` line such as `library:
   empty`, exit 0.
-- **Views/documents**: `state read`, generated catalog/history Markdown, help, `--help`, `spec`
-  JSON and `search --json` keep their own schemas. Their Markdown may use `—`, `·` and `→`.
+- **Views/documents**: `state read`, `startup`, generated catalog/history Markdown, help,
+  `--help`, `spec` JSON and `search --json` keep their own schemas. Their Markdown may use `—`,
+  `·` and `→`.
+- **Startup view**: `python tools/tools.py startup` is a read-only root view, not a tool command
+  and not an event line. It takes no arguments, runs no tool command or handler, and prints the
+  steps in ascending numeric `startup_order` with the command, its step summary (manifest
+  command summary or kernel-table summary) and its owner pointer. The exact workspace output
+  is:
+
+  ```text
+  startup — run these steps in ascending order
+
+    10  python tools/tools.py state read
+        Print a generated view.
+        owner: tools/state/README.md#start
+
+    20  python tools/tools.py handbook routes
+        Print active routes, page paths and their triggers.
+        owner: tools/handbook/README.md#start
+
+    30  python tools/tools.py check
+        Run every check.
+        owner: tools/check/README.md#start
+
+    40  python tools/tools.py spec
+        Show enabled commands for this instance.
+        owner: tools/README.md#start
+
+    50  python tools/tools.py update notice
+        Print a cached notice when a newer template release is available.
+        owner: tools/update/README.md#start
+  ```
+
+  The knowledge template prints only its `check` (30), `spec` (40) and `update notice` (50) rows
+  in the same layout. `spec` is unchanged: it remains the capability inventory and adds no
+  `startup` array or `startup_order` field. Adding the view changes no event line.
 - **Machine seams**: a command whose product is a new ID (`new`) prints only that bare ID;
   JSON output is stdout with no prose; human-readable lines remain the default.
 - **Batch raw detail**: `figures build` may print raw generator output after its per-item event
@@ -87,7 +121,7 @@ and should be one line without a trailing period. Runtime values quoted in error
 ## 5. Version display
 
 User-facing version surfaces always use the release-tag spelling with `v`: `workspace
-v0.6.0`, `knowledge v0.9.0`, `spec.version` `"v0.6.0"`/`"v0.9.0"`. `VERSION`, annotated tags
+v0.7.0`, `knowledge v0.10.0`, `spec.version` `"v0.7.0"`/`"v0.10.0"`. `VERSION`, annotated tags
 and `update status` keep the same `v` prefix. `lib.root_version(path)` is the one reader;
 there is no bare-SemVer display variant.
 

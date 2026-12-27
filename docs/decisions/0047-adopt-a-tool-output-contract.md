@@ -21,6 +21,12 @@
 > Amended by [ADR 0048](0048-bound-update-retries-with-an-invocation-deadline.md): update network
 > retry and invocation-deadline timing/config are added (`max_retries`, `total_timeout_seconds`).
 > The output contract, notice cache, commands and Start instruction are unchanged.
+>
+> Amended by [ADR 0049](0049-explicit-startup-order.md): the Start-instruction clause is amended.
+> AGENTS Start now runs the generated `startup` view; tool steps use their owner README
+> `## Start`, and `tools/update/README.md` `## Start` owns the notice response rules. The
+> statement above that the Start instruction is unchanged no longer describes the current Start
+> contract; the output contract itself is unchanged.
 
 ## Context
 

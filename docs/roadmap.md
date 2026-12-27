@@ -6,6 +6,11 @@ is in `decisions/`.
 
 ## Now
 
+- Keep startup explicit and machine-readable (v0.7.0): `startup_order` on static manifest
+  commands, the kernel-owned `spec` step at 40, and the generated `startup` view as the only
+  ordered startup contract. `spec` stays the capability inventory and AGENTS keeps the fixed
+  three-step boot; a new startup obligation declares a unique order and an owner README
+  `## Start` ([ADR 0049](decisions/0049-explicit-startup-order.md)).
 - Keep the [tool output contract](reference/output-contract.md) and the `v`-prefixed version
   display introduced in v0.5.0 as the interface: every new CLI line follows the contract,
   updates its exact-output test and owner README example, and keeps `check` green at the 75%
@@ -20,6 +25,9 @@ is in `decisions/`.
 
 ## Next
 
+- Exercise the startup view and owner README `## Start` sections in real sessions; decide whether
+  the explicit 10-gap order values need tuning, or a real dependency between startup steps
+  warrants a narrow declared edge.
 - Exercise the retry/deadline settings and the success-only `update notice` in real sessions;
   decide whether the default `max_retries = 1`, the 360 s `total_timeout_seconds` ceiling or
   failure reporting needs tuning, whether another attempt or a fallback channel is justified,

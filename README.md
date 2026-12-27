@@ -34,7 +34,7 @@ and a refusal.
 |---|---|
 | A new owner with an AI assistant | Copy the [prompt below](#start-with-your-ai-assistant) into your assistant. It reads `AGENTS.md`, checks the checkout, explains the tools and offers optional tools one at a time. |
 | An owner who wants to inspect or configure manually | Follow [specialize this checkout](docs/how-to/specialize.md), then run `python tools/tools.py check`. |
-| Returning to a specialized checkout to look for a newer template | A session starts with the cached `update notice` reminder; run `python tools/tools.py update status` for the live answer, then follow [apply a template update](docs/how-to/apply-template-update.md) if an update exists. |
+| Returning to a specialized checkout to look for a newer template | A session starts with the generated `startup` checklist, whose `update notice` step is the cached reminder; run `python tools/tools.py update status` for the live answer, then follow [apply a template update](docs/how-to/apply-template-update.md) if an update exists. |
 | Looking up a word, a rule or an owner | Start at the [docs router](docs/README.md) or [workspace concepts](docs/reference/concepts.md); [roles.md](docs/reference/roles.md) maps tools and owners. |
 | Maintaining the template itself | Use the [docs router](docs/README.md), [architecture](docs/reference/architecture.md), [update release contract](tools/update/README.md) and [decisions](docs/decisions/). |
 
@@ -45,11 +45,16 @@ other required tools by name, then optional tools by name. The same order is use
 `--help`, this table, and the other `## Tools` maps; a new required or optional tool inserts by
 name. The table is the map; each owner README is the manual.
 
+Startup order is separate explicit command metadata (`startup_order` in `tool.toml`); the
+generated `python tools/tools.py startup` view prints the ordered checklist and each step's
+owner README. Canonical tool order does not imply or change it. See
+[startup order](docs/decisions/0049-explicit-startup-order.md).
+
 | Tool | Required? | Area | What it is for |
 |---|---|---|---|
 | host | required (foundation) | — | filesystem, clock, session and advisory-lock ports |
 | check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols, skills and the session registry |
-| handbook | required | `.agents/handbook/` | local facts, policies and files, self-registered by key; routes are read at start; empty is valid |
+| handbook | required | `.agents/handbook/` | local facts, policies and files, self-registered by key; routes are read at start via `handbook routes`; empty is valid |
 | state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views; reads the session registry for references |
 | tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
 | update | required | — | template release status, success-only cached notice with bounded retries, and snapshot downloads under `tmp/cache/update`; never merges |
@@ -92,6 +97,7 @@ history). There is no installed command or launcher; use the entry directly:
 
 ```text
 python tools/tools.py host check
+python tools/tools.py startup
 python tools/tools.py spec
 python tools/tools.py state read
 python tools/tools.py check
@@ -100,10 +106,14 @@ python tools/tools.py update notice
 ```
 
 `host check` shows the workspace ports and whether the session variable resolves; read its
-`session.id` row, not just the exit code. `spec` lists the tools and commands enabled in this
-instance. `check` is the structural gate. `python tools/tools.py --version` prints the release
-tag, for example `workspace v0.6.0`, and `spec.version` uses the same `v`-prefixed spelling. For
-the manual setup steps (host facts, optional tools, verification), follow
+`session.id` row, not just the exit code. `startup` prints the ordered startup checklist — each
+step's numeric order, command, step summary and owner pointer — and runs no tool command or
+handler; read each tool step's owner README `## Start` and the kernel `spec` step in
+`tools/README.md`, then carry out the steps in ascending order. `spec` lists the tools and
+commands enabled in this instance; it remains the capability inventory and carries no `startup`
+field. `check` is the structural gate. `python tools/tools.py --version` prints the
+release tag, for example `workspace v0.7.0`, and `spec.version` uses the same `v`-prefixed
+spelling. For the manual setup steps (host facts, optional tools, verification), follow
 [specialize.md](docs/how-to/specialize.md). The examples use `python tools/tools.py`;
 `workspace` is an internal identifier generated views print, not a command to run. Python
 bytecode is never written by the tools; workspace runtime scratch lives in `tmp/`, and
@@ -111,20 +121,24 @@ tool-owned caches and probes live under `tmp/cache/<tool>/`. Harness-owned runti
 outside the workspace. The repository root is authored-only: nothing generated belongs there.
 
 `update status` is an explicit, read-only network query about template releases; it is not part
-of `check`. `update notice` is the cached reminder run at Start: it writes only
+of `check`. `update notice` is the cached reminder run as startup step 50: it writes only
 `tmp/cache/update/notice.toml` and caches successful observations. A known update prints on
 stdout (`update: local version ... -> ...`); an up-to-date or disabled notice is silent exit 0.
 A check that cannot complete prints one `update: check failed (...)` line on stderr and exits 2
 without writing or overwriting the cache; tell the owner and do not treat the checkout as up to
-date. The notice never changes `VERSION` or applies anything. `update download` writes only
-`tmp/cache/update/`; the template source is `[tools.update].source` in `config.toml` (the public
+date. The notice never changes `VERSION` or applies anything. The
+[update owner README](tools/update/README.md#start) owns the response rules. `update download`
+writes only `tmp/cache/update/`; the template source is `[tools.update].source` in `config.toml`
+(the public
 template by default, change it for a fork). Notice TTL, per-attempt timeouts, retry count and the
 total network deadline are explicit `[tools.update]` settings: each network operation gets
 `max_retries` extra attempts (default 1; 0 disables them) after a silent 1 s pause, and one
 `total_timeout_seconds` ceiling (default 360) covers all network work in a single `notice`,
-`status` or `download` invocation. A failed network git attempt, including a timeout, is
-retryable; missing `git`, configuration/local-state errors and clone validation failures are
-immediate. A failed check reports only after attempts or the deadline are exhausted. See
+`status` or `download` invocation. Failed network git attempts, including timeouts, are retried
+silently within `max_retries` and the shared `total_timeout_seconds` deadline; configuration,
+local-version, missing-`git`, missing annotated release tag and clone-validation errors are
+immediate on the first invocation. A failed network check reports its failure line only after
+those retryable attempts or the shared deadline are exhausted. See
 [ADR 0048](docs/decisions/0048-bound-update-retries-with-an-invocation-deadline.md). An Agent
 merges updates; see [apply a template update](docs/how-to/apply-template-update.md).
 
@@ -145,6 +159,8 @@ appropriate; follow `docs/how-to/apply-template-update.md`."
 
 - [Docs router](docs/README.md) — find the page for the question you have.
 - [Workspace concepts](docs/reference/concepts.md) — one-line map of the workspace vocabulary.
+- [Startup order and view](docs/decisions/0049-explicit-startup-order.md) — why a session starts
+  with the explicit, generated checklist instead of an AGENTS runbook.
 - [Tool output contract](docs/reference/output-contract.md) — streams, exit codes, event grammar,
   structured formats and version display.
 - [Tools, areas and roles](docs/reference/roles.md) — the ownership map and boundaries.

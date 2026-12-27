@@ -90,8 +90,9 @@ is no use-case criterion, no required rationale and no assistant-side selection:
 Handbook is not in this optional set. It is required and always available; it has no
 `[tools.handbook]` enablement block. Its content is owner-authored: starting with no area or zero
 pages is valid, and setup never creates a page or runs `handbook new` to prove the tool exists.
-To use the handbook later, read its `routes.md` at start and author a page when the owner has a
-durable local fact, policy or reference file.
+To use the handbook later, run `python tools/tools.py handbook routes` (startup step 20) to see
+the active routes and page paths, and author a page when the owner has a durable local fact,
+policy or reference file.
 
 ## Verify the host
 
@@ -109,16 +110,24 @@ Every base port should be `ok`. Read the `session.id` row, not only the exit cod
 ## Verify the workspace
 
 ```text
+python tools/tools.py startup
 python tools/tools.py spec
 python tools/tools.py state read
+python tools/tools.py handbook routes
 python tools/tools.py handbook list
 python tools/tools.py handbook check
 python tools/tools.py check
 ```
 
-- `spec` must list exactly the tools and commands enabled in this workspace.
+- `startup` prints the ordered startup checklist: 10 `state read`, 20 `handbook routes`, 30
+  `check`, 40 `spec`, 50 `update notice`. Read each tool step's owner README `## Start` and the
+  kernel `spec` step in `tools/README.md`, then carry out the steps in the ascending order
+  shown; report a failed step rather than skipping it.
+- `spec` must list exactly the tools and commands enabled in this workspace; it is the capability
+  inventory and carries no `startup` field. The ordered obligations are in `startup`.
 - `state read` prints the current view; an empty state is valid at the start.
-- `handbook list` prints `routes: 0` for an empty handbook; `handbook check` passes with an absent
+- `handbook routes` prints `routes: 0` for an empty handbook (or the active routes with page
+  paths and triggers); `handbook list` prints `routes: 0`; `handbook check` passes with an absent
   area or zero pages. Do not author a page merely to make verification look populated.
 - Run the `Verify` commands in each enabled tool's `## Enablement` and read their observable
   result.
@@ -131,6 +140,9 @@ python tools/tools.py check
 
 ## Done when
 
+- [ ] `python tools/tools.py startup` ran in ascending order; each tool step's owner README
+      `## Start` and the kernel `spec` step in `tools/README.md` were followed, and no failed
+      step was silently skipped.
 - [ ] The host facts and chosen optional tool switches are in `config.toml`, in canonical order.
 - [ ] `host check` has no base failure, and its `session.id` row is `ok` or the limitation is
       explicitly reported.
