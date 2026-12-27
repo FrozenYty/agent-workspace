@@ -193,7 +193,7 @@ contacts the network, inspects tags or touches either cache.
   `git tag -a vX.Y.Z -m "..."`, and pushing the tag. GitHub Releases are optional and are not
   read by this tool.
 
-The template is currently `v0.3.0`.
+The template is currently `v0.4.0`.
 
 ## Merge is Agent-owned
 
