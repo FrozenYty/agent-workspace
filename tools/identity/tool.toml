@@ -53,6 +53,7 @@ path = ["read"]
 summary = "Print a generated lease view."
 mutates = false
 requires_session = false
+startup_order = 15
 [[commands.params]]
 name = "view"
 kind = "value"
@@ -72,3 +73,4 @@ path = ["check"]
 summary = "Validate cards, lease entries and generated views."
 mutates = false
 requires_session = false
+finish_order = 30

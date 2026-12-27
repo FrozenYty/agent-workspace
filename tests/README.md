@@ -32,8 +32,8 @@ The full parallel run takes tens of seconds on the implementation host; the base
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
 results and is useful when debugging one failure. On the implementation host the current run
-(299 passed, 1 skipped) took 39.44 s in a warm run; the coverage run took 47.99 s at
-85.65% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
+(323 passed, 1 skipped) took 47.38 s in a warm run; the coverage run took 61.01 s at
+85.75% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
 larger fixture rebuilds; a cold first run can be longer. On a 32-thread host `-n auto`
 oversubscribed and was slower; `-n 8` is the local recommendation. CI uses `-n auto` for its
 smaller runners.
@@ -125,7 +125,7 @@ Within `tests/integration/`, the subject is grouped by what the behavior is abou
 
 ```text
 tools/<tool>/         one tool's behavior
-kernel/               kernel's public behavior, startup view, process contract and root isolation
+kernel/               kernel's public behavior, startup/finish views, process contract and root isolation
 instance/             one configured workspace: gating, ledger, spec
 workflows/            behavior that spans tools, such as an optional-tool combination
 ```
@@ -136,29 +136,32 @@ A new tool gets `tests/integration/tools/<tool>/`. A new multi-tool workflow get
 
 `tests/integration/kernel/test_process_contract.py` is the real-process suite: actual entry,
 `--version` without tools, cwd independence, session environment, exit codes/stdio and a
-representative in-process/real parity matrix (success and failure, including resulting files).
+representative in-process/real parity matrix (success and failure, including resulting files);
+`startup` and `finish` are part of the read-only success parity set.
 `tests/integration/kernel/test_runtime_isolation.py` proves two roots do not share configuration
 or data, world changes are visible on the next invocation and session/env overlays do not leak.
 
-`tests/integration/kernel/test_startup.py` covers the explicit startup contract and generated
-view: the exact workspace checklist, ascending numeric order from `startup_order` rather than
-canonical tool order, `startup`/`startup_order` absent from `spec` and root `--help`, invalid
-declarations failing kernel discovery with exit 2 (zero or boolean values, duplicate
-and kernel-`spec` collisions, required params, session requirement, dynamic command
-declarations, tmp-kind command specs and protocol-manifest declarations), duplicate static command paths rejected
-within one tool, disabled optional orders validated but excluded, enabled optional orders
-inserted, the kernel `spec` row shown when no tool declares a startup step, and argument
-refusal. `tests/integration/tools/handbook/test_handbook.py` covers the read-only `handbook
-routes` view: active routes with page paths and triggers, empty-handbook no-op, argument refusal
-and validation findings with no partial listing.
-`tests/integration/tools/check/test_docs_navigation.py` covers `ROUTE-4` (a numbered AGENTS
-Start step containing the literal `python tools/tools.py startup` and requiring its ascending
-order) and `ROUTE-3` (the generated startup steps include `handbook routes`, reported at
-`tools/handbook/tool.toml`); `test_onboarding.py` covers the startup view in AGENTS and the
-handbook owner pointer; `test_architecture.py` covers `STARTUP-1` seeing the kernel step and
-rejecting protocol-manifest declarations, plus the owner README `STARTUP-2` failure. Aggregate
-`check` runs both `STARTUP-1` and `STARTUP-2`, including the kernel-step owner document's
-`## Start`.
+`tests/integration/kernel/test_startup.py` covers both lifecycle contracts and generated views:
+the exact workspace startup and finish checklists, enabled identity/memory phase rows,
+ascending numeric order from `startup_order`/`finish_order` rather than canonical tool order,
+both views and their order fields absent from `spec` and root `--help`, invalid declarations
+failing kernel discovery with exit 2 (zero, negative or boolean values, phase collisions,
+required params, session requirement, forbidden finish or optional-startup mutations, dynamic
+command declarations, tmp-kind command specs and protocol-manifest declarations), duplicate
+static command paths rejected within one tool, disabled optional orders validated but excluded,
+enabled optional orders inserted, the kernel `spec` row shown when no tool declares a startup
+step, argument refusal, FINISH-2/ROUTE-5 regressions and the rerun-after-write wording.
+`tests/integration/tools/handbook/test_handbook.py` covers the read-only `handbook routes`
+view: active routes with page paths and triggers, empty-handbook no-op, argument refusal and
+validation findings with no partial listing. `tests/integration/tools/check/test_docs_navigation.py`
+covers `ROUTE-4` (a numbered AGENTS Start step containing the literal
+`python tools/tools.py startup` and requiring its ascending order) and `ROUTE-3` (the generated
+startup steps include `handbook routes`, reported at `tools/handbook/tool.toml`);
+`test_onboarding.py` covers the startup view in AGENTS and the handbook owner pointer;
+`test_architecture.py` covers `STARTUP-1`/`FINISH-1` seeing kernel-step collisions and rejecting
+protocol-manifest and forbidden-mutation declarations, plus the `STARTUP-2`/`FINISH-2` owner
+README failures. Aggregate `check` runs both phase families, including the kernel-step owner
+document's `## Start`.
 
 `tests/integration/tools/update/test_update.py` also covers the update notice: notice output and
 the success-only schema-2 cache, fresh-cache reads, local-version transitions, prerelease

@@ -517,3 +517,96 @@ def test_kernel_startup_owner_requires_a_start_section(workspace):
     result = _check(workspace)
     assert result.returncode == 1
     assert "tools/README.md: STARTUP-2" in result.stdout
+
+
+def _finish_problems(workspace: Path) -> list[str]:
+    import importlib.util
+    import sys
+    import tomllib
+    from types import SimpleNamespace
+
+    tools_dir = workspace / "tools"
+    if str(tools_dir) not in sys.path:
+        sys.path.insert(0, str(tools_dir))
+    spec = importlib.util.spec_from_file_location(
+        "ws_architecture_finish_unit",
+        workspace / "tools" / "check" / "checks" / "architecture.py",
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    config = tomllib.loads((workspace / "config.toml").read_text(encoding="utf-8"))
+    kernel = SimpleNamespace(
+        finish_steps=lambda ctx, tools: [
+            {
+                "order": 10,
+                "command": ["check"],
+                "summary": "Run every check.",
+                "owner": "tools/check/README.md#finish",
+            }
+        ]
+    )
+    ctx = SimpleNamespace(root=workspace, config=config, kernel=kernel)
+    return module._finish_problems(ctx)
+
+
+def test_finish_1_sees_the_kernel_step_in_both_directions(workspace):
+    problems = _finish_problems(workspace)
+    assert any(
+        "FINISH-1" in problem
+        and "finish_order 10 is already used by kernel check" in problem
+        for problem in problems
+    )
+
+
+def test_finish_1_rejects_mutating_finish_command(workspace):
+    path = workspace / "tools" / "check" / "tool.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace(
+            "mutates = false\nrequires_session = false\nstartup_order = 30\nfinish_order = 10",
+            "mutates = true\nrequires_session = false\nstartup_order = 30\nfinish_order = 10",
+            1,
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    problems = _finish_problems(workspace)
+    assert any(
+        "FINISH-1" in problem and "finish_order command (root) must not mutate" in problem
+        for problem in problems
+    )
+
+
+def test_startup_1_rejects_optional_startup_mutation(workspace):
+    path = workspace / "tools" / "identity" / "tool.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(
+        text.replace(
+            "mutates = false\nrequires_session = false\nstartup_order = 15",
+            "mutates = true\nrequires_session = false\nstartup_order = 15",
+            1,
+        ),
+        encoding="utf-8",
+        newline="\n",
+    )
+    problems = _startup_problems(workspace)
+    assert any(
+        "STARTUP-1" in problem and "startup_order command read must not mutate" in problem
+        for problem in problems
+    )
+
+
+def test_finish_1_rejects_protocol_manifest_finish_order(workspace):
+    protocol = workspace / "tools" / "handbook" / "protocol.toml"
+    text = protocol.read_text(encoding="utf-8")
+    protocol.write_text(
+        text.replace("[[commands]]\n", "[[commands]]\nfinish_order = 60\n", 1),
+        encoding="utf-8",
+        newline="\n",
+    )
+    problems = _finish_problems(workspace)
+    assert any(
+        "FINISH-1" in problem and "only allowed on tool.toml commands" in problem
+        for problem in problems
+    )

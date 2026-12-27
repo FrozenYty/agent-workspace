@@ -17,6 +17,7 @@ STATUSES = {"Accepted", "Proposed", "Superseded", "Deprecated"}
 ADR_SECTIONS = ["Context", "Decision", "Rationale", "Consequences", "Revisit when"]
 NUMBERED_H2 = re.compile(r"^## \d+\.")
 STARTUP_COMMAND = "python tools/tools.py startup"
+FINISH_COMMAND = "python tools/tools.py finish"
 
 
 def problems(ctx) -> list[str]:
@@ -82,8 +83,7 @@ def _navigation_problems(root: Path) -> list[str]:
         found.append("README.md: ROUTE-2 the root README must link the docs router")
     if agents.exists():
         agents_text = agents.read_text(encoding="utf-8", errors="replace")
-        start = agents_text.split("## Start", 1)[1] if "## Start" in agents_text else ""
-        start = start.split("\n## ", 1)[0]
+        start = _section_text(agents_text, "Start")
         steps = _numbered_steps(start)
         startup_steps = [step for step in steps if STARTUP_COMMAND in step]
         if not startup_steps:
@@ -94,7 +94,26 @@ def _navigation_problems(root: Path) -> list[str]:
             found.append(
                 "AGENTS.md: ROUTE-4 the Start step for startup must require its ascending order"
             )
+        finish = _section_text(agents_text, "Finish")
+        finish_steps = [step for step in _numbered_steps(finish) if FINISH_COMMAND in step]
+        if not finish_steps:
+            found.append(
+                "AGENTS.md: ROUTE-5 Finish must require running `python tools/tools.py finish`"
+            )
+        elif not any("ascending order" in step.lower() for step in finish_steps):
+            found.append(
+                "AGENTS.md: ROUTE-5 the Finish step for finish must require its ascending order"
+            )
     return found
+
+
+def _section_text(text: str, title: str) -> str:
+    match = re.search(rf"(?m)^## {re.escape(title)}[ \t]*$", text)
+    if match is None:
+        return ""
+    rest = text[match.end() :]
+    following = re.search(r"(?m)^## ", rest)
+    return rest[: following.start()] if following else rest
 
 
 def _startup_route_problems(ctx) -> list[str]:

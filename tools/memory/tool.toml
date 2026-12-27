@@ -10,6 +10,7 @@ path = ["list"]
 summary = "Print the active index or the retired view."
 mutates = false
 requires_session = false
+startup_order = 25
 [[commands.params]]
 name = "retired"
 kind = "flag"
@@ -26,6 +27,7 @@ path = ["check"]
 summary = "Validate entries, citations, recalls and views; report pending recalls for this session."
 mutates = false
 requires_session = false
+finish_order = 20
 [[commands.params]]
 name = "all"
 kind = "flag"

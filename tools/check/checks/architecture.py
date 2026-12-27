@@ -317,11 +317,20 @@ def _config_problems(
     return issues
 
 
-def _startup_problems(ctx) -> list[str]:
+def _phase_problems(
+    ctx,
+    *,
+    field: str,
+    code: str,
+    section: str,
+    kernel_method: str,
+    optional_startup: bool = False,
+) -> list[str]:
     root = ctx.root
     issues: list[str] = []
+    owner_code = f"{code.rsplit('-', 1)[0]}-2"
     orders: dict[int, str] = {}
-    for step in ctx.kernel.startup_steps(ctx, {}):
+    for step in getattr(ctx.kernel, kernel_method)(ctx, {}):
         orders[step["order"]] = f"kernel {' '.join(step['command']) or '(root)'}"
     manifests: list[tuple[Path, dict]] = []
     for path in sorted((root / "tools").glob("*/tool.toml")):
@@ -334,29 +343,36 @@ def _startup_problems(ctx) -> list[str]:
         if not isinstance(data, dict):
             continue
         manifests.append((path, data))
+        optional = bool(data.get("optional", False))
         for raw in data.get("commands", []):
-            if not isinstance(raw, dict) or "startup_order" not in raw:
+            if not isinstance(raw, dict) or field not in raw:
                 continue
             command_path = tuple(raw.get("path", []))
             label = " ".join(command_path) or "(root)"
-            value = raw["startup_order"]
+            value = raw[field]
             if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                issues.append(f"{relative}: STARTUP-1 startup_order must be a positive integer")
+                issues.append(f"{relative}: {code} {field} must be a positive integer")
                 continue
             params = raw.get("params", [])
             if isinstance(params, list) and any(
                 isinstance(param, dict) and param.get("required") for param in params
             ):
                 issues.append(
-                    f"{relative}: STARTUP-1 startup command {label} must not have required params"
+                    f"{relative}: {code} {field} command {label} must not have required params"
                 )
             if bool(raw.get("requires_session", False)):
                 issues.append(
-                    f"{relative}: STARTUP-1 startup command {label} must not require a session"
+                    f"{relative}: {code} {field} command {label} must not require a session"
+                )
+            if bool(raw.get("mutates", False)) and (
+                not optional_startup or optional
+            ):
+                issues.append(
+                    f"{relative}: {code} {field} command {label} must not mutate"
                 )
             if value in orders:
                 issues.append(
-                    f"{relative}: STARTUP-1 startup_order {value} is already used by {orders[value]}"
+                    f"{relative}: {code} {field} {value} is already used by {orders[value]}"
                 )
             else:
                 orders[value] = f"{relative} {label}"
@@ -368,14 +384,13 @@ def _startup_problems(ctx) -> list[str]:
         except (OSError, tomllib.TOMLDecodeError):
             continue
         for raw in data.get("commands", []):
-            if isinstance(raw, dict) and "startup_order" in raw:
+            if isinstance(raw, dict) and field in raw:
                 issues.append(
-                    f"{relative}: STARTUP-1 startup_order is only allowed on tool.toml commands"
+                    f"{relative}: {code} {field} is only allowed on tool.toml commands"
                 )
     for path, data in manifests:
         if not any(
-            isinstance(raw, dict) and "startup_order" in raw
-            for raw in data.get("commands", [])
+            isinstance(raw, dict) and field in raw for raw in data.get("commands", [])
         ):
             continue
         name = str(data.get("name") or path.parent.name)
@@ -384,24 +399,45 @@ def _startup_problems(ctx) -> list[str]:
             lines = readme.read_text(encoding="utf-8").splitlines()
         except OSError:
             continue
-        if not any(level == 2 and text == "Start" for _, level, text in _headings(lines)):
+        if not any(level == 2 and text == section for _, level, text in _headings(lines)):
             issues.append(
-                f"tools/{name}/README.md: STARTUP-2 a tool declaring startup commands needs a `## Start` section"
+                f"tools/{name}/README.md: {owner_code} a tool declaring {field[:-6]} commands needs a `## {section}` section"
             )
-    for step in ctx.kernel.startup_steps(ctx, {}):
+    for step in getattr(ctx.kernel, kernel_method)(ctx, {}):
         owner = step["owner"].split("#", 1)[0]
         try:
             lines = (root / owner).read_text(encoding="utf-8").splitlines()
         except OSError:
             issues.append(
-                f"{owner}: STARTUP-2 a kernel startup step owner document cannot be read"
+                f"{owner}: {owner_code} a kernel {field[:-6]} step owner document cannot be read"
             )
             continue
-        if not any(level == 2 and text == "Start" for _, level, text in _headings(lines)):
+        if not any(level == 2 and text == section for _, level, text in _headings(lines)):
             issues.append(
-                f"{owner}: STARTUP-2 a kernel startup step owner document needs a `## Start` section"
+                f"{owner}: {owner_code} a kernel {field[:-6]} step owner document needs a `## {section}` section"
             )
     return issues
+
+
+def _startup_problems(ctx) -> list[str]:
+    return _phase_problems(
+        ctx,
+        field="startup_order",
+        code="STARTUP-1",
+        section="Start",
+        kernel_method="startup_steps",
+        optional_startup=True,
+    )
+
+
+def _finish_problems(ctx) -> list[str]:
+    return _phase_problems(
+        ctx,
+        field="finish_order",
+        code="FINISH-1",
+        section="Finish",
+        kernel_method="finish_steps",
+    )
 
 
 def problems(ctx) -> list[str]:
@@ -413,6 +449,7 @@ def problems(ctx) -> list[str]:
     issues.extend(_owner_document_problems(root))
     issues.extend(_config_problems(expected, optional, ctx.config))
     issues.extend(_startup_problems(ctx))
+    issues.extend(_finish_problems(ctx))
     for name, (_, optional) in sorted(found.items()):
         readme = root / "tools" / name / "README.md"
         if not readme.is_file():
