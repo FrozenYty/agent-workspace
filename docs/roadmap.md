@@ -4,11 +4,62 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Current — v0.8.0
+## Current — v0.9.0
 
-v0.8.0 is the two-phase lifecycle release. It adds the symmetric Start/Finish boot contract,
-explicit `finish_order` metadata, the generated read-only `finish` view and owner README
-`## Finish` sections; it changes no state record, handbook page, config value, cache or schema:
+v0.9.0 is the generated-view format release. It makes record inventory and index views
+consistent Markdown tables, names the exceptions and a shared cell grammar, and adds a `Page`
+column to the generated handbook routes. It changes no state record, identity or memory entry,
+handbook page, session registry row, config value or schema:
+
+- [reference/view-format.md](reference/view-format.md) is the normative presentation contract,
+  with [ADR 0051](decisions/0051-generated-record-views-are-tables.md) amending the view-line
+  presentation of [ADR 0039](decisions/0039-state-views-are-compact-attention-ordered-indexes.md)
+  and [ADR 0038](decisions/0038-task-and-handoff-are-independent-protocols.md), and the memory
+  view presentation of [ADR 0029](decisions/0029-memory-ranks-by-use-and-records-session-recalls.md).
+  It names six families: A record inventory/index tables, B narrative catalog lists (knowledge
+  `contents.md` and `topics/<topic>.md` only), C stable append-only ledgers, D working
+  checklists, E instruction/command views and F machine views;
+- workspace: `state/current.md` and `state/history.md` render one `| Status | ID | Title | Time |`
+  or `| Status | ID | Title | Resolved |` table per nonempty protocol section; `identity/current.md`
+  renders `| Identity | Persona | Session | Since |` and `identity/history.md`
+  `| Type | Lease | Identity | From → To | At |`; `memory/index.md` renders `| Entry | Kinds |`
+  and `memory/retired.md` `| Entry | Kinds | Retired on |`; `handbook/index.md` keeps
+  `| ID | Title |` with `- none yet` for an empty status section; `handbook/routes.md` gains
+  `| Key | ID | Page | Reach for it when... |`, where `Page` is the code-formatted
+  `.agents/handbook/entries/<page_id>/page.md` path; `tmp/index.md` keeps its table with the ID
+  in backticks. Empty state omits a section in state/identity, writes no table in memory, and
+  writes `- none yet` in handbook/tmp; header-only inventory tables are gone, while the stable
+  ledger `memory uses.md` may keep its header without rows. `handbook routes` command output and
+  `handbook list` are unchanged;
+- knowledge: `vault/library/catalog/index.md` renders `| ID | Title | Verified |`,
+  `| ID | Title | Updated |` and `| Topic | Verified entries |`; `terms.md` renders
+  `| Alias | Verified entries |`; sections without rows keep `- none yet`. `contents.md` and
+  `topics/<topic>.md` stay narrative lists (linked title, summary, date) as an explicit
+  exception; `tmp/index.md` gains code IDs, shared escaping and `- none yet`;
+- shared table helpers in both templates — `lib.table_cell` for plain text (whitespace collapsed,
+  raw backslashes then pipes escaped, so a raw `\|` stays one GFM cell, no truncation),
+  `lib.table_markup` for preformatted link/bold cells, and `lib.table_row` for rows — are used
+  by every touched table renderer. IDs, keys, entry names, lease IDs and session IDs are in
+  backticks; human titles stay plain or linked; timestamps stay full RFC 3339; counts remain
+  bullets; memory views gain no State, verified or citation-count column. Existing ledgers
+  (`memory uses`, `.agents/sessions.md`, `journal/events.tsv`), recall checklists,
+  search/list/help command output and `spec` JSON keep their existing schemas and layouts. State
+  view item fields, attention ordering, section order and Counts semantics are unchanged;
+- the change is render-only: no record field, journal event, config key or schema changes, and no
+  data migration is required. The owner commands regenerate the views (`state fold`,
+  `identity fold`, `memory index`, `handbook index`, `tmp index`; knowledge `library index`).
+  The reference suite, owner READMEs, protocol references, state/memory protocol docs, the
+  apply-update guide and the views named above are updated; the `v0.8.0` tag is immutable.
+  `update plan`, multi-channel fallback and auto-apply remain deferred.
+
+## Previous release — v0.8.0
+
+This is the historical v0.8.0 record. v0.9.0 makes record inventory views tables and adds the
+handbook routes `Page` column (see Current); the two-phase lifecycle, startup view and finish
+view described here remain. v0.8.0 was the two-phase lifecycle release. It added the symmetric
+Start/Finish boot contract, explicit `finish_order` metadata, the generated read-only `finish`
+view and owner README `## Finish` sections; it changed no state record, handbook page, config
+value, cache or schema:
 
 - `startup_order` and `finish_order` are optional positive integers on static `[[commands]]` in
   `tool.toml`, in independent per-phase namespaces unique across tool manifests, disabled
@@ -52,8 +103,9 @@ explicit `finish_order` metadata, the generated read-only `finish` view and owne
 ## Previous release — v0.7.0
 
 This is the historical v0.7.0 record. v0.8.0 adds the symmetric finish view, finish metadata,
-optional read-only phase steps and the AGENTS Finish step (see Current); the startup view and
-handbook route read described here remain. v0.7.0 was the explicit startup-order release:
+optional read-only phase steps and the AGENTS Finish step; v0.9.0 adds the generated-view
+tables (see Current). The startup view and handbook route read described here remain. v0.7.0
+was the explicit startup-order release:
 
 - static manifest commands declare `startup_order` in one global namespace including kernel
   `spec` at 40; the kernel prints the read-only `startup` view ascending with owner pointers,
@@ -81,6 +133,12 @@ record for their detail.
   timeouts stay per attempt, `max_retries` bounds extra attempts per network operation, and one
   `total_timeout_seconds` ceiling covers all network work in the invocation; retries stay silent
   and no fallback channel or backoff is added without evidence.
+- Keep generated view presentation under the [view format](reference/view-format.md): new record
+  inventory/index views are Family A tables built with the shared
+  `lib.table_cell`/`lib.table_markup`/`lib.table_row` helpers, while narrative catalog lists,
+  recall checklists, stable ledgers and command output keep their own layouts and exact headers.
+  A view change updates both renderers, docs, examples and exact-output tests together and needs
+  no data migration.
 - Keep `python tools/tools.py` as the only documented entry; generated views keep
   `workspace` as the internal identifier (ADR 0024).
 
@@ -90,6 +148,9 @@ record for their detail.
   sessions; decide whether the explicit 10-gap order values need tuning, whether an optional
   phase row is admitted too broadly or too narrowly, or whether a real dependency between steps
   warrants a narrow declared edge.
+- Exercise the generated tables and the knowledge narrative-list exception in real sessions;
+  decide whether any inventory view needs a new column or whether the `view-format.md` revisit
+  conditions (a short summary list, a ledger change, an interactive view) are met.
 - Exercise the retry/deadline settings and the success-only `update notice` in real sessions;
   decide whether the default `max_retries = 1`, the 360 s `total_timeout_seconds` ceiling or
   failure reporting needs tuning, whether another attempt or a fallback channel is justified,

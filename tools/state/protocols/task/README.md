@@ -110,9 +110,12 @@ Contributes the `Tasks` section. `current.md` lists every unfinished task once, 
 `open`, then `waiting`, then `claimed`; within a status, ID ascending. `history.md` lists terminal
 tasks by `resolved_at` ascending, then ID ascending.
 
-Each is one line: `- [status] ID — title · time`. The time is RFC 3339 rendered by
-`lib.view_stamp`/`lib.view_id_stamp`: `open` uses the ID time, `claimed` the latest `claim`/`adopt`
-event, `waiting` the latest `wait` event, and history `resolved_at`.
+The engine renders each item as a table row in the `Tasks` section: `Status | ID | Title | Time`
+for current and `Status | ID | Title | Resolved` for history, with the ID in backticks, the title
+plain and the time at full RFC 3339. The time is rendered by `lib.view_stamp`/`lib.view_id_stamp`:
+`open` uses the ID time, `claimed` the latest `claim`/`adopt` event, `waiting` the latest `wait`
+event, and history `resolved_at`. The engine owns the table format; see
+[view-format](../../../../docs/reference/view-format.md).
 
 ## Checks
 

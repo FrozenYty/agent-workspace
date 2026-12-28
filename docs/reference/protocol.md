@@ -134,7 +134,9 @@ accepted. Append-only core tables are not generated views: the workspace session
 check-owned cross-area contract (ADR 0035), and memory's `uses.md` is memory-owned. Their
 append-only history is reported as unverified where the run cannot prove it from the tree.
 Memory's session recall checklists are working state, not append-only ledgers and not generated
-views; memory owns and validates them. Generated views and ledgers are English.
+views; memory owns and validates them. Generated views and ledgers are English. Presentation of
+generated views follows the [view format](view-format.md): record inventory and index views are
+tables; recall checklists, stable ledgers and command output keep their own layouts.
 
 ## Checks and rule IDs
 

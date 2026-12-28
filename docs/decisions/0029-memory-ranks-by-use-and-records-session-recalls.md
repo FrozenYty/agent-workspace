@@ -15,6 +15,12 @@
 > AGENTS carries out every generated finish step and reads its owner README. Memory remains
 > optional at enablement and no other skill requires its method; "no leakage" below is read with
 > this conditional phase participation. Rank, recall, citation and STM clauses remain.
+>
+> Presentation of `index.md` and `retired.md` amended by
+> [ADR 0051](0051-generated-record-views-are-tables.md): they are tables (`| Entry | Kinds |` and
+> `| Entry | Kinds | Retired on |`) with the entry name in code. Rank order, the kind legend,
+> the `memory search` line format, pending-recall notes and the session recall checklist
+> described below are unchanged.
 
 ## Context
 

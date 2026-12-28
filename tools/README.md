@@ -195,14 +195,15 @@ finish_order = 10       # optional positive integer; independent finish namespac
   there is no role-order normalization, `docs/reference/toml.md` or field-order check.
 - Decisions: [ADR 0049](../docs/decisions/0049-explicit-startup-order.md) introduced explicit
   startup order and the generated startup view; [ADR 0050](../docs/decisions/0050-two-phase-lifecycle.md)
-  adds the symmetric finish view and the two-phase contract.
+  adds the symmetric finish view and the two-phase contract; [ADR 0051](../docs/decisions/0051-generated-record-views-are-tables.md)
+  makes record inventory views tables under the [view format](../docs/reference/view-format.md).
 
 ## Root version
 
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
 --version`, `python tools/tools.py version` and `spec.version` read that root file through the
 pure `lib.root_version(path)` helper and report the `v`-prefixed tag spelling: `workspace
-v0.8.0`, and `spec.version` `"v0.8.0"`, for `VERSION` `v0.8.0`. `update status` reads the same
+v0.9.0`, and `spec.version` `"v0.9.0"`, for `VERSION` `v0.9.0`. `update status` reads the same
 file and keeps the same `v` prefix. No code constant or second version file is maintained; a
 missing or invalid `VERSION` is a usage error on these surfaces. The display rule is
 [ADR 0047](../docs/decisions/0047-adopt-a-tool-output-contract.md), which amends
@@ -320,8 +321,13 @@ Every CLI line a tool or check prints follows the [tool output contract](../docs
 - Structured formats are not event lines: check findings keep `path: CODE message: detail`,
   check summaries end the report, label blocks use lowercase aligned keys, lists and views keep
   their own layout, JSON stays pure on stdout and a `new` command prints only its bare ID.
-- Version surfaces use the release tag with its `v` prefix (`workspace v0.8.0`,
-  `spec.version` `"v0.8.0"`).
+- Generated Markdown views follow the [view format](../docs/reference/view-format.md): record
+  inventory/index views are tables, narrative catalog lists and checklists stay lists, stable
+  ledgers keep their exact existing headers, and command output keeps its own layout. Cell
+  escaping is shared through `lib.table_cell` (plain text), `lib.table_markup` (preformatted
+  link/bold cells) and `lib.table_row`.
+- Version surfaces use the release tag with its `v` prefix (`workspace v0.9.0`,
+  `spec.version` `"v0.9.0"`).
 
 `check` and `<tool> check` findings are stdout with exit 1; `update notice` reports a failed
 check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. Failed network git

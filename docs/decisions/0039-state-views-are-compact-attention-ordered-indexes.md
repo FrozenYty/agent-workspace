@@ -5,6 +5,12 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Amended by [ADR 0051](0051-generated-record-views-are-tables.md): state `current.md` and
+> `history.md` presentation is now a table per section (`| Status | ID | Title | Time |` and
+> `| Status | ID | Title | Resolved |`); item fields, attention ordering, section order and
+> Counts semantics are unchanged. The line shape in the Decision below describes v0.8.0 history;
+> the current grammar is [view-format.md](../reference/view-format.md).
+
 ## Context
 
 `state/current.md` and `state/history.md` had grown into summaries: every line carried owner,

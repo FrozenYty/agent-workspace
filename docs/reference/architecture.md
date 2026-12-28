@@ -188,7 +188,7 @@ exit code, check finding and summary, label block and version surface follows th
 there is no answer, exits 0/1/2/3 mean result, negative verdict, unable to produce a result and
 refusal. The kernel writes the root prefix once; tools own their event lines; checks own
 findings and summaries; views keep their own layout. User-facing version surfaces print the
-`v`-prefixed release tag (`workspace v0.8.0`, `spec.version` `"v0.8.0"`), read through
+`v`-prefixed release tag (`workspace v0.9.0`, `spec.version` `"v0.9.0"`), read through
 `lib.root_version(path)`.
 
 ## Tools
@@ -243,6 +243,14 @@ temp) is not a workspace file class: it lives outside the checkout and is owned 
 the harness or OS, never by `tmp` commands. See
 [ADR 0044](../decisions/0044-harness-runtime-temp-stays-outside-the-workspace.md).
 
+Generated view presentation follows the [view format](view-format.md) (ADR 0051): state, identity,
+memory, handbook and tmp record inventory/index views are Markdown tables built with the shared
+`lib.table_cell`, `lib.table_markup` and `lib.table_row` helpers (markup cells carry the
+knowledge link/bold inline Markdown); the narrative knowledge catalog lists, the memory recall
+checklist, the stable append-only ledgers (`memory uses`, `.agents/sessions.md`,
+`journal/events.tsv`) and command output keep their own layouts. A view change is render-only and
+needs no record, schema or data migration.
+
 ## Cross-cutting contracts
 
 - [Start and finish lifecycle](lifecycle.md) — normative phase semantics, admission tests,
@@ -257,6 +265,8 @@ the harness or OS, never by `tmp` commands. See
 - [reference/host-facts.md](host-facts.md) — the facts a specialization fills.
 - [reference/output-contract.md](output-contract.md) — the CLI interface: streams, exit codes,
   event grammar, structured formats and version display (ADR 0047).
+- [reference/view-format.md](view-format.md) — generated view families, exact tables, cell and
+  empty rules, and the narrative/ledger/checklist exceptions (ADR 0051).
 - [tools/update/README.md](../../tools/update/README.md) — release, notice, bounded
   retry/deadline and snapshot contract ([ADR 0048](../decisions/0048-bound-update-retries-with-an-invocation-deadline.md)).
 - [how-to/specialize.md](../how-to/specialize.md) — how to make one instance.

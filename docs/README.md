@@ -17,6 +17,7 @@ lives, and every owner document or reference owns its exact rule.
 | look up the Start/Finish lifecycle, admission rules, phase tables or root views | [reference/lifecycle.md](reference/lifecycle.md), [../tools/README.md](../tools/README.md), [reference/architecture.md](reference/architecture.md), [ADR 0050](decisions/0050-two-phase-lifecycle.md) |
 | look up the tools, areas and owner documents | [reference/roles.md](reference/roles.md) |
 | look up the tool output contract: streams, exit codes, event grammar, structured formats and version display | [reference/output-contract.md](reference/output-contract.md) |
+| look up which generated views are tables, their exact columns, cell and empty rules, or the narrative/ledger/checklist exceptions | [reference/view-format.md](reference/view-format.md), [ADR 0051](decisions/0051-generated-record-views-are-tables.md), [reference/state-protocol.md](reference/state-protocol.md) |
 | look up the timestamp format | [reference/time.md](reference/time.md) |
 | look up the ID format and ordering | [reference/ids.md](reference/ids.md) |
 | look up the facts a specialization fills | [reference/host-facts.md](reference/host-facts.md) |
@@ -55,6 +56,7 @@ shape without reading all of it, start with:
 - [0048 — Bound update retries with an invocation deadline](decisions/0048-bound-update-retries-with-an-invocation-deadline.md)
 - [0049 — Explicit startup order drives the generated startup view](decisions/0049-explicit-startup-order.md)
 - [0050 — Start and Finish are a symmetric two-phase lifecycle](decisions/0050-two-phase-lifecycle.md)
+- [0051 — Generated record views are tables](decisions/0051-generated-record-views-are-tables.md)
 
 ## Type directories
 

@@ -26,7 +26,9 @@ The tools and areas are mapped in [roles.md](docs/reference/roles.md); the syste
 commands, and enablement steps. Every CLI line follows the [tool output
 contract](docs/reference/output-contract.md): stdout is the result, stderr is the reason there
 is no result, and exit codes 0/1/2/3 distinguish a result, a negative verdict, inability to run
-and a refusal.
+and a refusal. Generated Markdown views follow the [view format](docs/reference/view-format.md):
+record inventory and index views are Markdown tables, narrative catalog lists and session
+checklists keep their list form, and stable ledgers keep their existing headers.
 
 ## Choose your path
 
@@ -122,7 +124,7 @@ use the [start and finish lifecycle](docs/reference/lifecycle.md) as the phase m
 the tools and commands enabled in this instance; it remains the capability inventory and carries
 no `startup`/`finish` array or order fields. `check` is the structural gate and is included in
 both views. `python tools/tools.py --version` prints the release tag, for example
-`workspace v0.8.0`, and `spec.version` uses the same `v`-prefixed spelling. For the manual setup
+`workspace v0.9.0`, and `spec.version` uses the same `v`-prefixed spelling. For the manual setup
 steps (host facts, optional tools, verification), follow
 [specialize.md](docs/how-to/specialize.md). The examples use `python tools/tools.py`;
 `workspace` is an internal identifier generated views print, not a command to run. Python
@@ -177,6 +179,9 @@ appropriate; follow `docs/how-to/apply-template-update.md`."
   order.
 - [Tool output contract](docs/reference/output-contract.md) — streams, exit codes, event grammar,
   structured formats and version display.
+- [Generated view formats](docs/reference/view-format.md) — which generated views are tables,
+  their exact columns, cell and empty rules, and the narrative, ledger and checklist exceptions;
+  rationale in [ADR 0051](docs/decisions/0051-generated-record-views-are-tables.md).
 - [Tools, areas and roles](docs/reference/roles.md) — the ownership map and boundaries.
 - [Optional-tool policy](docs/reference/optional-tools.md) — owner choice, offer rules, and the
   `## Enablement` contract.

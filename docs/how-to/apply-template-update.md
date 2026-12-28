@@ -90,6 +90,55 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.8 to v0.9
+
+v0.9.0 is the generated-view format release. It turns record inventory and index views into
+consistent Markdown tables under the [view format](../reference/view-format.md) and adds a `Page`
+column to the generated handbook routes; it changes no state record, identity or memory entry,
+handbook page, session registry row, config value or schema:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of the template-owned changes in
+   `tools/`, `tests/`, `docs/`, `README.md` and `AGENTS.md`, including the renderer and
+   shared `lib.table_cell`/`lib.table_markup`/`lib.table_row` changes, the new
+   [view format](../reference/view-format.md),
+   [ADR 0051](../decisions/0051-generated-record-views-are-tables.md) and its amendment
+   banners, the updated owner READMEs and protocol references, and the updated AGENTS Work
+   pointer. Keep local `config.toml`, records, handbook pages, the session registry,
+   memory/identity data and caches; none is migrated.
+2. **Change no configuration or data.** There is no new or changed `[tools.*]` setting, state
+   field, protocol field, event, handbook frontmatter field, ledger schema or cache schema. Do
+   not edit records, `.agents/sessions.md`, `uses.md` or any ledger to fit a view; the renderers
+   read the same records as before.
+3. **Regenerate the generated views.** Run the owning commands; do not copy generated files from
+   `to/` and do not hand-edit them:
+
+   ```text
+   python tools/tools.py state fold
+   python tools/tools.py identity fold      # only when identity is enabled
+   python tools/tools.py memory index       # only when memory is enabled
+   python tools/tools.py handbook index     # only when the handbook area exists
+   python tools/tools.py tmp index
+   ```
+
+   `state/current.md` and `state/history.md` now have one `| Status | ID | Title | Time |` or
+   `| Status | ID | Title | Resolved |` table per nonempty protocol section; identity has the
+   `Active leases` and `Leases` tables; memory `index.md`/`retired.md` have `| Entry | Kinds |`
+   and `| Entry | Kinds | Retired on |` (no table when empty); `tmp/index.md` keeps its table
+   with the ID in backticks and `- none yet` when empty; `handbook/index.md` uses `- none yet`
+   for an empty status section. Empty state and identity sections are omitted, and a view with no
+   rows has no table. `handbook routes` now has a `Page` column carrying
+   `.agents/handbook/entries/<page_id>/page.md`; the `handbook routes` command output and
+   `handbook list` are unchanged. Every view keeps its existing order and counts.
+4. **Check the new surface.** `python tools/tools.py check` validates the regenerated views
+   against fresh renders and must exit 0. The reference suite and exact-output tests were updated
+   for the tables; run the affected tool tests. No record, config, ledger or schema migration is
+   required.
+5. **Update the version last.** Copy `to/VERSION` (`v0.9.0`) only after the merge and gates
+   pass; `--version` and `spec.version` then report `workspace v0.9.0`.
+
+The migrations below are historical records for earlier releases; apply them in order only if
+your checkout is older than the version they start from.
+
 ## Migrate v0.7 to v0.8
 
 v0.8.0 is the two-phase lifecycle release. It adds the symmetric `finish` view, explicit
@@ -127,9 +176,6 @@ It changes no configuration, state records, handbook data, caches or schemas:
    needed.
 5. **Update the version last.** Copy `to/VERSION` (`v0.8.0`) only after the merge and gates
    pass; `--version` and `spec.version` then report `workspace v0.8.0`.
-
-The migrations below are historical records for earlier releases; apply them in order only if
-your checkout is older than the version they start from.
 
 ## Migrate v0.6 to v0.7
 
@@ -217,7 +263,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.8.0/from tmp/cache/update/v0.8.0/to
+   git diff --no-index tmp/cache/update/v0.9.0/from tmp/cache/update/v0.9.0/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -253,7 +299,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.8.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.9.0/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -263,7 +309,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.8.0 — <change>
+   sync: agent-workspace@v0.9.0 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if

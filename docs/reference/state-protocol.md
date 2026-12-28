@@ -122,11 +122,20 @@ title: str
 time: str
 ```
 
-The engine formats every item as one line:
+The engine renders each nonempty section as a Markdown table, one row per item, using the shared
+plain-text `lib.table_row`/`lib.table_cell` helper. For `current.md` the header is:
 
-```text
-- [status] id — title · time
+```markdown
+| Status | ID | Title | Time |
+|---|---|---|---|
 ```
+
+and for `history.md` it is `| Status | ID | Title | Resolved |`. The view item keeps its six
+fields; the row displays four: `status` plain, `id` in backticks, `title` escaped plain text
+(never truncated), and `time` as the full RFC 3339 value. Item fields and presentation are governed by
+[ADR 0039](../decisions/0039-state-views-are-compact-attention-ordered-indexes.md) and its
+amendment [ADR 0051](../decisions/0051-generated-record-views-are-tables.md); the exact table
+grammar is [view-format.md](view-format.md).
 
 `time` is rendered with `lib.view_stamp` or `lib.view_id_stamp`: RFC 3339 with the
 host offset, seconds present (see [time](time.md)). For `history` it is the
@@ -146,9 +155,14 @@ There is no free-form detail: a view is an index, not a copy of the record.
 `current.md` and `history.md` are generated projections, not records. The
 engine writes them; protocols contribute sections and items.
 
-- `current` contains active records.
-- `history` contains terminal records resolved within `[tools.state].history_days`.
+- `current` contains active records; each nonempty section is a table with `Time`.
+- `history` contains terminal records resolved within `[tools.state].history_days`; each
+  nonempty section is a table with `Resolved`.
 - `state read history --all` prints all terminal records.
+
+A section with no rows is omitted; a view with no rows has no table (header and Counts only).
+Section order, item order and Counts below are unchanged by the table presentation (ADR 0051).
+The complete table grammar and cell rules are in [view-format.md](view-format.md).
 
 The history header names the window and the number of terminal records in the
 window and in total.

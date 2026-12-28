@@ -24,7 +24,9 @@ owner-authored.
 not write `routes.md`. A failed validation prints the findings on stdout and ends with
 `handbook routes: N problem(s); nothing listed` (exit 1); regenerate stale views with
 `handbook index` when pages are valid. `routes.md` remains the generated view; `handbook routes`
-is the startup read contract. A failed startup step is reported to the owner and followed in
+is the startup read contract and a distinct copyable interface. The generated table adds a `Page`
+path column; the command output does not (see [Generated views](#generated-views)). A failed
+startup step is reported to the owner and followed in
 this README; do not skip it or claim success. Handbook declares no `finish_order` and has no
 finish step: `handbook check` runs through aggregate `check` at finish step 10, while `list` is
 a read convenience and `index`, `new`, `archive` and `restore` are task or administrative
@@ -34,8 +36,8 @@ mutations. See the [Start and finish lifecycle](../../docs/reference/lifecycle.m
 
 ```text
 .agents/handbook/
-  index.md          generated catalog, Active and Archived
-  routes.md         generated registry of active keyed pages
+  index.md          generated table catalog, Active and Archived
+  routes.md         generated table of active keyed pages (Key, ID, Page, trigger)
   entries/
     HBK.../
       page.md       frontmatter status/key/when, one H1, body
@@ -101,7 +103,29 @@ it under Archived in the catalog.
   about to be done; each row carries the key, page ID, page path and trigger. An absent or empty
   registry means no local policy is registered, not that the handbook is optional.
 - `index.md` and `routes.md` are generated views: read them, never hand-edit them. Run
-  `handbook index` or the owning command after changing pages.
+  `handbook index` or the owning command after changing pages. Their generated note reads
+  `do not edit.`
+
+## Generated views
+
+Both views are Markdown tables built with the shared plain-text `lib.table_row`/`lib.table_cell`
+helper: cells are one line, whitespace is collapsed, raw backslashes then pipes are escaped, and
+nothing is truncated; see [view-format](../../docs/reference/view-format.md) and
+[ADR 0051](../../docs/decisions/0051-generated-record-views-are-tables.md).
+
+- `index.md` — every page once under `## Active` or `## Archived`, each a `| ID | Title |` table
+  with the ID in backticks and the title plain. An empty status section is `- none yet`; no
+  header-only table is written.
+- `routes.md` — one row per active keyed page sorted by key:
+  `| Key | ID | Page | Reach for it when... |`. Key and ID are in backticks; `Page` is the
+  code-formatted repo-relative path `.agents/handbook/entries/<page_id>/page.md`; the trigger
+  text is escaped and never truncated. With no active keyed pages the preamble stays, no table
+  header is written and the body is `- none yet`.
+
+The `handbook routes` command output is unchanged and is not this table: it prints each route as
+a `key  page_id  page_path` line, then `  when: <trigger>`, and ends with `routes: N`
+(`routes: 0` when empty). Keep the command output and the generated table in step when a route's
+key, path or trigger changes.
 
 ## Commands
 

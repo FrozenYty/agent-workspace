@@ -5,6 +5,12 @@
 - **Supersedes:** 0037
 - **Superseded by:** —
 
+> View presentation amended by [ADR 0051](0051-generated-record-views-are-tables.md): state
+> `current.md` and `history.md` render table rows (`| Status | ID | Title | Time |` and
+> `| Status | ID | Title | Resolved |`) instead of compact index lines. The view item fields,
+> ordering and protocol split below are unchanged; the current grammar is
+> [view-format.md](../reference/view-format.md).
+
 ## Context
 
 The state area defines a task as one unit of work and a handoff as a message about one task. It

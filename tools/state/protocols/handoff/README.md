@@ -102,9 +102,12 @@ is no per-task grouping and no newest-only selection. `pending` comes before `ac
 ID ascending. `history.md` lists every retired handoff by `resolved_at` ascending, then ID
 ascending.
 
-Each is one line: `- [status] ID — title · time`. A current handoff uses its ID time; a retired one
-uses `resolved_at`, both rendered by `lib.view_id_stamp`/`lib.view_stamp`. The title is the
-handoff's own H1 without `Handoff — `; a missing title falls back to the id.
+The engine renders each item as a table row in the `Handoffs` section: `Status | ID | Title | Time`
+for current and `Status | ID | Title | Resolved` for history, with the ID in backticks, the title
+plain and the time at full RFC 3339. A current handoff uses its ID time; a retired one uses
+`resolved_at`, both rendered by `lib.view_id_stamp`/`lib.view_stamp`. The title is the handoff's
+own H1 without `Handoff — `; a missing title falls back to the id. The engine owns the table
+format; see [view-format](../../../../docs/reference/view-format.md).
 
 ## Checks
 

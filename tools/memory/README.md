@@ -262,11 +262,20 @@ evidence_checks = [
 
 ## Views and citations
 
-- `index.md` lists active entries (`candidate` and `verified`) with names and kinds, in the shared
-  rank order: citation count descending, then status (`verified`, `candidate`, `retired`), then
-  last citation date descending, then name ascending. `verified_on` is a review clock, not a sort
-  key. The index does not display citation counts.
-- `retired.md` lists retired entries: `retired_on` descending, then the same rank order.
+- `index.md` lists active entries (`candidate` and `verified`) in the shared rank order: citation
+  count descending, then status (`verified`, `candidate`, `retired`), then last citation date
+  descending, then name ascending. `verified_on` is a review clock, not a sort key. When active
+  entries exist its table is `| Entry | Kinds |`: entry name in backticks, kinds plain and
+  comma-separated in kind order (for example `warning, concept`). With no active entries it
+  writes no table — generated header and kind legend only. The index does not display citation
+  counts and has no State column.
+- `retired.md` lists retired entries (`retired_on` descending, then the same rank order) as
+  `| Entry | Kinds | Retired on |`: entry name in backticks, kinds plain, `retired_on` raw. With
+  no retired entries it writes no table — header and legend only.
+- Both views use the shared plain-text `lib.table_row`/`lib.table_cell` grammar (cells one line,
+  whitespace collapsed, raw backslashes then pipes escaped, no truncation); see
+  [view-format](../../docs/reference/view-format.md). The table presentation is ADR 0051; rank
+  order, legend and counts are unchanged.
 - `search` uses the same rank order across all statuses; retired hits carry `[retired]`.
 - `uses.md` is an append-only citation ledger: `date | entry | session | decision | evidence`.
   A citation's identity is `(entry, session, decision)`: decision comparison collapses whitespace

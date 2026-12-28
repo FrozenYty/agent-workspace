@@ -85,12 +85,17 @@ latest or what matters. Views carry a generation marker and are never hand-edite
 
 `current.md` lists active records. `history.md` lists terminal records resolved in the last
 `[tools.state].history_days` days; `state read history --all` prints every terminal record. Each
-item is a compact index line, `- [status] ID — title · <RFC 3339 time>`; the full record owns the
-details. Order within a section stays with the protocol: `current` follows the shared
-attention-first philosophy and `history` is the resolved-time timeline, as specified in
+nonempty section is a Markdown table: `| Status | ID | Title | Time |` in `current.md` and
+`| Status | ID | Title | Resolved |` in `history.md`, with the ID in backticks, the title plain and
+the time at full RFC 3339; the full record owns the details. A section with no rows is omitted and
+a view with no rows has no table. Order within a section stays with the protocol: `current`
+follows the shared attention-first philosophy and `history` is the resolved-time timeline, as
+specified in
 [`docs/reference/state-protocol.md`](../../docs/reference/state-protocol.md#view-owned-order).
 Sections and Counts are both alphabetical by section title. Counts is one `- Label: value` line per
 protocol; the history Counts value is the total terminal count, not the number shown in the window.
+The table presentation is ADR 0051, amending ADR 0039's line shape; the exact grammar is
+[`docs/reference/view-format.md`](../../docs/reference/view-format.md).
 
 ## Commands
 

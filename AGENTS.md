@@ -27,8 +27,10 @@ description of it, including this page, and **done means a check that can fail**
 - Follow the [tool output contract](docs/reference/output-contract.md): stdout is the answer,
   stderr is why there is no answer; exit 1 is a negative verdict, exit 2 means the command could
   not produce a result and exit 3 is a refusal. Read results and findings from stdout; report
-  version surfaces with the `v`-prefixed release tag (`workspace v0.8.0`). When you change CLI
-  output, update its exact-output test and owner README/example in the same change.
+  version surfaces with the `v`-prefixed release tag (`workspace v0.9.0`). When you change CLI
+  output, update its exact-output test and owner README/example in the same change. Generated
+  views follow the [view format](docs/reference/view-format.md): record inventories are tables;
+  narrative catalogs, checklists, stable ledgers and command output keep their own layouts.
 - Before using an area, read its owning tool's README, any `## Start` section, any `## Finish`
   section that closes work in it, and the views it generates; `docs/reference/roles.md` and the
   table below map owners to areas. Optional tools may be disabled; do not assume one is present,

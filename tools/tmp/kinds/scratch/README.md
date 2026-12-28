@@ -29,8 +29,10 @@ state and can be discarded at any time.
 
 ## Index
 
-`tmp/INDEX.md` lists every scratch entry as `ID | Kind | Created | Title`, sorted by kind
-order and then newest first. The index is generated; `tmp index` rebuilds it.
+`tmp/index.md` lists every scratch entry as the table `| ID | Kind | Created | Title |`, sorted
+by kind order and then newest first; the ID is in backticks and the title is escaped by the
+shared `lib.table_row` helper. With no indexed entries the body is `- none yet`. The index is
+generated; `tmp index` rebuilds it. See [view-format](../../../../docs/reference/view-format.md).
 
 ## Commands
 

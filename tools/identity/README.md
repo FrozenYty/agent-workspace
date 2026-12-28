@@ -143,14 +143,22 @@ reason: null
 
 ## Views
 
-`python tools/tools.py identity fold` writes:
+`python tools/tools.py identity fold` writes two generated Markdown tables using the shared
+`lib.table_row` grammar (see [view-format](../../docs/reference/view-format.md)):
 
-- `current.md`: active leases and counts;
-- `history.md`: transfers whose `at` date is inside
-  `[tools.identity].history_days`, plus total counts.
+- `current.md`: when active leases exist, `## Active leases` is
+  `| Identity | Persona | Session | Since |` — identity and session in backticks, persona plain,
+  full RFC 3339 timestamp — followed by `## Counts` bullets. With no active leases the section is
+  omitted and only the header and counts remain.
+- `history.md`: when transfers fall inside `[tools.identity].history_days`, `## Leases` is
+  `| Type | Lease | Identity | From → To | At |` — type plain (`assume`, `release`, `takeover`),
+  lease ID in backticks, persona plain, the transition with session endpoints in backticks and
+  `dormant`/`?` plain, full RFC 3339 timestamp — followed by total `## Counts`. With no visible
+  transfers the section is omitted and only the header and counts remain.
 
 `python tools/tools.py identity read history --all` shows every transfer; `--days N`
-overrides the window. Generated views are never hand-edited.
+overrides the window. Generated views are never hand-edited. The table presentation is ADR 0051;
+view order and counts are unchanged.
 
 ## Commands
 

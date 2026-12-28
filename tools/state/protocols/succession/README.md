@@ -54,9 +54,13 @@ Contributes the `Successions` section. `current.md` lists offered successions;
 Current offers are ordered by `identity`, then ID ascending. History is ordered by
 `resolved_at` ascending, then ID ascending.
 
-Each is one line: `- [status] ID — title · time`. An offered succession uses its ID time; an
-accepted or withdrawn one uses `resolved_at`. The time is rendered by
-`lib.view_id_stamp`/`lib.view_stamp`; the title is the H1 without `Succession — `.
+The engine renders each item as a table row in the `Successions` section:
+`Status | ID | Title | Time` for current and `Status | ID | Title | Resolved` for history, with
+the ID in backticks, the title plain and the time at full RFC 3339. An offered succession uses its
+ID time; an accepted or
+withdrawn one uses `resolved_at`. The time is rendered by `lib.view_id_stamp`/`lib.view_stamp`;
+the title is the H1 without `Succession — `. The engine owns the table format; see
+[view-format](../../../../docs/reference/view-format.md).
 
 ## Checks
 

@@ -18,6 +18,11 @@ tmp/
 ```
 
 - The root holds `index.md` and the directories declared by installed kinds.
+- `index.md` is a generated table, `| ID | Kind | Created | Title |`, newest first: ID in
+  backticks, kind plain, `Created` the full timestamp rendered from the ID, title escaped by the
+  shared plain-text `lib.table_row`/`lib.table_cell` helper (whitespace collapsed, raw
+  backslashes then pipes escaped, no truncation). With no indexed entries its body is
+  `- none yet`, never a header-only table. See [view-format](../../docs/reference/view-format.md).
 - A kind's entries are flat inside its directory; no date or subtype nesting.
 - `tmp/` missing is valid: the tool has nothing to do.
 - `cache/<tool>/` is the deterministic home for one tool's regenerable output: caches, probes,

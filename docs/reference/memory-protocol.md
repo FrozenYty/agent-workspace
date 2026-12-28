@@ -58,8 +58,9 @@ kinds, primary_kind, status, source, triggers, verified_on, verified_by, retired
 - `kinds` is a non-empty list of registered kinds in strict kind order, without repeats.
 - `primary_kind` is required, registered, and one of `kinds`. It owns the body sections, the
   `evidence_sections` and the kind adapter.
-- Every other value in `kinds` is a tag only: it is displayed in `[kinds]` and is not validated by
-  that kind's adapter. There is no `tag` field on a kind.
+- Every other value in `kinds` is a tag only: it is displayed in the generated views' kinds
+  column and in `[kinds]` on search and pending-recall lines, and is not validated by that kind's
+  adapter. There is no `tag` field on a kind.
 - `status` is `candidate`, `verified` or `retired`; `verified_by` and citation sessions resolve
 through the workspace session registry. `retired_on` is the terminal time.
 - There is no `review_by`: the due date is derived from `verified_on` (or the H1 date) plus
@@ -168,9 +169,14 @@ exists only when it has its own re-verification protocol; `native` is an import 
   date descending, then name ascending. `verified_on` is the review clock and does not sort.
   Citation count and last citation date derive from distinct `(entry, session, decision)` keys;
   duplicate rows are ignored for those derivations and reported by `memory check`.
-- `index.md` lists active entries (`candidate` and `verified`) with names + kinds in rank order; it
-  does not display citation counts. `retired.md` lists retired entries by `retired_on` descending,
-  then rank order. Both views keep the kind legend.
+- `index.md` lists active entries (`candidate` and `verified`) in rank order as a Markdown table
+  `| Entry | Kinds |`, with the entry name in backticks and kinds plain and comma-separated in kind
+  order; it does not display citation counts and has no State column. `retired.md` lists retired
+  entries by `retired_on` descending, then rank order, as `| Entry | Kinds | Retired on |`.
+  Both views keep the generated header and kind legend, and both write no table at all when they
+  have no rows. Neither is a ledger; see [view-format](view-format.md) for the shared cell grammar
+  and [ADR 0051](../decisions/0051-generated-record-views-are-tables.md) for the presentation
+  decision (rank order and legend are unchanged).
 - `uses.md` is an append-only citation ledger: `date | entry | session | decision | evidence`.
   A citation's identity is `(entry, session, decision)`. The decision comparison collapses
   whitespace and casefolds; stored decision text collapses whitespace and keeps its case. Evidence
