@@ -1,6 +1,6 @@
 import time
 
-from tests.support import create_identity, fill_card, fill_succession, identity_id, run_ws
+from tests.support import create_identity, fill_card, fill_succession, identity_id, run_ws, view_row_ids
 
 
 def _new_succession(workspace, identity: str, title: str) -> str:
@@ -26,7 +26,7 @@ def test_succession_orders_by_identity_and_resolution_time(workspace):
     assert run_ws(workspace, "state", "fold", session=None).ok
 
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
-    ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in current.splitlines() if line.startswith("- [")]
+    ids = view_row_ids(current)
     assert ids.index(low_succession) < ids.index(high_succession)
 
     assert run_ws(
@@ -39,5 +39,5 @@ def test_succession_orders_by_identity_and_resolution_time(workspace):
     assert run_ws(workspace, "state", "fold", session=None).ok
 
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
-    ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in history.splitlines() if line.startswith("- [")]
+    ids = view_row_ids(history)
     assert ids.index(low_succession) < ids.index(high_succession)

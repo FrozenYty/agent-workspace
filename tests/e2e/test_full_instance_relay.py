@@ -444,8 +444,8 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     history = _ok(_run(workspace, "state", "read", "history"), "final state history")
     task_line = next(line for line in history.stdout.splitlines() if task in line)
     handoff_line = next(line for line in history.stdout.splitlines() if handoff in line)
-    assert "[done]" in task_line
-    assert "[retired]" in handoff_line
+    assert task_line.startswith("| done |")
+    assert handoff_line.startswith("| retired |")
     assert "retired by" not in handoff_line
     history_headings = [
         line[3:] for line in history.stdout.splitlines() if line.startswith("## ") and line != "## Counts"

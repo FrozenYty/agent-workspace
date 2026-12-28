@@ -184,6 +184,33 @@ def test_key_registers_a_page_in_catalog_and_routes(workspace):
     assert aggregate.ok, aggregate.stdout + aggregate.stderr
 
 
+def test_handbook_tables_include_page_paths_escape_cells_and_mark_empty_sections(workspace):
+    handbook = _setup(workspace)
+    empty_index = (handbook / "index.md").read_text(encoding="utf-8")
+    empty_routes = (handbook / "routes.md").read_text(encoding="utf-8")
+    assert "## Active\n\n- none yet" in empty_index
+    assert "## Archived\n\n- none yet" in empty_index
+    assert "| Key |" not in empty_routes
+    assert "- none yet" in empty_routes
+    assert "hand-edit" not in empty_index
+
+    result = _new(
+        workspace,
+        "--title",
+        "Pipe | page",
+        "--key",
+        "pipe-key",
+        "--when",
+        "Before a | pipe.",
+    )
+    assert result.ok, result.stdout + result.stderr
+    page_id = _first_page(handbook)
+    index = (handbook / "index.md").read_text(encoding="utf-8")
+    routes = (handbook / "routes.md").read_text(encoding="utf-8")
+    assert "Pipe \\| page" in index
+    assert f"| `pipe-key` | `{page_id}` | `.agents/handbook/entries/{page_id}/page.md` | Before a \\| pipe. |" in routes
+
+
 def test_unkeyed_page_lives_only_in_catalog(workspace):
     handbook = _setup(workspace)
     result = _new(workspace, "--title", "Personal reading notes")

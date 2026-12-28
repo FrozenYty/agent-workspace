@@ -332,9 +332,6 @@ class Engine:
         age = (self.host.clock.today() - resolved).days
         return 0 <= age < self._history_days()
 
-    def _format_item(self, item: dict) -> str:
-        return f"- [{item['status']}] {item['id']} — {item['title']} · {item['time']}"
-
     def render_view(self, view: str, records: list[dict], window: bool = True) -> str:
         sections: set[str] = set()
         for protocol in self.protocols:
@@ -386,7 +383,18 @@ class Engine:
             if not lines:
                 continue
             out.append(f"## {title}")
-            out.extend(self._format_item(line) for line in lines)
+            time_header = "Time" if view == "current" else "Resolved"
+            out.append(f"| Status | ID | Title | {time_header} |")
+            out.append("|---|---|---|---|")
+            out.extend(
+                lib.table_row(
+                    line["status"],
+                    f"`{line['id']}`",
+                    line["title"],
+                    line["time"],
+                )
+                for line in lines
+            )
             out.append("")
         if counts:
             out.append("## Counts")

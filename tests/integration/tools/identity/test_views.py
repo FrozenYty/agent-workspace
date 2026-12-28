@@ -95,3 +95,26 @@ def test_identity_views_and_show(workspace):
     assert re.search(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}", listed)
     assert not re.search(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", listed)
     assert run_ws(workspace, "identity", "check", session=None).ok
+
+
+def test_identity_views_are_tables_with_escaped_pipes_and_no_empty_tables(workspace):
+    identity = create_identity(workspace, "V | E")
+    assert run_ws(workspace, "identity", "fold", session=None).ok
+    empty_current = run_ws(workspace, "identity", "read", "current", session=None).stdout
+    assert "| Identity |" not in empty_current
+    empty_history = run_ws(workspace, "identity", "read", "history", "--all", session=None).stdout
+    assert "| Type |" not in empty_history
+
+    assert run_ws(workspace, "identity", "assume", identity, session="session-a").ok
+    assert run_ws(workspace, "identity", "fold", session=None).ok
+    current = run_ws(workspace, "identity", "read", "current", session=None).stdout
+    assert "| Identity | Persona | Session | Since |" in current
+    current_row = next(line for line in current.splitlines() if identity in line)
+    assert "V \\| E" in current_row
+    assert "`session-a`" in current_row
+
+    history = run_ws(workspace, "identity", "read", "history", "--all", session=None).stdout
+    assert "| Type | Lease | Identity | From → To | At |" in history
+    history_row = next(line for line in history.splitlines() if line.startswith("| assume |"))
+    assert history_row.startswith("| assume |")
+    assert "dormant → `session-a`" in history_row

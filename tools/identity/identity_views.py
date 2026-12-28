@@ -22,11 +22,17 @@ def render_current(ctx, cards: list[dict], entries: list[dict]) -> str:
     ]
     if active_leases:
         lines.append("## Active leases")
+        lines.append("| Identity | Persona | Session | Since |")
+        lines.append("|---|---|---|---|")
         for identity in sorted(active_leases):
             entry = active_leases[identity]
             lines.append(
-                f"- [active] {identity} — {display.get(identity, identity)} · "
-                f"{entry['fm']['to']} · since {lib.view_stamp(entry['fm'].get('at'))}"
+                lib.table_row(
+                    f"`{identity}`",
+                    display.get(identity, identity),
+                    f"`{entry['fm']['to']}`",
+                    lib.view_stamp(entry["fm"].get("at")),
+                )
             )
         lines.append("")
     active_count = len(active_leases)
@@ -62,6 +68,8 @@ def render_history(ctx, entries: list[dict], days: int, show_all: bool = False) 
     lines.append("")
     if visible:
         lines.append("## Leases")
+        lines.append("| Type | Lease | Identity | From → To | At |")
+        lines.append("|---|---|---|---|---|")
         for entry in visible:
             fm = entry["fm"]
             identity = fm["identity"]
@@ -75,8 +83,17 @@ def render_history(ctx, entries: list[dict], days: int, show_all: bool = False) 
                 source, target = fm["from"], fm["to"]
             else:
                 source, target = fm.get("from") or "?", fm.get("to") or "?"
-            detail = f"{source} → {target} · {lib.view_stamp(fm.get('at'))}"
-            lines.append(f"- [{kind}] {entry['name']} — {display} · {detail}")
+            source_text = source if source in ("dormant", "?") else f"`{source}`"
+            target_text = target if target in ("dormant", "?") else f"`{target}`"
+            lines.append(
+                lib.table_row(
+                    kind,
+                    f"`{entry['name']}`",
+                    display,
+                    f"{source_text} → {target_text}",
+                    lib.view_stamp(fm.get("at")),
+                )
+            )
         lines.append("")
     lines.append("## Counts")
     lines.extend(

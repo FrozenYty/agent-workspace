@@ -468,6 +468,33 @@ def count_lines(pairs: list[tuple[str, int]]) -> list[str]:
     return [f"- {label}: {count}" for label, count in pairs]
 
 
+class TableMarkup(str):
+    """Preformatted inline Markdown for a generated-table cell."""
+
+
+def table_markup(value: str) -> TableMarkup:
+    """Mark a pre-escaped inline Markdown cell (for example a link) for table_row."""
+    return TableMarkup(value)
+
+
+def table_cell(value: object) -> str:
+    """Render one generated-table cell: one line, pipe-safe, no truncation.
+
+    Plain text escapes backslashes before pipes, so a raw backslash next to a
+    pipe stays literal instead of becoming an unescaped table delimiter.
+    Preformatted Markdown cells carry their own inline escapes via table_markup.
+    """
+    text = " ".join(str(value).split())
+    if isinstance(value, TableMarkup):
+        return text.replace("|", "\\|")
+    return text.replace("\\", "\\\\").replace("|", "\\|")
+
+
+def table_row(*cells: object) -> str:
+    """Render one generated Markdown table row from its cells."""
+    return "| " + " | ".join(table_cell(cell) for cell in cells) + " |"
+
+
 def id_suffix(value: str) -> str | None:
     match = ID_SUFFIX_RE.match(value)
     return match.group(1) if match else None

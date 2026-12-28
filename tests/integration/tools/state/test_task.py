@@ -1,7 +1,7 @@
 import time
 from pathlib import Path
 
-from tests.support import assert_view_line, fill_task, run_ws, task_id
+from tests.support import assert_view_line, fill_task, run_ws, task_id, view_row_ids
 
 
 def _new_task(workspace, title: str) -> str:
@@ -53,7 +53,7 @@ def test_task_reaches_done_and_folds(workspace):
     result = run_ws(workspace, "state", "read", "history", session=None)
     assert result.ok, result.stderr
     assert task in result.stdout
-    assert "[done]" in result.stdout
+    assert next(line for line in result.stdout.splitlines() if task in line).startswith("| done |")
     assert_view_line(next(line for line in result.stdout.splitlines() if task in line))
 
 
@@ -71,12 +71,12 @@ def test_task_current_orders_open_waiting_claimed(workspace):
         task: next(line for line in result.stdout.splitlines() if task in line)
         for task in (claimed, waiting, open_task)
     }
-    assert "[claimed]" in lines[claimed]
-    assert "[waiting]" in lines[waiting]
-    assert "[open]" in lines[open_task]
+    assert lines[claimed].startswith("| claimed |")
+    assert lines[waiting].startswith("| waiting |")
+    assert lines[open_task].startswith("| open |")
     for line in lines.values():
         assert_view_line(line)
-    ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in result.stdout.splitlines() if line.startswith("- [")]
+    ids = view_row_ids(result.stdout)
     assert ids.index(open_task) < ids.index(waiting) < ids.index(claimed)
 
 
@@ -95,7 +95,7 @@ def test_task_history_orders_by_resolution_time(workspace):
 
     result = run_ws(workspace, "state", "read", "history", session=None)
     assert result.ok, result.stderr
-    ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in result.stdout.splitlines() if line.startswith("- [")]
+    ids = view_row_ids(result.stdout)
     assert ids.index(second) < ids.index(first)
 
 
@@ -132,7 +132,7 @@ def test_task_waiting_is_task_level_across_yield_and_adopt(workspace):
     assert run_ws(workspace, "state", "task", "yield", task, session="session-a").ok
     assert run_ws(workspace, "state", "fold", session=None).ok
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
-    assert "[waiting]" in next(line for line in current.splitlines() if task in line)
+    assert next(line for line in current.splitlines() if task in line).startswith("| waiting |")
     assert "claimed_by: null" in _task_text(workspace, task)[1]
 
     assert run_ws(workspace, "state", "task", "claim", task, session="session-b").ok

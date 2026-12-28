@@ -31,4 +31,4 @@ def test_task_all_events_reach_a_done_record(workspace):
     )
     history = run_ws(workspace, "state", "read", "history", session=None)
     assert task in history.stdout
-    assert "[done]" in history.stdout
+    assert next(line for line in history.stdout.splitlines() if task in line).startswith("| done |")

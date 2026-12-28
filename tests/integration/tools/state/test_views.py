@@ -1,6 +1,6 @@
 import re
 
-from tests.support import assert_view_line, fill_handoff, fill_task, run_ws, task_id
+from tests.support import assert_view_line, fill_handoff, fill_task, run_ws, task_id, view_row_ids
 
 
 def test_state_counts_render_one_per_line(workspace):
@@ -43,8 +43,9 @@ def test_sections_and_counts_are_alphabetical(workspace):
 
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     assert _headings_and_counts(current) == (["Handoffs", "Tasks"], ["Handoffs", "Tasks"])
+    assert handoff in view_row_ids(current)
     for line in current.splitlines():
-        if line.startswith("- [") and handoff in line:
+        if handoff in line and line.startswith("| "):
             assert_view_line(line)
 
     assert run_ws(workspace, "state", "task", "claim", task, session="session-a").ok
@@ -65,5 +66,50 @@ def test_sections_and_counts_are_alphabetical(workspace):
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
     assert _headings_and_counts(history) == (["Handoffs", "Tasks"], ["Handoffs", "Tasks"])
     for line in history.splitlines():
-        if line.startswith("- ["):
+        if line.startswith("| ") and any(record_id in line for record_id in (task, handoff)):
             assert_view_line(line)
+
+
+def test_state_views_are_tables_with_escaped_cells_and_no_empty_tables(workspace):
+    empty_current = run_ws(workspace, "state", "read", "current", session=None).stdout
+    empty_history = run_ws(workspace, "state", "read", "history", session=None).stdout
+    assert "| Status |" not in empty_current
+    assert "| Status |" not in empty_history
+    assert "- Handoffs: 0" in empty_current
+
+    task = task_id(
+        run_ws(workspace, "state", "task", "new", "--title", "Pipe \\| task", session="session-a")
+    )
+    fill_task(workspace, task)
+    handoff_result = run_ws(
+        workspace, "state", "handoff", "new", "--title", "Pipe | handoff", session="session-a"
+    )
+    handoff = handoff_result.stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, handoff)
+    assert run_ws(workspace, "state", "fold", session=None).ok
+
+    current = run_ws(workspace, "state", "read", "current", session=None).stdout
+    assert "| Status | ID | Title | Time |" in current
+    assert current.count("|---|---|---|---|") == 2
+    task_row = next(line for line in current.splitlines() if task in line)
+    handoff_row = next(line for line in current.splitlines() if handoff in line)
+    assert "Pipe " + "\\" * 3 + "| task" in task_row
+    assert "Pipe \\| handoff" in handoff_row
+    assert task_row.startswith("| open |")
+    assert handoff_row.startswith("| pending |")
+    assert_view_line(task_row)
+    assert_view_line(handoff_row)
+
+    assert run_ws(
+        workspace, "state", "handoff", "retire", handoff, "--reason", "table test", session="session-b"
+    ).ok
+    assert run_ws(workspace, "state", "task", "claim", task, session="session-a").ok
+    assert run_ws(
+        workspace, "state", "task", "finish", task, "--checked", "pytest -> passed", session="session-a"
+    ).ok
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    history = run_ws(workspace, "state", "read", "history", session=None).stdout
+    assert "| Status | ID | Title | Resolved |" in history
+    assert "| Status | ID | Title | Time |" not in history
+    assert "Pipe " + "\\" * 3 + "| task" in history
+    assert "Pipe \\| handoff" in history

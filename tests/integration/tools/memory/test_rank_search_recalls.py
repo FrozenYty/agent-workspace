@@ -611,10 +611,17 @@ def test_retired_view_orders_by_retired_on_then_rank_key(workspace):
     checked = run_ws(workspace, "memory", "check", session=None)
     assert checked.ok, checked.stdout + checked.stderr
     retired = (workspace.joinpath(*MEMORY, "retired.md")).read_text(encoding="utf-8")
-    lines = [line for line in retired.splitlines() if line.startswith("- ")]
+    assert "| Entry | Kinds | Retired on |" in retired
+    lines = [line for line in retired.splitlines() if line.startswith("| `")]
     order = ["retired-a-new", "retired-b-new", "retired-d-old", "retired-c-old"]
-    positions = [next(index for index, line in enumerate(lines) if line.startswith(f"- {name} ")) for name in order]
+    positions = [next(index for index, line in enumerate(lines) if line.startswith(f"| `{name}` |")) for name in order]
     assert positions == sorted(positions)
+    assert next(line for line in lines if line.startswith("| `retired-a-new` |")).endswith(
+        f"| {today.isoformat()} |"
+    )
+    assert next(line for line in lines if line.startswith("| `retired-d-old` |")).endswith(
+        f"| {yesterday} |"
+    )
 
 
 def test_custom_kind_registers_and_spec_has_no_tag(workspace):

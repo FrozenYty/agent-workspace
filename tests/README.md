@@ -32,8 +32,8 @@ The full parallel run takes tens of seconds on the implementation host; the base
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
 results and is useful when debugging one failure. On the implementation host the current run
-(323 passed, 1 skipped) took 47.38 s in a warm run; the coverage run took 61.01 s at
-85.75% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
+(332 passed, 1 skipped) took 23.82 s in a warm run; the coverage run took 30.54 s at
+85.83% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
 larger fixture rebuilds; a cold first run can be longer. On a 32-thread host `-n auto`
 oversubscribed and was slower; `-n 8` is the local recommendation. CI uses `-n auto` for its
 smaller runners.
@@ -162,6 +162,14 @@ startup steps include `handbook routes`, reported at `tools/handbook/tool.toml`)
 protocol-manifest and forbidden-mutation declarations, plus the `STARTUP-2`/`FINISH-2` owner
 README failures. Aggregate `check` runs both phase families, including the kernel-step owner
 document's `## Start`.
+
+Generated-view format tests cover the table grammar and its exceptions:
+`tests/integration/tools/state/test_views.py` (state table headers, order, pipe escaping and
+empty sections), `identity/test_views.py`, `memory/test_index.py` and `memory/test_rank_search_recalls.py`,
+`handbook/test_handbook.py` (index/routes tables, Page path, empty marker), `tmp/test_index.py`,
+and `tests/unit/lib/test_view_table.py` for the shared cell/row helper. They assert the
+record-index table shapes while keeping narrative catalogs, checklists and command views outside
+the table grammar; see [generated view formats](../docs/reference/view-format.md).
 
 `tests/integration/tools/update/test_update.py` also covers the update notice: notice output and
 the success-only schema-2 cache, fresh-cache reads, local-version transitions, prerelease

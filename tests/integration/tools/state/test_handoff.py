@@ -2,7 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import time
 
-from tests.support import assert_view_line, fill_handoff, fill_task, run_ws, task_id
+from tests.support import assert_view_line, fill_handoff, fill_task, run_ws, task_id, view_row_ids
 
 
 def _new_handoff(workspace: Path, title: str, session: str = "session-a") -> str:
@@ -53,8 +53,8 @@ def test_handoff_new_is_independent_of_tasks(workspace):
     _check(workspace)
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     line = next(line for line in current.splitlines() if handoff in line)
-    assert "[pending]" in line
-    assert "— Independent relay" in line
+    assert line.startswith("| pending |")
+    assert "| Independent relay |" in line
     assert_view_line(line)
 
 
@@ -87,7 +87,7 @@ def test_acknowledge_moves_to_acknowledged_and_keeps_it_current(workspace):
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
     line = next(line for line in current.splitlines() if handoff in line)
-    assert "[acknowledged]" in line
+    assert line.startswith("| acknowledged |")
     assert_view_line(line)
     assert handoff not in history
 
@@ -136,7 +136,7 @@ def test_retire_from_pending_by_any_session_goes_to_history(workspace):
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
     assert handoff not in current
     line = next(line for line in history.splitlines() if handoff in line)
-    assert "[retired]" in line
+    assert line.startswith("| retired |")
     assert_view_line(line)
 
 
@@ -163,7 +163,7 @@ def test_retire_after_acknowledgement_keeps_receipts(workspace):
     _check(workspace)
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
     line = next(line for line in history.splitlines() if handoff in line)
-    assert "[retired]" in line
+    assert line.startswith("| retired |")
     assert_view_line(line)
 
 
@@ -180,7 +180,7 @@ def test_handoff_history_orders_by_resolution_time(workspace):
     _check(workspace)
 
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
-    ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in history.splitlines() if line.startswith("- [")]
+    ids = view_row_ids(history)
     assert ids.index(second) < ids.index(first)
 
 
@@ -244,9 +244,9 @@ def test_all_current_handoffs_are_visible_not_only_the_newest(workspace):
     _check(workspace)
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     assert first in current and second in current
-    assert "[acknowledged]" in next(line for line in current.splitlines() if first in line)
-    assert "[pending]" in next(line for line in current.splitlines() if second in line)
-    current_ids = [line.split("] ", 1)[1].split(" ", 1)[0] for line in current.splitlines() if line.startswith("- [")]
+    assert next(line for line in current.splitlines() if first in line).startswith("| acknowledged |")
+    assert next(line for line in current.splitlines() if second in line).startswith("| pending |")
+    current_ids = view_row_ids(current)
     assert current_ids.index(second) < current_ids.index(first)
 
     assert run_ws(
@@ -263,9 +263,9 @@ def test_all_current_handoffs_are_visible_not_only_the_newest(workspace):
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     history = run_ws(workspace, "state", "read", "history", session=None).stdout
     assert first not in current and second in current
-    handoff_lines = [line for line in history.splitlines() if line.startswith("- [")]
-    assert any(line.split("] ", 1)[1].startswith(first + " ") for line in handoff_lines)
-    assert not any(line.split("] ", 1)[1].startswith(second + " ") for line in handoff_lines)
+    handoff_ids = view_row_ids(history)
+    assert first in handoff_ids
+    assert second not in handoff_ids
 
 
 def test_concurrent_acknowledgements_keep_both_receipts(workspace):
@@ -284,7 +284,7 @@ def test_concurrent_acknowledgements_keep_both_receipts(workspace):
     _check(workspace)
     current = run_ws(workspace, "state", "read", "current", session=None).stdout
     line = next(line for line in current.splitlines() if handoff in line)
-    assert "[acknowledged]" in line
+    assert line.startswith("| acknowledged |")
     assert_view_line(line)
 
 

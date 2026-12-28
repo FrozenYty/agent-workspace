@@ -123,8 +123,16 @@ def render_index(engine, entries: list[dict]) -> str:
         "Legend: " + " · ".join(engine.kind_names),
         "",
     ]
-    for item in active:
-        lines.append(f"- {item['name']} [{tags(engine, entry_mod.parse_kinds(item['fm'].get('kinds')))}]")
+    if active:
+        lines.append("| Entry | Kinds |")
+        lines.append("|---|---|")
+        for item in active:
+            lines.append(
+                lib.table_row(
+                    f"`{item['name']}`",
+                    tags(engine, entry_mod.parse_kinds(item["fm"].get("kinds"))),
+                )
+            )
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -139,11 +147,18 @@ def render_retired(engine, entries: list[dict]) -> str:
         "Legend: " + " · ".join(engine.kind_names),
         "",
     ]
-    for item in retired:
-        date_value = item["fm"].get("retired_on") or "?"
-        lines.append(
-            f"- {item['name']} [{tags(engine, entry_mod.parse_kinds(item['fm'].get('kinds')))}] · retired on {date_value}"
-        )
+    if retired:
+        lines.append("| Entry | Kinds | Retired on |")
+        lines.append("|---|---|---|")
+        for item in retired:
+            date_value = item["fm"].get("retired_on") or "?"
+            lines.append(
+                lib.table_row(
+                    f"`{item['name']}`",
+                    tags(engine, entry_mod.parse_kinds(item["fm"].get("kinds"))),
+                    date_value,
+                )
+            )
     return "\n".join(lines).rstrip() + "\n"
 
 

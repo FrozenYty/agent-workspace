@@ -23,12 +23,23 @@ if str(TOOLS_DIR) not in sys.path:
 import kernel  # noqa: E402  (path is prepared above)
 
 VIEW_LINE = re.compile(
-    r"^- \[[a-z]+\] [A-Z0-9]{20,} — .+ · \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$"
+    r"^\| [a-z-]+ \| `([A-Z0-9]{20,})` \| .+ \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2} \|$"
 )
 
 
 def assert_view_line(line: str) -> None:
-    assert VIEW_LINE.match(line), f"not a compact state view line: {line!r}"
+    assert VIEW_LINE.match(line), f"not a compact state view table row: {line!r}"
+    assert len(re.split(r"(?<!\\)\|", line)) == 6, f"state view row has an unescaped pipe: {line!r}"
+
+
+def view_row_ids(text: str) -> list[str]:
+    ids: list[str] = []
+    for line in text.splitlines():
+        match = VIEW_LINE.match(line)
+        if match:
+            assert_view_line(line)
+            ids.append(match.group(1))
+    return ids
 
 
 def _ignore(directory: str, names: list[str]) -> set[str]:
