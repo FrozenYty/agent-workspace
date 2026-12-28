@@ -169,10 +169,23 @@ def _events(path: Path, text: str, manifest: dict, root: Path) -> list[str]:
         return problems
     events = rows[0][1:]
     commands = {command.get("name") for command in manifest.get("commands", []) if isinstance(command, dict)}
+    emitted: set[str] = set()
+    for command in manifest.get("commands", []):
+        if not isinstance(command, dict):
+            continue
+        values = command.get("emits", [])
+        if isinstance(values, list):
+            emitted.update(value for value in values if isinstance(value, str))
     subscriptions = {item.get("name") for item in manifest.get("subscribes", []) if isinstance(item, dict)}
     for event in events:
-        if event not in commands and event not in subscriptions:
-            problems.append(f"{where}: STM-5 event {event!r} is neither a protocol command nor a subscribed event")
+        if event not in commands and event not in emitted and event not in subscriptions:
+            problems.append(
+                f"{where}: STM-5 event {event!r} is neither a protocol command, an emitted event nor a subscribed event"
+            )
+    columns = set(events)
+    for event in sorted(emitted):
+        if event not in columns:
+            problems.append(f"{where}: STM-5 emitted event {event!r} has no matrix column")
     return problems
 
 

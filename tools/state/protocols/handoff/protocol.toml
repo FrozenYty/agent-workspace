@@ -44,7 +44,7 @@ summary = "The host session that wrote it."
 name = "resolved_at"
 type = "timestamp"
 required = false
-summary = "Local ISO timestamp when the handoff was retired; null otherwise."
+summary = "Local ISO timestamp when the handoff stopped being current (retire or supersede); null otherwise."
 
 [[sections]]
 view = "current"
@@ -58,13 +58,18 @@ counts = "Handoffs"
 
 [[commands]]
 name = "new"
-summary = "Write a new handoff."
+summary = "Write a new handoff, optionally superseding current handoffs."
 mutates = true
 requires_session = true
+emits = ["supersede"]
 [[commands.params]]
 name = "title"
 kind = "flag"
 required = true
+[[commands.params]]
+name = "supersedes"
+kind = "flag"
+required = false
 
 [[commands]]
 name = "acknowledge"

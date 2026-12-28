@@ -54,6 +54,41 @@ def test_stm_event_must_name_a_protocol_command(workspace):
     assert "STM-5" in result.stdout
 
 
+def test_stm_accepts_an_event_declared_as_emitted_by_a_command(workspace):
+    baseline = run_ws(workspace, "check", session=None)
+    assert baseline.ok, baseline.stdout + baseline.stderr
+    path = workspace / "tools" / "state" / "protocols" / "handoff" / "protocol.toml"
+    _edit(path, 'emits = ["supersede"]\n', "")
+    result = run_ws(workspace, "check", session=None)
+    assert result.returncode == 1
+    assert "STM-5 event 'supersede'" in result.stdout
+
+
+def test_command_emits_must_be_a_list_of_unique_event_names(workspace):
+    path = workspace / "tools" / "state" / "protocols" / "handoff" / "protocol.toml"
+    original = path.read_text(encoding="utf-8")
+    cases = (
+        ('emits = "supersede"', "emits must be a list"),
+        ('emits = [""]', "emits must contain event names"),
+        ('emits = ["supersede", "supersede"]', "emits 'supersede' twice"),
+    )
+    for replacement, expected in cases:
+        assert 'emits = ["supersede"]' in original
+        path.write_text(original.replace('emits = ["supersede"]', replacement, 1), encoding="utf-8")
+        result = run_ws(workspace, "check", session=None)
+        assert result.returncode == 1, replacement
+        assert "PROTO-3" in result.stdout, replacement
+        assert expected in result.stdout, replacement
+
+
+def test_stm_requires_declared_emitted_events_to_have_a_column(workspace):
+    path = workspace / "tools" / "state" / "protocols" / "handoff" / "protocol.toml"
+    _edit(path, 'emits = ["supersede"]', 'emits = ["supersede", "ghost"]')
+    result = run_ws(workspace, "check", session=None)
+    assert result.returncode == 1
+    assert "STM-5 emitted event 'ghost' has no matrix column" in result.stdout
+
+
 def test_terminal_protocol_needs_terminal_time_role(workspace):
     path = workspace / "tools" / "state" / "protocols" / "task" / "protocol.toml"
     _edit(path, 'terminal_time = "resolved_at"\n', "")

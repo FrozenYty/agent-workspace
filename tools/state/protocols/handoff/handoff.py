@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 import sys
 sys.dont_write_bytecode = True
+from datetime import datetime, timezone
 from pathlib import Path
 
 import eventlog
@@ -14,7 +16,8 @@ PREFIX = "HND"
 TITLE_PREFIX = "Handoff — "
 SECTIONS = ["Why now", "Where it stands", "Next", "Will bite", "Evidence"]
 EVENTS = "Events"
-EVENT_VERBS = ("acknowledge", "retire")
+EVENT_VERBS = ("acknowledge", "retire", "supersede")
+HANDOFF_ID_RE = re.compile(r"^HND\d{8}T\d{6}Z[0-9A-Z]{4}$")
 PLACEHOLDER = {
     "Why now": "why this session stops",
     "Where it stands": "one paragraph of current truth",
@@ -22,6 +25,16 @@ PLACEHOLDER = {
     "Will bite": "known risks, traps, unverified assumptions",
     "Evidence": "what the successor can inspect",
 }
+
+
+def _id_time(value: str | None) -> datetime | None:
+    stamp = lib.id_timestamp(value or "")
+    if stamp is None:
+        return None
+    try:
+        return datetime.strptime(stamp, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
 
 
 def load(path: Path, fields: dict, body: str) -> dict:
@@ -46,8 +59,9 @@ def _scaffold(title: str) -> str:
     return "\n".join(lines)
 
 
-def _title_only(argv: list[str]) -> str:
+def _new_args(argv: list[str]) -> tuple[str, list[str]]:
     title: str | None = None
+    supersedes: list[str] = []
     index = 0
     while index < len(argv):
         value = argv[index]
@@ -55,6 +69,16 @@ def _title_only(argv: list[str]) -> str:
             if index + 1 >= len(argv):
                 raise lib.UsageError("handoff new: --title needs a value")
             title = argv[index + 1]
+            index += 2
+        elif value == "--supersedes":
+            if index + 1 >= len(argv) or argv[index + 1].startswith("--"):
+                raise lib.UsageError("handoff new: --supersedes needs a handoff ID")
+            target = argv[index + 1]
+            if not HANDOFF_ID_RE.fullmatch(target) or _id_time(target) is None:
+                raise lib.UsageError(f"handoff new: --supersedes {target!r} is not a handoff ID")
+            if target in supersedes:
+                raise lib.UsageError(f"handoff new: --supersedes {target} is given twice")
+            supersedes.append(target)
             index += 2
         elif value.startswith("--"):
             raise lib.UsageError(f"handoff new: unknown option {value!r}")
@@ -65,7 +89,7 @@ def _title_only(argv: list[str]) -> str:
     title = " ".join(title.split())
     if not title:
         raise lib.UsageError("handoff new: --title must not be empty")
-    return title
+    return title, supersedes
 
 
 def _retire_args(argv: list[str]) -> tuple[str, str]:
@@ -112,8 +136,43 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
     session = engine.require_session()
 
     if verb == "new":
-        title = _title_only(argv)
+        title, supersedes = _new_args(argv)
         value = engine.new_id(PREFIX)
+        targets: list[dict] = []
+        protocol = engine.protocol(PROTOCOL)
+        for target in supersedes:
+            old = engine.find(PROTOCOL, target)
+            old_state = old["fm"].get("state")
+            if old_state == "retired":
+                raise lib.Refused(
+                    f"handoff new: --supersedes {target} is not current; it is already retired"
+                )
+            if old_state not in ("pending", "acknowledged"):
+                raise lib.Refused(f"handoff new: --supersedes {target} is not current")
+            if target >= value:
+                raise lib.Refused(
+                    f"handoff new: --supersedes {target} is not older than the new handoff {value}"
+                )
+            _event_log(old)
+            if eventlog.check(engine, old, protocol) or _record_problems(engine, old):
+                raise lib.Refused(
+                    f"handoff new: --supersedes {target} is not a valid current handoff; "
+                    "run `state check` and resolve it first"
+                )
+            targets.append(old)
+        now = engine.now_stamp()
+        for old in targets:
+            _append(old, now, session, "supersede", value)
+            old["h1"] = lib.first_h1(old["body"])
+            old["sections"] = lib.sections(old["body"])
+            old["fm"]["state"] = "retired"
+            old["fm"]["resolved_at"] = now
+            if eventlog.check(engine, old, protocol):
+                raise lib.Refused(
+                    f"handoff new: --supersedes {old['fm'].get('id')} cannot record a valid "
+                    "supersede event; "
+                    "run `state check` and resolve it first"
+                )
         fields = {
             "protocol": PROTOCOL,
             "id": value,
@@ -123,6 +182,8 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         }
         record = {"path": engine.entries / f"{value}.md", "fm": fields, "body": _scaffold(title)}
         engine.save(record)
+        for old in targets:
+            engine.save(old)
         print(value)
         return []
 
@@ -168,6 +229,31 @@ def handle(engine, verb: str, argv: list[str]) -> list[dict]:
         record["fm"]["resolved_at"] = now
         engine.save(record)
         return []
+
+
+def config_problems(engine) -> list[str]:
+    value = engine.config.get("tools", {}).get("state", {}).get("handoff_review_days", 7)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return ["state: DECL-1 [tools.state].handoff_review_days must be a positive integer"]
+    return []
+
+
+def _review_days(engine) -> int:
+    value = engine.config.get("tools", {}).get("state", {}).get("handoff_review_days", 7)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return 7
+    return value
+
+
+def _current_age_days(engine, value: str | None) -> float | None:
+    created = _id_time(value)
+    if created is None:
+        return None
+    try:
+        now = lib.parse_stamp(engine.now_stamp())
+    except lib.UsageError:
+        return None
+    return (now - created).total_seconds() / 86400
 
 
 def _age_from_id(value: str | None) -> str:
@@ -230,14 +316,14 @@ def count(engine, records: list[dict], name: str) -> int:
 
 
 def replay(engine, record: dict, events: list[dict]) -> list[str]:
-    """Rebuild the handoff state from its receipts and retirement events."""
+    """Rebuild the handoff state from its receipts and terminal events."""
     where = record["path"].name
     problems: list[str] = []
     fields = record["fm"]
     written_by = fields.get("written_by")
     state = "pending"
     receipts: list[str] = []
-    retirements: list[dict] = []
+    terminals: list[dict] = []
     resolved_at: str | None = None
     for row in events:
         verb = row["verb"]
@@ -257,35 +343,48 @@ def replay(engine, record: dict, events: list[dict]) -> list[str]:
             state = "acknowledged"
         elif verb == "retire":
             if state == "retired":
-                problems.append(f"{where}: BEHAVE-1 a handoff can be retired only once")
+                problems.append(f"{where}: BEHAVE-1 a handoff can have only one terminal event")
                 continue
             if not text:
                 problems.append(f"{where}: BEHAVE-2 a retirement event needs a reason")
-            retirements.append(row)
+            terminals.append(row)
+            state = "retired"
+            resolved_at = row["at"]
+        elif verb == "supersede":
+            if state == "retired":
+                problems.append(f"{where}: BEHAVE-1 a handoff can have only one terminal event")
+                continue
+            if not text:
+                problems.append(f"{where}: BEHAVE-2 a supersede event needs a handoff ID")
+            elif not HANDOFF_ID_RE.fullmatch(text):
+                problems.append(f"{where}: BEHAVE-2 a supersede event needs a handoff ID")
+            elif text == fields.get("id"):
+                problems.append(f"{where}: BEHAVE-2 a handoff cannot supersede itself")
+            terminals.append(row)
             state = "retired"
             resolved_at = row["at"]
 
     front_state = fields.get("state")
     front_resolved = fields.get("resolved_at")
-    if front_state == "pending" and (receipts or retirements):
-        problems.append(f"{where}: BEHAVE-3 a pending handoff has no receipts or retirement")
+    if front_state == "pending" and (receipts or terminals):
+        problems.append(f"{where}: BEHAVE-3 a pending handoff has no receipts or terminal event")
     elif front_state == "acknowledged":
         if not receipts:
             problems.append(f"{where}: BEHAVE-3 an acknowledged handoff needs at least one receipt")
-        if retirements:
+        if terminals:
             problems.append(f"{where}: BEHAVE-3 an acknowledged handoff is still current")
     elif front_state == "retired":
-        if len(retirements) != 1:
-            problems.append(f"{where}: BEHAVE-3 a retired handoff needs one retirement event")
-        if not events or events[-1]["verb"] != "retire":
-            problems.append(f"{where}: BEHAVE-3 a retired handoff needs retirement as its last event")
-        if len(retirements) == 1 and resolved_at and front_resolved:
+        if len(terminals) != 1:
+            problems.append(f"{where}: BEHAVE-3 a retired handoff needs one terminal event")
+        if not events or events[-1]["verb"] not in ("retire", "supersede"):
+            problems.append(f"{where}: BEHAVE-3 a retired handoff needs a terminal event last")
+        if len(terminals) == 1 and resolved_at and front_resolved:
             try:
                 matches = lib.parse_stamp(resolved_at) == lib.parse_stamp(front_resolved)
             except lib.UsageError:
                 matches = True
             if not matches:
-                problems.append(f"{where}: BEHAVE-3 resolved_at does not match the retirement event time")
+                problems.append(f"{where}: BEHAVE-3 resolved_at does not match the terminal event time")
 
     if front_state != state:
         problems.append(f"{where}: BEHAVE-3 state does not match the Events replay")
@@ -295,7 +394,7 @@ def replay(engine, record: dict, events: list[dict]) -> list[str]:
     return problems
 
 
-def problems(engine, record: dict) -> list[str]:
+def _record_problems(engine, record: dict) -> list[str]:
     where = record["path"].name
     problems: list[str] = []
     found = record["sections"]
@@ -320,4 +419,42 @@ def problems(engine, record: dict) -> list[str]:
     for key in fields:
         if key.startswith("legacy_"):
             problems.append(f"{where}: BEHAVE-3 field {key!r} is not a handoff field; legacy fields are not supported")
+    handoff_id = fields.get("id")
+    if not HANDOFF_ID_RE.fullmatch(str(handoff_id or "")) or _id_time(handoff_id) is None:
+        problems.append(
+            f"{where}: ID-1 handoff id {handoff_id!r} is not a valid HND ID with a UTC timestamp"
+        )
+    events, _event_problems = eventlog.parse(record, EVENTS)
+    for row in events:
+        if row["verb"] != "supersede":
+            continue
+        target = (row.get("text") or "").strip()
+        if not HANDOFF_ID_RE.fullmatch(target) or target == fields.get("id"):
+            continue
+        try:
+            engine.find(PROTOCOL, target)
+        except lib.UsageError:
+            problems.append(f"{where}: REF-2 supersede target {target} does not exist")
+            continue
+        old_id = str(fields.get("id") or "")
+        if HANDOFF_ID_RE.fullmatch(old_id) and target <= old_id:
+            problems.append(
+                f"{where}: REF-2 supersede target {target} is not newer than this handoff"
+            )
     return problems
+
+
+def problems(engine, record: dict) -> list[str]:
+    found = _record_problems(engine, record)
+    fields = record["fm"]
+    where = record["path"].name
+    if fields.get("state") in ("pending", "acknowledged"):
+        age = _current_age_days(engine, fields.get("id"))
+        if age is not None:
+            limit = _review_days(engine)
+            if age >= limit:
+                found.append(
+                    f"{where}: BEHAVE-4 current handoff is {age:.1f} days old (limit {limit}); "
+                    "retire it or supersede it with a fresh handoff"
+                )
+    return found

@@ -34,6 +34,7 @@ LSE = "lease"
 # each group by tool name.
 [tools.state]
 history_days = 30
+handoff_review_days = 7
 
 [tools.update]
 source = "https://github.com/FrozenYty/agent-workspace"

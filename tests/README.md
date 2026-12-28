@@ -32,8 +32,8 @@ The full parallel run takes tens of seconds on the implementation host; the base
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
 results and is useful when debugging one failure. On the implementation host the current run
-(332 passed, 1 skipped) took 23.82 s in a warm run; the coverage run took 30.54 s at
-85.83% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
+(347 passed, 1 skipped) took 33.76 s in a warm run; the coverage run took 39.80 s at
+86.06% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
 larger fixture rebuilds; a cold first run can be longer. On a 32-thread host `-n auto`
 oversubscribed and was slower; `-n 8` is the local recommendation. CI uses `-n auto` for its
 smaller runners.
@@ -170,6 +170,17 @@ empty sections), `identity/test_views.py`, `memory/test_index.py` and `memory/te
 and `tests/unit/lib/test_view_table.py` for the shared cell/row helper. They assert the
 record-index table shapes while keeping narrative catalogs, checklists and command views outside
 the table grammar; see [generated view formats](../docs/reference/view-format.md).
+
+Handoff lifecycle tests in `tests/integration/tools/state/test_handoff.py` cover receipt,
+retirement and the explicit `supersede` replacement path: superseding pending and acknowledged
+targets (including several at once), leaving unnamed current heads untouched, target validation
+without partial writes (including broken event logs and incomplete target records), malformed
+replay links and terminal shapes, malformed handoff ID timestamps, concurrent replacement, the
+`handoff_review_days` check with acknowledgement not resetting the clock, its default and
+invalid-setting validation, retirement and supersession resolving it, and the configurable window.
+Protocol-contract tests in `tests/integration/tools/check/test_protocols.py` cover `emits` list
+shape and both directions of `STM-5`: a matrix column must name a command, emitted event or
+subscription, and every declared emitted event must have a matrix column.
 
 `tests/integration/tools/update/test_update.py` also covers the update notice: notice output and
 the success-only schema-2 cache, fresh-cache reads, local-version transitions, prerelease

@@ -249,6 +249,20 @@ def _manifest_problems(item: dict, ctx) -> list[str]:
             for flag in ("mutates", "requires_session"):
                 if flag in command and not isinstance(command[flag], bool):
                     problems.append(f"{where}: PROTO-3 command {name!r} {flag} must be true|false")
+            emits = command.get("emits", [])
+            if not isinstance(emits, list):
+                problems.append(f"{where}: PROTO-3 command {name!r} emits must be a list")
+            else:
+                seen_events: set[str] = set()
+                for event in emits:
+                    if not isinstance(event, str) or not event.strip():
+                        problems.append(
+                            f"{where}: PROTO-3 command {name!r} emits must contain event names"
+                        )
+                    elif event in seen_events:
+                        problems.append(f"{where}: PROTO-3 command {name!r} emits {event!r} twice")
+                    else:
+                        seen_events.add(event)
             params = command.get("params", [])
             if not isinstance(params, list):
                 problems.append(f"{where}: PROTO-3 command {name!r} params must be a list")

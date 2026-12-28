@@ -408,6 +408,10 @@ class Engine:
 
     def problems(self) -> list[str]:
         problems: list[str] = []
+        for protocol in self.protocols:
+            check_config = getattr(protocol.module, "config_problems", None)
+            if callable(check_config):
+                problems.extend(check_config(self))
         records, parse_problems = self.scan_records()
         problems.extend(parse_problems)
         ledger = read_ledger(self.host)

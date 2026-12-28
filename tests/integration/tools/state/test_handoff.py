@@ -1,6 +1,8 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import time
+import uuid
 
 from tests.support import assert_view_line, fill_handoff, fill_task, run_ws, task_id, view_row_ids
 
@@ -15,6 +17,24 @@ def _new_handoff(workspace: Path, title: str, session: str = "session-a") -> str
 
 def _record(workspace: Path, handoff: str) -> str:
     return (workspace / ".agents" / "state" / "entries" / f"{handoff}.md").read_text(encoding="utf-8")
+
+
+def _rename_handoff(workspace: Path, handoff: str, value: str) -> str:
+    path = workspace / ".agents" / "state" / "entries" / f"{handoff}.md"
+    text = path.read_text(encoding="utf-8").replace(f"id: {handoff}", f"id: {value}", 1)
+    path.unlink()
+    path.with_name(f"{value}.md").write_text(text, encoding="utf-8", newline="\n")
+    return value
+
+
+def _id_days_from_now(days: int) -> str:
+    stamp = (datetime.now(timezone.utc) + timedelta(days=days)).strftime("%Y%m%dT%H%M%S")
+    return f"HND{stamp}Z{uuid.uuid4().hex[:4].upper()}"
+
+
+def _aged_handoff(workspace: Path, title: str, days: int) -> str:
+    value = _new_handoff(workspace, title)
+    return _rename_handoff(workspace, value, _id_days_from_now(-days))
 
 
 def _repo_field(workspace: Path, handoff: str, name: str) -> str:
@@ -326,7 +346,7 @@ def test_check_rejects_duplicate_and_missing_receipts(workspace):
     assert run_ws(workspace, "state", "fold", session=None).ok
     result = run_ws(workspace, "state", "check", session=None)
     assert result.returncode == 1
-    assert "pending handoff has no receipts or retirement" in result.stdout
+    assert "pending handoff has no receipts or terminal event" in result.stdout
 
 
 def test_check_rejects_missing_retirement_and_legacy_fields(workspace):
@@ -340,7 +360,7 @@ def test_check_rejects_missing_retirement_and_legacy_fields(workspace):
     assert run_ws(workspace, "state", "fold", session=None).ok
     result = run_ws(workspace, "state", "check", session=None)
     assert result.returncode == 1
-    assert "needs one retirement event" in result.stdout
+    assert "needs one terminal event" in result.stdout
 
     legacy = retired.replace(
         "resolved_at: 2026-12-17T15:00:00+08:00",
@@ -414,7 +434,7 @@ def test_check_rejects_timestamp_disagreement(workspace):
     assert run_ws(workspace, "state", "fold", session=None).ok
     result = run_ws(workspace, "state", "check", session=None)
     assert result.returncode == 1
-    assert "resolved_at does not match the retirement event time" in result.stdout
+    assert "resolved_at does not match the terminal event time" in result.stdout
 
 
 def test_check_rejects_backwards_event_times_and_new_task_fields(workspace):
@@ -486,3 +506,380 @@ def test_handoff_replay_rejects_malformed_unknown_and_post_retirement_events(wor
     result = run_ws(workspace, "state", "check", session=None)
     assert result.returncode == 1
     assert "receipt cannot follow retirement" in result.stdout
+
+
+def test_supersede_replaces_named_handoffs_and_leaves_others_current(workspace):
+    first = _new_handoff(workspace, "Earlier relay")
+    acknowledged = _new_handoff(workspace, "Read relay")
+    assert run_ws(workspace, "state", "handoff", "acknowledge", acknowledged, session="session-b").ok
+    unrelated = _new_handoff(workspace, "Parallel relay")
+
+    result = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        "--title",
+        "Fresh relay",
+        "--supersedes",
+        first,
+        "--supersedes",
+        acknowledged,
+        session="session-b",
+    )
+    assert result.ok, result.stdout + result.stderr
+    fresh = result.stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, fresh)
+
+    for old in (first, acknowledged):
+        assert _repo_field(workspace, old, "state") == "retired"
+        resolved = _repo_field(workspace, old, "resolved_at")
+        record = _record(workspace, old)
+        assert record.rstrip().endswith(f"[session-b] supersede: {fresh}")
+        assert f"- {resolved} [session-b] supersede: {fresh}" in record
+        assert "[session-b] retire:" not in record
+        refusal = run_ws(workspace, "state", "handoff", "acknowledge", old, session="session-c")
+        assert not refusal.ok
+        assert "retired" in refusal.stdout + refusal.stderr
+        refusal = run_ws(
+            workspace, "state", "handoff", "retire", old, "--reason", "again", session="session-c"
+        )
+        assert not refusal.ok
+        assert "retired" in refusal.stdout + refusal.stderr
+    assert "acknowledge" in _record(workspace, acknowledged)
+    assert "acknowledge" not in _record(workspace, first)
+    assert _repo_field(workspace, unrelated, "state") == "pending"
+    assert _repo_field(workspace, fresh, "state") == "pending"
+    assert "supersedes:" not in _record(workspace, fresh).split("---", 2)[1]
+
+    _check(workspace)
+    current = run_ws(workspace, "state", "read", "current", session=None).stdout
+    history = run_ws(workspace, "state", "read", "history", session=None).stdout
+    assert fresh in current and unrelated in current
+    assert first not in current and acknowledged not in current
+    for old in (first, acknowledged):
+        line = next(line for line in history.splitlines() if old in line)
+        assert line.startswith("| retired |")
+        assert_view_line(line)
+
+
+def test_supersede_rejects_bad_targets_without_partial_writes(workspace):
+    pending = _new_handoff(workspace, "Current relay")
+    retired = _new_handoff(workspace, "Closed relay")
+    assert run_ws(
+        workspace, "state", "handoff", "retire", retired, "--reason", "done", session="session-b"
+    ).ok
+    other = _new_handoff(workspace, "Another current relay")
+    entries = workspace / ".agents" / "state" / "entries"
+    before_names = sorted(path.name for path in entries.glob("*.md"))
+    before = {path.name: path.read_text(encoding="utf-8") for path in entries.glob("*.md")}
+
+    cases = (
+        (["--supersedes", "HND20990101T000000ZAAAA"], "no record"),
+        (["--supersedes", "TSK20260101T000000ZAAAA"], "not a handoff ID"),
+        (["--supersedes", ""], "not a handoff ID"),
+        (["--supersedes", pending, "--supersedes", pending], "given twice"),
+        (["--supersedes", retired], "already retired"),
+        (["--supersedes", pending, "--supersedes", retired], "already retired"),
+        (["--supersedes", pending, "--supersedes"], "needs a handoff ID"),
+    )
+    for args, expected in cases:
+        result = run_ws(
+            workspace, "state", "handoff", "new", "--title", "Rejected", *args, session="session-b"
+        )
+        assert not result.ok, args
+        assert expected in result.stdout + result.stderr, args
+        assert sorted(path.name for path in entries.glob("*.md")) == before_names, args
+        assert {path.name: path.read_text(encoding="utf-8") for path in entries.glob("*.md")} == before
+    assert _repo_field(workspace, pending, "state") == "pending"
+    assert _repo_field(workspace, other, "state") == "pending"
+
+
+def test_supersede_refuses_a_malformed_target_without_partial_writes(workspace):
+    target = _new_handoff(workspace, "Malformed relay")
+    path = workspace / ".agents" / "state" / "entries" / f"{target}.md"
+    original = path.read_text(encoding="utf-8")
+    malformed = original.replace(
+        "<!-- generated by tools/state; do not edit -->",
+        "<!-- generated by tools/state; do not edit -->\n- broken",
+        1,
+    )
+    path.write_text(malformed, encoding="utf-8", newline="\n")
+    entries = workspace / ".agents" / "state" / "entries"
+    before = {entry.name: entry.read_text(encoding="utf-8") for entry in entries.glob("*.md")}
+    result = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        "--title",
+        "Replacement of a broken relay",
+        "--supersedes",
+        target,
+        session="session-b",
+    )
+    assert not result.ok
+    assert "Events block is malformed" in result.stdout + result.stderr
+    assert {entry.name: entry.read_text(encoding="utf-8") for entry in entries.glob("*.md")} == before
+
+    path.write_text(original, encoding="utf-8", newline="\n")
+    missing_section = original.replace("## Evidence\nState current and this handoff.", "## Evidence\n", 1)
+    assert missing_section != original
+    path.write_text(missing_section, encoding="utf-8", newline="\n")
+    before = {entry.name: entry.read_text(encoding="utf-8") for entry in entries.glob("*.md")}
+    result = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        "--title",
+        "Replacement of an incomplete relay",
+        "--supersedes",
+        target,
+        session="session-b",
+    )
+    assert not result.ok
+    assert "not a valid current handoff" in result.stdout + result.stderr
+    assert {entry.name: entry.read_text(encoding="utf-8") for entry in entries.glob("*.md")} == before
+
+
+def test_malformed_handoff_id_fails_check_and_cannot_be_superseded(workspace):
+    handoff = _new_handoff(workspace, "Invalid ID time")
+    invalid = _rename_handoff(workspace, handoff, "HND20261301T000000ZAAAA")
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    checked = run_ws(workspace, "state", "check", session=None)
+    assert checked.returncode == 1
+    assert (
+        "ID-1 handoff id 'HND20261301T000000ZAAAA' is not a valid HND ID with a UTC timestamp"
+        in checked.stdout
+    )
+    entries = workspace / ".agents" / "state" / "entries"
+    before = {entry.name: entry.read_text(encoding="utf-8") for entry in entries.glob("*.md")}
+    result = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        "--title",
+        "Replacement of an invalid ID",
+        "--supersedes",
+        invalid,
+        session="session-b",
+    )
+    assert not result.ok
+    assert "not a handoff ID" in result.stdout + result.stderr
+    assert {entry.name: entry.read_text(encoding="utf-8") for entry in entries.glob("*.md")} == before
+
+
+def test_supersede_replay_rejects_bad_links_and_terminal_shape(workspace):
+    old = _new_handoff(workspace, "Old relay")
+    result = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        "--title",
+        "Replacement relay",
+        "--supersedes",
+        old,
+        session="session-b",
+    )
+    assert result.ok, result.stdout + result.stderr
+    fresh = result.stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, fresh)
+    _check(workspace)
+    path = workspace / ".agents" / "state" / "entries" / f"{old}.md"
+    original = path.read_text(encoding="utf-8")
+
+    def check_with(text: str) -> str:
+        path.write_text(text, encoding="utf-8", newline="\n")
+        checked = run_ws(workspace, "state", "check", session=None)
+        assert checked.returncode == 1
+        return checked.stdout
+
+    missing = original.replace(f"supersede: {fresh}", "supersede: HND20990101T000000ZAAAA")
+    output = check_with(missing)
+    assert "REF-2 supersede target HND20990101T000000ZAAAA does not exist" in output
+
+    malformed = original.replace(f"supersede: {fresh}", "supersede: TSK20260101T000000ZAAAA")
+    output = check_with(malformed)
+    assert "a supersede event needs a handoff ID" in output
+
+    self_ref = original.replace(f"supersede: {fresh}", f"supersede: {old}")
+    output = check_with(self_ref)
+    assert "a handoff cannot supersede itself" in output
+
+    late_receipt = original + "- 2027-01-01T00:00:00+08:00 [session-b] acknowledge\n"
+    output = check_with(late_receipt)
+    assert "a receipt cannot follow retirement" in output
+
+    late_retire = original + "- 2027-01-01T00:00:00+08:00 [session-b] retire: late\n"
+    output = check_with(late_retire)
+    assert "a handoff can have only one terminal event" in output
+
+    resolved = _repo_field(workspace, old, "resolved_at")
+    wrong_time = original.replace(
+        f"resolved_at: {resolved}", "resolved_at: 2020-01-01T00:00:00+08:00", 1
+    )
+    output = check_with(wrong_time)
+    assert "resolved_at does not match the terminal event time" in output
+
+    older_target = _rename_handoff(workspace, fresh, _id_days_from_now(-2))
+    old_links_older = original.replace(f"supersede: {fresh}", f"supersede: {older_target}")
+    output = check_with(old_links_older)
+    assert f"REF-2 supersede target {older_target} is not newer than this handoff" in output
+
+
+def test_concurrent_supersede_of_one_handoff_records_one_replacement(workspace):
+    old = _new_handoff(workspace, "Contested relay")
+
+    def replace(session: str, title: str):
+        return run_ws(
+            workspace,
+            "state",
+            "handoff",
+            "new",
+            "--title",
+            title,
+            "--supersedes",
+            old,
+            session=session,
+            real_cli=True,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(replace, session, title)
+            for session, title in (("session-b", "Fresh B"), ("session-c", "Fresh C"))
+        ]
+        results = [future.result() for future in futures]
+    winners = [result for result in results if result.ok]
+    assert len(winners) == 1
+    loser = next(result for result in results if not result.ok)
+    assert "already retired" in loser.stdout + loser.stderr
+    fresh = winners[0].stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, fresh)
+    record = _record(workspace, old)
+    assert record.count("supersede:") == 1
+    assert f"supersede: {fresh}" in record
+    entries = workspace / ".agents" / "state" / "entries"
+    assert sorted(path.name for path in entries.glob("HND*.md")) == sorted([f"{old}.md", f"{fresh}.md"])
+    _check(workspace)
+
+
+def test_fresh_current_handoff_passes_review_clock(workspace):
+    _new_handoff(workspace, "Fresh relay")
+    _check(workspace)
+
+
+def test_check_requires_review_of_stale_current_handoffs(workspace):
+    stale = _aged_handoff(workspace, "Old relay", 8)
+    assert _repo_field(workspace, stale, "state") == "pending"
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    checked = run_ws(workspace, "state", "check", session=None)
+    assert checked.returncode == 1
+    assert "BEHAVE-4 current handoff is" in checked.stdout
+    assert "days old (limit 7); retire it or supersede it with a fresh handoff" in checked.stdout
+
+    assert run_ws(workspace, "state", "handoff", "acknowledge", stale, session="session-b").ok
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    checked = run_ws(workspace, "state", "check", session=None)
+    assert checked.returncode == 1
+    assert "BEHAVE-4" in checked.stdout
+    assert _repo_field(workspace, stale, "state") == "acknowledged"
+
+    assert run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "retire",
+        stale,
+        "--reason",
+        "no longer current",
+        session="session-b",
+    ).ok
+    _check(workspace)
+    current = run_ws(workspace, "state", "read", "current", session=None).stdout
+    history = run_ws(workspace, "state", "read", "history", session=None).stdout
+    assert stale not in current
+    assert stale in history
+
+
+def test_supersede_resolves_review_without_auto_retiring(workspace):
+    stale = _aged_handoff(workspace, "Blocked relay", 8)
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    checked = run_ws(workspace, "state", "check", session=None)
+    assert checked.returncode == 1
+    assert "BEHAVE-4" in checked.stdout
+    assert _repo_field(workspace, stale, "state") == "pending"
+
+    result = run_ws(
+        workspace,
+        "state",
+        "handoff",
+        "new",
+        "--title",
+        "Revived relay",
+        "--supersedes",
+        stale,
+        session="session-b",
+    )
+    assert result.ok, result.stdout + result.stderr
+    fresh = result.stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, fresh)
+    assert _repo_field(workspace, stale, "state") == "retired"
+    _check(workspace)
+    current = run_ws(workspace, "state", "read", "current", session=None).stdout
+    history = run_ws(workspace, "state", "read", "history", session=None).stdout
+    assert fresh in current and stale not in current
+    assert stale in history
+
+
+def test_handoff_review_days_configures_the_window(workspace):
+    _aged_handoff(workspace, "Two days old", 2)
+    _check(workspace)
+    config = workspace / "config.toml"
+    original = config.read_text(encoding="utf-8")
+
+    def set_days(value: int) -> None:
+        updated = original.replace("handoff_review_days = 7", f"handoff_review_days = {value}", 1)
+        assert updated != original
+        config.write_text(updated, encoding="utf-8", newline="\n")
+
+    set_days(1)
+    checked = run_ws(workspace, "state", "check", session=None)
+    assert checked.returncode == 1
+    assert "BEHAVE-4" in checked.stdout
+    assert "limit 1" in checked.stdout
+
+    set_days(3)
+    _check(workspace)
+
+
+def test_invalid_handoff_review_days_fails_state_check(workspace):
+    config = workspace / "config.toml"
+    original = config.read_text(encoding="utf-8")
+    for value in ("0", "-3", '"7d"', "7.9", "true"):
+        updated = original.replace("handoff_review_days = 7", f"handoff_review_days = {value}", 1)
+        assert updated != original
+        config.write_text(updated, encoding="utf-8", newline="\n")
+        checked = run_ws(workspace, "state", "check", session=None)
+        assert checked.returncode == 1, value
+        assert "state: DECL-1" in checked.stdout, value
+        assert "handoff_review_days must be a positive integer" in checked.stdout, value
+        assert "state check: 1 problem(s)" in checked.stdout, value
+
+
+def test_missing_handoff_review_days_uses_default_seven(workspace):
+    _aged_handoff(workspace, "Old default window", 8)
+    config = workspace / "config.toml"
+    original = config.read_text(encoding="utf-8")
+    updated = original.replace("handoff_review_days = 7\n", "", 1)
+    assert updated != original
+    config.write_text(updated, encoding="utf-8", newline="\n")
+    assert run_ws(workspace, "state", "fold", session=None).ok
+    checked = run_ws(workspace, "state", "check", session=None)
+    assert checked.returncode == 1
+    assert "BEHAVE-4" in checked.stdout
+    assert "limit 7" in checked.stdout
+    assert "DECL-1" not in checked.stdout
