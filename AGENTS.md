@@ -27,7 +27,7 @@ description of it, including this page, and **done means a check that can fail**
 - Follow the [tool output contract](docs/reference/output-contract.md): stdout is the answer,
   stderr is why there is no answer; exit 1 is a negative verdict, exit 2 means the command could
   not produce a result and exit 3 is a refusal. Read results and findings from stdout; report
-  version surfaces with the `v`-prefixed release tag (`workspace v0.10.0`). When you change CLI
+  version surfaces with the `v`-prefixed release tag (`workspace v0.10.1`). When you change CLI
   output, update its exact-output test and owner README/example in the same change. Generated
   views follow the [view format](docs/reference/view-format.md): record inventories are tables;
   checklists, stable ledgers and command output keep their own layouts.

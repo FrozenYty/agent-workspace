@@ -90,6 +90,28 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.10.0 to v0.10.1
+
+v0.10.1 is the documentation self-sufficiency patch. It makes workspace current docs, output
+examples and release record describe the workspace only; sibling repositories own their own
+versions, releases and contracts. It changes no tool, test, record, config value, view format or
+schema:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of `AGENTS.md`, `README.md`,
+   `docs/`, `tools/README.md`, `tools/update/README.md` and `tests/README.md`, including the
+   self-contained lifecycle/view-format/output-contract docs, the workspace-only roadmap and the
+   updated current-version examples. Keep local `config.toml`, records, handbook pages, the
+   session registry, optional data and caches.
+2. **Change no configuration or data.** There is no new setting, record field, protocol, schema
+   or cache change; no record, view or data migration is required.
+3. **Check.** Run `python tools/tools.py check` and confirm it exits 0. This release changes no
+   generated view format.
+4. **Update the version last.** Copy `to/VERSION` (`v0.10.1`) only after the merge and gates
+   pass; `--version` and `spec.version` then report `workspace v0.10.1`.
+
+The migrations below are historical records for earlier releases; apply them in order only if
+your checkout is older than the version they start from.
+
 ## Migrate v0.9 to v0.10
 
 v0.10.0 is the handoff replacement and review release. It adds a `supersede` terminal event,
@@ -126,9 +148,6 @@ no state, record field, task relation, view shape or record/config schema:
    `supersede` event remain valid history, and the new event is written only on a new replacement.
 5. **Update the version last.** Copy `to/VERSION` (`v0.10.0`) only after the merge and gates pass;
    `--version` and `spec.version` then report `workspace v0.10.0`.
-
-The migrations below are historical records for earlier releases; apply them in order only if
-your checkout is older than the version they start from.
 
 ## Migrate v0.8 to v0.9
 
@@ -300,7 +319,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.10.0/from tmp/cache/update/v0.10.0/to
+   git diff --no-index tmp/cache/update/v0.10.1/from tmp/cache/update/v0.10.1/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -336,7 +355,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.10.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.10.1/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -346,7 +365,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.10.0 — <change>
+   sync: agent-workspace@v0.10.1 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if

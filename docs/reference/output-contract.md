@@ -37,7 +37,7 @@ Every one-line event message (success, no-op, notice, failure, refusal) uses:
   kernel writes the root command (`workspace:`) only once in its
   own error wrapper. A tool must never include the root prefix itself.
 - **event** starts lowercase: a past-tense verb (`verified`, `downloaded`, `check failed`) or
-  a state clause (`local version v0.10.0 is up to date`). Runtime IDs/values stay verbatim.
+  a state clause (`local version v0.10.1 is up to date`). Runtime IDs/values stay verbatim.
 - **qualifier** (reason, state, count) is parenthesised: `check failed (network error)`,
   `(prerelease)`, `N problem(s)`. Do not chain a second prose colon.
 - **next step**: at most one `; <do this>` clause. Commands in backticks.
@@ -48,9 +48,9 @@ Examples:
 
 ```text
 memory: verified entry-name
-update: local version v0.9.0 -> v0.10.0; run `python tools/tools.py update status`
+update: local version v0.10.0 -> v0.10.1; run `python tools/tools.py update status`
 update: check failed (network error); will retry on next invocation; run `python tools/tools.py update status` for details
-update: local version v0.10.0 is up to date; nothing to download
+update: local version v0.10.1 is up to date; nothing to download
 ```
 
 Failure hint reasons are short categories: `network error`, `network timeout`, `source
@@ -155,8 +155,8 @@ and should be one line without a trailing period. Runtime values quoted in error
 
 ## 5. Version display
 
-User-facing version surfaces always use the release-tag spelling with `v`: `workspace v0.10.0`,
-`spec.version` `"v0.10.0"`. `VERSION`, annotated tags and `update status` keep the same `v`
+User-facing version surfaces always use the release-tag spelling with `v`: `workspace v0.10.1`,
+`spec.version` `"v0.10.1"`. `VERSION`, annotated tags and `update status` keep the same `v`
 prefix. `lib.root_version(path)` is the one reader; there is no bare-SemVer display variant.
 
 ## 6. New output checklist

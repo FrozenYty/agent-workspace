@@ -4,11 +4,32 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Current — v0.10.0
+## Current — v0.10.1
 
-v0.10.0 is the handoff replacement and review release. It makes a current handoff replaceable by
-an explicit `supersede` event and adds a review clock so stale current handoffs fail
-`state check` instead of accumulating unnoticed. It adds no state, record field, task relation,
+v0.10.1 is the documentation self-sufficiency patch. It makes this template's current docs, output
+examples and release record describe the workspace only; sibling repositories own their own
+versions, releases and contracts. It changes no tool, test, record, config value, view format or
+schema:
+
+- [AGENTS.md](../AGENTS.md) states that each repository owns its own documentation and release
+  record; family links in the README are pointers, not records to copy.
+- [lifecycle](reference/lifecycle.md), [view-format](reference/view-format.md),
+  [output-contract](reference/output-contract.md), architecture, roles, concepts, tests/tools
+  READMEs and the apply-update guide describe only this workspace and its views. A sibling's
+  lifecycle tables, view inventory, exact outputs, commands and current version examples are no
+  longer carried here.
+- the workspace roadmap records workspace-only releases; historical sibling details are removed
+  from its prose, while historical ADRs remain as history. The current-version examples move to
+  `workspace v0.10.1`.
+- docs-only: no config, record, state view, identity or memory data, cache or schema migration is
+  needed. A v0.10.0 checkout merges the template-owned files, runs the gates and copies `VERSION`
+  (`v0.10.1`) last; the existing `v0.10.0` tag is immutable.
+
+## Previous release — v0.10.0
+
+v0.10.0 was the handoff replacement and review release. It made a current handoff replaceable by
+an explicit `supersede` event and added a review clock so stale current handoffs fail
+`state check` instead of accumulating unnoticed. It added no state, record field, task relation,
 view shape, phase step or record/config schema:
 
 - workspace handoff protocol: the states remain `pending`, `acknowledged` and `retired`, and
@@ -55,9 +76,10 @@ view shape, phase step or record/config schema:
 
 ## Previous release — v0.9.0
 
-This is the historical v0.9.0 record. v0.10.0 adds handoff replacement and the review clock (see
-Current); the generated-view tables, handbook routes `Page` column and view format described here
-remain. v0.9.0 was the generated-view format release. It makes record inventory and index views
+This is the historical v0.9.0 record. v0.10.0 added handoff replacement and the review clock;
+v0.10.1 makes the documentation self-contained (see Current); the generated-view tables,
+handbook routes `Page` column and view format described here remain. v0.9.0 was the generated-view
+format release. It makes record inventory and index views
 consistent Markdown tables and adds a `Page` column to the generated handbook routes. It changes
 no state record, identity or memory entry,
 handbook page, session registry row, config value or schema:
@@ -100,7 +122,8 @@ handbook page, session registry row, config value or schema:
 ## Previous release — v0.8.0
 
 This is the historical v0.8.0 record. v0.9.0 makes record inventory views tables and adds the
-handbook routes `Page` column; v0.10.0 adds handoff replacement and review (see Current); the
+handbook routes `Page` column; v0.10.0 added handoff replacement and review; v0.10.1 makes the
+documentation self-contained (see Current); the
 two-phase lifecycle, startup view and finish view described here remain. v0.8.0 was the
 two-phase lifecycle release. It added the symmetric Start/Finish boot contract, explicit
 `finish_order` metadata, the generated read-only `finish` view and owner README `## Finish`
@@ -148,8 +171,9 @@ sections; it changed no state record, handbook page, config value, cache or sche
 
 This is the historical v0.7.0 record. v0.8.0 adds the symmetric finish view, finish metadata,
 optional read-only phase steps and the AGENTS Finish step; v0.9.0 adds the generated-view
-tables; v0.10.0 adds handoff replacement and review (see Current). The startup view and handbook
-route read described here remain. v0.7.0 was the explicit startup-order release:
+tables; v0.10.0 added handoff replacement and review; v0.10.1 makes the documentation
+self-contained (see Current). The startup view and handbook route read described here remain.
+v0.7.0 was the explicit startup-order release:
 
 - static manifest commands declare `startup_order` in one global namespace including kernel
   `spec` at 40; the kernel prints the read-only `startup` view ascending with owner pointers,
