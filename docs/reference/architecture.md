@@ -186,7 +186,7 @@ exit code, check finding and summary, label block and version surface follows th
 there is no answer, exits 0/1/2/3 mean result, negative verdict, unable to produce a result and
 refusal. The kernel writes the root prefix once; tools own their event lines; checks own
 findings and summaries; views keep their own layout. User-facing version surfaces print the
-`v`-prefixed release tag (`workspace v0.11.0`, `spec.version` `"v0.11.0"`), read through
+`v`-prefixed release tag (`workspace v0.11.1`, `spec.version` `"v0.11.1"`), read through
 `lib.root_version(path)`.
 
 ## Tools

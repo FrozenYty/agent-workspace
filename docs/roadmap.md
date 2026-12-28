@@ -4,9 +4,31 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Current — v0.11.0
+## Current — v0.11.1
 
-v0.11.0 is the identity roles-and-tenure release. It replaces the PER card plus LSE lease ledger,
+v0.11.1 is the role-card writing-standard patch. It changes documentation and the
+identity-lifecycle card reference only; it changes no tool code, schema, command, view, config or
+record:
+
+- [tools/identity/README.md](../tools/identity/README.md) and the identity-lifecycle
+  `references/card.md` now define how to write an effective persona card. `Owns` states
+  role-specific decisions, `Leaves` states boundaries with real recipients, `Voice` states
+  observable habits, `Overreach` states observed failures and their correction, and `Anchors`
+  states short first-person commitments. The standard sets a 3–5-item, roughly 250–400-word
+  target, with weak/strong examples and writing tests; general policy stays in AGENTS/handbook and
+  procedure stays in skills/tools.
+- Current version examples move to `workspace v0.11.1`. The apply-update guide adds a docs-only
+  v0.11.0→v0.11.1 procedure; the template still ships identity disabled. The role card itself
+  remains owner-authored and local: this patch documents the standard and does not rewrite
+  instance cards or add a card template.
+- No record, view, config, cache or schema migration is needed. A v0.11.0 checkout merges the
+  template-owned files, runs the gates and copies `VERSION` (`v0.11.1`) last; the existing
+  `v0.11.0` and earlier tags are immutable.
+
+## Previous release — v0.11.0
+
+v0.11.0 was the identity roles-and-tenure release (the card-writing standard is in v0.11.1; see
+Current). It replaced the PER card plus LSE lease ledger,
 the state-owned SUC succession protocol and takeover with pure role charters, append-only tenure
 events, derived office state and read-side routing. It is a breaking identity/state change with no
 compatibility layer, converter, legacy archive or automatic record migration; old records remain

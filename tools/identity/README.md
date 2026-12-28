@@ -170,6 +170,14 @@ The section names, types and required state are declared in
 - The card is bounded to role-specific charter. Work state belongs in a handoff; office history
   belongs in tenure events; general workspace rules belong in `AGENTS.md` or the handbook.
 
+A card is a role charter, not a policy manual. Write `Owns` as decisions this role makes among
+real alternatives, `Leaves` as boundaries with a real recipient, `Voice` as observable habits,
+`Overreach` as a specific failure and its correction, and `Anchors` as short first-person
+commitments. Aim for roughly 250–400 words and 3–5 items per list; general rules belong in
+`AGENTS.md` or the handbook, and procedures belong in skills and owner READMEs. The
+[card writing reference](../../.agents/skills/identity-lifecycle/references/card.md) owns the
+section-by-section guidance, weak/strong examples and writing tests.
+
 A role card is owner-authored and its edits take effect immediately. There is no card hash,
 version field or per-edit holder acceptance: `identity brief` always reads the current card and git
 keeps the content history. A role that no longer fits is edited or left vacant; its charter is not

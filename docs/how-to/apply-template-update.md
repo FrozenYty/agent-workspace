@@ -90,6 +90,26 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.11.0 to v0.11.1
+
+v0.11.1 is the role-card writing-standard patch. It changes documentation and the skill card
+reference only; it changes no tool code, schema, command, view, config or record:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of `tools/identity/README.md`,
+   `tools/identity/kinds/persona/README.md`,
+   `.agents/skills/identity-lifecycle/references/card.md`, the updated docs, roadmap, version
+   examples and this guide. Keep local `config.toml`, role cards, tenure events, state records,
+   handbook pages, memory data, sessions and caches.
+2. **Change no data or configuration.** The card schema and check are unchanged; existing local
+   cards remain valid and are not rewritten automatically. When revising a card, follow the new
+   writing standard rather than adding history or procedures to it.
+3. **Check.** Run `python tools/tools.py check` and confirm it exits 0. This is a docs/skill-only
+   merge: finish's order-10 check is the gate; full pytest is not required for a clean
+   template-owned merge.
+4. **Update the version last.** Copy `to/VERSION` (`v0.11.1`) only after the merge and check pass;
+   `--version` and `spec.version` then report `workspace v0.11.1`. Existing tags, including
+   `v0.11.0` and earlier, stay immutable.
+
 ## Migrate v0.10.1 to v0.11.0
 
 v0.11.0 is the identity roles-and-tenure release. It replaces the lease ledger and state-owned
@@ -389,7 +409,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.11.0/from tmp/cache/update/v0.11.0/to
+   git diff --no-index tmp/cache/update/v0.11.1/from tmp/cache/update/v0.11.1/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -425,7 +445,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.11.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.11.1/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -435,7 +455,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.11.0 — <change>
+   sync: agent-workspace@v0.11.1 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if

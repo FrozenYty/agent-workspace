@@ -36,3 +36,7 @@ history are separate append-only tenure events under `.agents/identity/tenures/`
 ID order; the card has no holder, state, history or generated block and never grows with tenure.
 See `tools/identity/README.md` for routing and `tools/identity/stm.md` for the role office matrix.
 An anonymous session does not claim a role.
+
+Write the card as a role charter: role-specific decisions and boundaries, not a policy manual or
+procedure. The [identity owner README](../../README.md#role-card) owns the contract and the
+identity-lifecycle `references/card.md` owns the writing standard.
