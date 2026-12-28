@@ -11,6 +11,13 @@
 > ordering and protocol split below are unchanged; the current grammar is
 > [view-format.md](../reference/view-format.md).
 
+> Lifecycle amended by
+> [ADR 0052](0052-handoffs-are-superseded-explicitly-and-reviewed-on-a-clock.md): a current
+> handoff can also be closed by a `supersede` terminal event when a fresh handoff replaces it, and
+> a current handoff outside `handoff_review_days` fails `state check`. The independent
+> task/handoff protocols, receipts as evidence and explicit closure without automatic supersession
+> remain; the replacement event and review clock address the accumulation revisit clause below.
+
 ## Context
 
 The state area defines a task as one unit of work and a handoff as a message about one task. It

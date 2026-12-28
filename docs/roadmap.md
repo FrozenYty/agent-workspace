@@ -4,9 +4,61 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Current — v0.9.0
+## Current — v0.10.0
 
-v0.9.0 is the generated-view format release. It makes record inventory and index views
+v0.10.0 is the handoff replacement and review release. It makes a current handoff replaceable by
+an explicit `supersede` event and adds a review clock so stale current handoffs fail
+`state check` instead of accumulating unnoticed. It adds no state, record field, task relation,
+view shape, phase step or record/config schema:
+
+- workspace handoff protocol: the states remain `pending`, `acknowledged` and `retired`, and
+  `supersede` becomes the third event. From `pending` or `acknowledged` it moves the handoff to
+  `retired`, with `resolved_at` equal to the event time and a `supersede: <new-id>` line in the
+  generated Events block. A retired handoff has exactly one terminal event (`retire` or
+  `supersede`), last in the block, and accepts no later receipt or terminal event. The target must
+  be an existing, later handoff and never the record itself; receipts before the terminal event
+  remain evidence. The replacement relation lives only in the old record's event: no
+  `supersedes` field, task link or new state is added;
+- `handoff new --title … --supersedes HND…` is repeatable and is the only writer of that event.
+  It validates every named target before writing anything (well-formed, not repeated, exists,
+  `pending` or `acknowledged`, ID earlier than the new handoff), then creates the new `pending`
+  handoff and appends each `supersede` event and retirement under one state lock. A refused target
+  leaves no partial write; unnamed current handoffs stay current, so independent branches coexist
+  and nothing is retired or superseded automatically. There is no standalone `supersede` command;
+- the protocol manifest gains optional `emits` metadata on a command: handoff `new` declares
+  `emits = ["supersede"]`, and `STM-5` accepts a matrix column that names a command, a declared
+  emitted event or a subscribed event and requires every declared emitted event to have a column.
+  This keeps the STM truthful without adding a fake `supersede` command; the protocol reference
+  and its checks cover the metadata shape and both directions;
+- `[tools.state].handoff_review_days = 7` is the review window. A current handoff at least that
+  many days old, measured from its ID's UTC time, makes `state check` report `BEHAVE-4` and exit 1
+  until it is explicitly retired or superseded with a fresh checkpoint. `acknowledge` is a receipt
+  and does not reset the clock. No state is written by the check: there is no automatic
+  retirement, no `stale` state and no new phase step; the existing aggregate `check` at Startup 30
+  and Finish 10 is the gate. A malformed handoff ID timestamp fails `ID-1`, and an invalid setting
+  fails `DECL-1` through the handoff module's `config_problems` hook instead of silently skipping
+  review. A handoff with no successor action, such as a completed release checkpoint, is retired
+  rather than left pending;
+- the handoff STM, policy README, state Start/Finish guidance and session-lifecycle skill state the
+  matrix, guards, review procedure and triage; [ADR 0052](decisions/0052-handoffs-are-superseded-explicitly-and-reviewed-on-a-clock.md)
+  records the decision and amends ADR 0038's lifecycle and ADR 0012's settings note. The reference
+  suite covers pending/acknowledged supersede, multi-target replacement, refusal without partial
+  writes, invalid replay links and terminal shapes, concurrent replacement, stale review,
+  acknowledgement not resetting the clock, retirement and supersession resolving it, and the
+  configurable window;
+- the [apply-update guide](how-to/apply-template-update.md) has a v0.9→v0.10 procedure: merge the
+  template-owned changes, add the optional setting by hand, triage any current handoffs that now
+  fail the review clock, fold views and check. Existing records need no rewrite; old handoffs
+  without a `supersede` event remain valid history. The baseline family links are aligned in the
+  workspace and knowledge READMEs, and `agent-baseline` now names its layer and carries the
+  refreshed baseline; the `v0.9.0` and earlier tags are immutable. `update plan`, multi-channel
+  fallback and auto-apply remain deferred.
+
+## Previous release — v0.9.0
+
+This is the historical v0.9.0 record. v0.10.0 adds handoff replacement and the review clock (see
+Current); the generated-view tables, handbook routes `Page` column and view format described here
+remain. v0.9.0 was the generated-view format release. It makes record inventory and index views
 consistent Markdown tables, names the exceptions and a shared cell grammar, and adds a `Page`
 column to the generated handbook routes. It changes no state record, identity or memory entry,
 handbook page, session registry row, config value or schema:
@@ -55,11 +107,11 @@ handbook page, session registry row, config value or schema:
 ## Previous release — v0.8.0
 
 This is the historical v0.8.0 record. v0.9.0 makes record inventory views tables and adds the
-handbook routes `Page` column (see Current); the two-phase lifecycle, startup view and finish
-view described here remain. v0.8.0 was the two-phase lifecycle release. It added the symmetric
-Start/Finish boot contract, explicit `finish_order` metadata, the generated read-only `finish`
-view and owner README `## Finish` sections; it changed no state record, handbook page, config
-value, cache or schema:
+handbook routes `Page` column; v0.10.0 adds handoff replacement and review (see Current); the
+two-phase lifecycle, startup view and finish view described here remain. v0.8.0 was the
+two-phase lifecycle release. It added the symmetric Start/Finish boot contract, explicit
+`finish_order` metadata, the generated read-only `finish` view and owner README `## Finish`
+sections; it changed no state record, handbook page, config value, cache or schema:
 
 - `startup_order` and `finish_order` are optional positive integers on static `[[commands]]` in
   `tool.toml`, in independent per-phase namespaces unique across tool manifests, disabled
@@ -104,8 +156,8 @@ value, cache or schema:
 
 This is the historical v0.7.0 record. v0.8.0 adds the symmetric finish view, finish metadata,
 optional read-only phase steps and the AGENTS Finish step; v0.9.0 adds the generated-view
-tables (see Current). The startup view and handbook route read described here remain. v0.7.0
-was the explicit startup-order release:
+tables; v0.10.0 adds handoff replacement and review (see Current). The startup view and handbook
+route read described here remain. v0.7.0 was the explicit startup-order release:
 
 - static manifest commands declare `startup_order` in one global namespace including kernel
   `spec` at 40; the kernel prints the read-only `startup` view ascending with owner pointers,
@@ -141,6 +193,10 @@ record for their detail.
   no data migration.
 - Keep `python tools/tools.py` as the only documented entry; generated views keep
   `workspace` as the internal identifier (ADR 0024).
+- Keep handoff currentness honest: current heads stay within `handoff_review_days`, no-follow-up
+  checkpoints are retired rather than left current, and a replaced head is closed through
+  `handoff new --supersedes`. Add per-handoff deadlines or workstreams only when the review shows
+  the need (ADR 0052 revisit conditions).
 
 ## Next
 
@@ -151,6 +207,9 @@ record for their detail.
 - Exercise the generated tables and the knowledge narrative-list exception in real sessions;
   decide whether any inventory view needs a new column or whether the `view-format.md` revisit
   conditions (a short summary list, a ledger change, an interactive view) are met.
+- Exercise the handoff review clock and `--supersedes` in real sessions; decide whether 7 days is
+  the right default, whether different continuations need per-handoff deadlines, and whether a
+  scheduled review prompt is justified (ADR 0052 revisit conditions).
 - Exercise the retry/deadline settings and the success-only `update notice` in real sessions;
   decide whether the default `max_retries = 1`, the 360 s `total_timeout_seconds` ceiling or
   failure reporting needs tuning, whether another attempt or a fallback channel is justified,

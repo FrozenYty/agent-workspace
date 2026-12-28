@@ -11,6 +11,12 @@ English.
 `state read` is startup step 10: run `python tools/tools.py state read` at Start. Read the
 generated `current.md` view and any active hand-off before writing or claiming work; the
 [handoff protocol](protocols/handoff/README.md) owns the four-question continuation contract.
+Current handoffs are subject to a review clock: one at least `[tools.state].handoff_review_days`
+(default 7; it must be a positive integer, and an invalid value fails `state check`) old fails
+`state check` until it is explicitly closed. Triage current handoffs at Start and before Finish:
+retire one that has no successor action, or write a fresh checkpoint with
+`handoff new --title … --supersedes HND…` to replace it. `acknowledge` records a receipt and does
+not reset the clock; nothing is retired automatically.
 Run `state read` again before acting on records that may have changed since the startup read.
 The command is read-only, takes an optional `view` value (`current` by default, or `history`) and
 `--all`, and never edits a view. A failed startup step is reported to the owner and followed in
@@ -94,6 +100,8 @@ specified in
 [`docs/reference/state-protocol.md`](../../docs/reference/state-protocol.md#view-owned-order).
 Sections and Counts are both alphabetical by section title. Counts is one `- Label: value` line per
 protocol; the history Counts value is the total terminal count, not the number shown in the window.
+Current handoffs are not filtered by age; the `[tools.state].handoff_review_days` clock is a check
+owned by the handoff protocol, not a view rule.
 The table presentation is ADR 0051, amending ADR 0039's line shape; the exact grammar is
 [`docs/reference/view-format.md`](../../docs/reference/view-format.md).
 

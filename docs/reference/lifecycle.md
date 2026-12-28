@@ -230,9 +230,11 @@ explicit. A red finish step is fixed and the finish view rerun, never silently s
 
 The phases are a trigger and obligation contract, not persistent record state. There is no
 phase protocol, phase state machine, transition matrix, event log or phase execution record. The
-existing record STMs stay exactly as they are (`handbook-page`, state `task`/`handoff`/`succession`,
-identity `lease`, `memory-entry`, and the knowledge `knowledge-entry` protocol). Adding or changing
-a phase step adds no STM and no state/record field.
+existing record STMs remain the record contracts (`handbook-page`, state
+`task`/`handoff`/`succession`, identity `lease`, `memory-entry`, and the knowledge
+`knowledge-entry` protocol); the handoff STM's own supersede event and review check are
+[ADR 0052](../decisions/0052-handoffs-are-superseded-explicitly-and-reviewed-on-a-clock.md), not
+phase state. Adding or changing a phase step adds no STM and no state/record field.
 
 ## Future change procedure
 

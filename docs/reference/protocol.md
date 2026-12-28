@@ -82,7 +82,7 @@ summary = "..."
 
 [[fields]]                     # name, type, required, summary; enum fields carry values; timestamp fields are RFC 3339
 [[sections]]                   # view, title; optional counts
-[[commands]]                   # name, summary, params, mutates, requires_session
+[[commands]]                   # name, summary, params, mutates, requires_session; optional emits = ["<event>", ...]
 ```
 
 Multi-protocol state adds `entry`, `depends`, `publishes`, `subscribes` and `requires_tool`; see
@@ -105,6 +105,8 @@ Rules the checker enforces:
   event-log contract owns the envelope while the protocol owns the meaning and guards.
 - `commands` are unique with a summary and valid parameter declarations; single-protocol protocol
   commands do not collide with engine commands.
+- a command may declare `emits` as a list of unique non-empty event names; those names are events
+  the command can log, not additional commands, and each must appear as a matrix column.
 - `sections` are unique views with a title and optional counts string. An engine that renders
   sections orders them alphabetically by title; no numeric order is declared.
 - exactly one of `prefix` or `identity = "name"` is declared; a prefix is registered in config.
@@ -119,9 +121,13 @@ header carries the matrix name and initial state; states, events, guards and inv
 explained around the table. The matrix has one row per state and one column per event; no cell is
 blank; `(initial)` and `(terminal)` labels agree with the manifest.
 
-A protocol's events are its state-changing commands or subscribed events. Creation commands
-(`new`), non-state commands (`use`) and engine commands (`list`, `index`, `check`) need not appear
-as event columns. A review clock or other invariant is a rule, not an automatic transition.
+A protocol's events are its state-changing commands, events a command declares in `emits`, or
+subscribed events. A creation command (`new`) need not appear as an event column when it only
+creates its own record; when it also changes another record's state, the emitted event (for example
+handoff `new` emitting `supersede`) has the column and the command declares it in `emits`. Non-state
+commands (`use`) and engine commands (`list`, `index`, `check`) need not appear as event columns. A
+review clock or other invariant is a rule, not an automatic transition. Every event declared in
+`emits` must have a column; STM-5 checks both directions.
 
 A protocol may have no terminal state (identity's lease, handbook's page, memory's entry); its
 matrix then has no `(terminal)` labels. A single-component protocol with no transitions at all is
@@ -153,7 +159,7 @@ stay in the owning tool's `check(ctx)`. Families follow
 | `STM-2` | a declared STM file is missing |
 | `STM-3` | matrix structure: header, states, events, table, guards, invariants |
 | `STM-4` | manifest and matrix agree: name, states, initial, terminal |
-| `STM-5` | an event column names neither a protocol command nor a subscribed event |
+| `STM-5` | an event column names no command, emitted event or subscribed event, or a declared emitted event has no column |
 
 `memory`/`identity`/`handbook` add their own rule families and rules for their record areas.
 `python tools/tools.py spec` and the tool READMEs expose the surface; check output cites the rule

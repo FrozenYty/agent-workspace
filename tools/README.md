@@ -203,7 +203,7 @@ finish_order = 10       # optional positive integer; independent finish namespac
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
 --version`, `python tools/tools.py version` and `spec.version` read that root file through the
 pure `lib.root_version(path)` helper and report the `v`-prefixed tag spelling: `workspace
-v0.9.0`, and `spec.version` `"v0.9.0"`, for `VERSION` `v0.9.0`. `update status` reads the same
+v0.10.0`, and `spec.version` `"v0.10.0"`, for `VERSION` `v0.10.0`. `update status` reads the same
 file and keeps the same `v` prefix. No code constant or second version file is maintained; a
 missing or invalid `VERSION` is a usage error on these surfaces. The display rule is
 [ADR 0047](../docs/decisions/0047-adopt-a-tool-output-contract.md), which amends
@@ -326,8 +326,8 @@ Every CLI line a tool or check prints follows the [tool output contract](../docs
   ledgers keep their exact existing headers, and command output keeps its own layout. Cell
   escaping is shared through `lib.table_cell` (plain text), `lib.table_markup` (preformatted
   link/bold cells) and `lib.table_row`.
-- Version surfaces use the release tag with its `v` prefix (`workspace v0.9.0`,
-  `spec.version` `"v0.9.0"`).
+- Version surfaces use the release tag with its `v` prefix (`workspace v0.10.0`,
+  `spec.version` `"v0.10.0"`).
 
 `check` and `<tool> check` findings are stdout with exit 1; `update notice` reports a failed
 check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. Failed network git

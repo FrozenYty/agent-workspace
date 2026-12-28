@@ -290,12 +290,15 @@ cache clean state` removes the lock and a later state command recreates it.
 3. If it has an event log, declare `event_log`, export `EVENT_VERBS`, implement
    `replay()`, and use the shared `eventlog.py` envelope/append helpers. Test
    every guard, every terminal path and replay mismatch.
-4. In the protocol README, state the semantics, current attention mapping and
+4. If the protocol owns a tuning setting, export optional
+   `config_problems(engine) -> list[str]`; the engine calls it once per protocol so invalid
+   configuration fails `state check` even when the protocol has no records.
+5. In the protocol README, state the semantics, current attention mapping and
    natural key, history order and display-time sources; maps protocol statuses to
    current attention classes here, not in central protocol tables.
-5. For view output, return only `section`, `order`, `status`, `id`, `title` and
+6. For view output, return only `section`, `order`, `status`, `id`, `title` and
    `time`; keep item order protocol-owned and let the engine format/sort it.
-6. Register the prefix in `config.toml`, add tests for transitions and refusals,
+7. Register the prefix in `config.toml`, add tests for transitions and refusals,
    and run `python tools/tools.py state check`, `state spec` and the full check.
-7. Add a client in the tool that uses the protocol; the client does not
+8. Add a client in the tool that uses the protocol; the client does not
    register or implement a protocol.

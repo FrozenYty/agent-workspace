@@ -90,6 +90,46 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.9 to v0.10
+
+v0.10.0 is the handoff replacement and review release. It adds a `supersede` terminal event,
+`handoff new --supersedes HND…` and the `[tools.state].handoff_review_days` review clock; it adds
+no state, record field, task relation, view shape or record/config schema:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of the template-owned changes in
+   `tools/`, `tests/`, `docs/`, `.agents/skills/`, `README.md` and `AGENTS.md`, including the
+   handoff protocol module/STM/README, command `emits` metadata and the `STM-5` acceptance of
+   emitted events, the optional `config_problems` protocol hook and its state-protocol reference,
+   state Start guidance, session-lifecycle skill,
+   [ADR 0052](../decisions/0052-handoffs-are-superseded-explicitly-and-reviewed-on-a-clock.md)
+   and its amendments, the configuration reference and the updated roadmap. Keep local
+   `config.toml`, records, handbook pages, the session registry, optional data and caches.
+2. **Merge `config.toml` by hand.** Add `handoff_review_days = 7` under `[tools.state]` beside
+   `history_days`; keep local host, optional-tool and update settings. A config without the key
+   still runs with the default of 7 days, so this setting is tunable, not a data migration. It must
+   be a positive integer; an invalid value fails `state check`.
+3. **Triage current handoffs.** A `pending` or `acknowledged` handoff at least
+   `handoff_review_days` old now makes `check` fail with `BEHAVE-4`; the upgrade does not retire
+   or rewrite anything automatically. Run `python tools/tools.py state read current` and close
+   each current handoff explicitly:
+   - if it has no successor action (for example a completed release checkpoint), retire it:
+     `python tools/tools.py state handoff retire HND… --reason "release complete; no successor action"`;
+   - if the work continues, write a fresh checkpoint and replace the old head:
+     `python tools/tools.py state handoff new --title "…" --supersedes HND…` (repeat
+     `--supersedes` for several current heads). The new handoff is `pending`; each named old
+     handoff becomes `retired` with a `supersede: <new-id>` event and `resolved_at` at that event
+     time. `acknowledge` is a receipt and does not reset the review clock.
+   Do not edit an old handoff's ID, state or Events block, and do not delete records; the old head
+   remains in history and its terminal event is the replacement record.
+4. **Regenerate views and check.** Run `python tools/tools.py state fold`, then
+   `python tools/tools.py check`. Existing records need no rewrite: old handoffs without a
+   `supersede` event remain valid history, and the new event is written only on a new replacement.
+5. **Update the version last.** Copy `to/VERSION` (`v0.10.0`) only after the merge and gates pass;
+   `--version` and `spec.version` then report `workspace v0.10.0`.
+
+The migrations below are historical records for earlier releases; apply them in order only if
+your checkout is older than the version they start from.
+
 ## Migrate v0.8 to v0.9
 
 v0.9.0 is the generated-view format release. It turns record inventory and index views into
@@ -135,9 +175,6 @@ handbook page, session registry row, config value or schema:
    required.
 5. **Update the version last.** Copy `to/VERSION` (`v0.9.0`) only after the merge and gates
    pass; `--version` and `spec.version` then report `workspace v0.9.0`.
-
-The migrations below are historical records for earlier releases; apply them in order only if
-your checkout is older than the version they start from.
 
 ## Migrate v0.7 to v0.8
 
@@ -263,7 +300,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.9.0/from tmp/cache/update/v0.9.0/to
+   git diff --no-index tmp/cache/update/v0.10.0/from tmp/cache/update/v0.10.0/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -299,7 +336,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.9.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.10.0/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -309,7 +346,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.9.0 — <change>
+   sync: agent-workspace@v0.10.0 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if
