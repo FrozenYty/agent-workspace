@@ -11,7 +11,7 @@ A state-transition matrix is the specification of one stateful region. The matri
 
 - A behaviour has named states, events, and rules that depend on its history.
 - A lifecycle needs a complete, reviewable specification.
-- A protocol, lease, queue, or workflow must answer "what happens in every case?"
+- A protocol, role, queue, or workflow must answer "what happens in every case?"
 - A state machine is small enough to be read as one region, or can be composed from regions.
 
 ## When not to use
@@ -59,18 +59,19 @@ A state-transition matrix is the specification of one stateful region. The matri
 
 ## Example
 
-For a lease with one holder:
+For a role with one holder:
 
 ```text
-initial: dormant
+initial: vacant
 
-| state \ event | assume | release | takeover |
+| state \ event | assume | release | recover |
 |---|---|---|---|
-| dormant (initial) | [session unbound] assume() → active | ✗ | ✗ |
-| active | ✗ | [holder] release() → dormant | [other session] takeover() → active |
+| vacant (initial) | [session unbound] assume() → active | ✗ | ✗ |
+| active | ✗ | [holder] release() → vacant | [other session; owner asked] recover() → active |
 ```
 
-The matrix is only complete when it also states what `dormant` and `active` mean, who may release, and which events are impossible.
+The matrix is only complete when it also states what `vacant` and `active` mean, who may release,
+who may recover, and which events are impossible.
 
 ## Resources
 

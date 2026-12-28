@@ -5,6 +5,10 @@
 - **Supersedes:** 0014, 0019
 - **Superseded by:** —
 
+> Amended by [ADR 0053](0053-roles-hold-tenure-events.md): identity's protocol is `tenure` (pure
+> PER role cards plus TEN events), and state no longer registers `succession`; the paired
+> protocol/STM contract and the protocol posture rules are unchanged.
+
 ## Context
 
 State is a protocol surface with several record protocols; memory, identity and handbook each have

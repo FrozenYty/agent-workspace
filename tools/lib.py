@@ -309,6 +309,8 @@ def parse_markdown(text: str) -> tuple[dict, str]:
         if not sep:
             raise UsageError(f"record: frontmatter line is not a field: {line!r}")
         key = key.strip()
+        if key in fields:
+            raise UsageError(f"record: duplicate frontmatter field {key!r}")
         value = value.strip()
         if value in ("|", "|-", "|+", ">", ">-", ">+"):
             marker = value

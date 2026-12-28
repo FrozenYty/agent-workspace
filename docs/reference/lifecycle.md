@@ -16,8 +16,9 @@ declarations. The decision is [ADR 0050](../decisions/0050-two-phase-lifecycle.m
   reporting, to close the work against the tree: the aggregate gate and any enabled optional
   closure checks. Every finish command is strictly read-only over authored files and records:
   it declares `mutates = false` and writes no record, view, cache or other durable output.
-  (The aggregate `check` keeps its documented ephemeral lock and removed host probe under
-  `tmp/cache/`; those are existing runtime mechanics of a read-only check, not authored writes.)
+  (The aggregate `check` keeps its documented ephemeral tool locks (`state`, plus `identity` when
+  enabled) and the host probe it removes in `finally`, all under `tmp/cache/`; those are existing
+  runtime mechanics of a read-only check, not authored writes.)
 - **The phases are symmetric but distinct.** `startup` never includes the finish steps, and
   `finish` never includes the startup steps. A command may serve both phases only by declaring
   both orders separately, as `check` does. Both are obligations for every enabled session, not
@@ -56,11 +57,11 @@ leave a command out of both phases.
 Explicitly excluded:
 
 - **Task actions and mutations** - claiming work, verifying an entry, searching memory, using a
-  citation, assuming or releasing a lease, creating records, indexing, folding or downloading.
+  citation, assuming or releasing a role, creating records, indexing, folding or downloading.
   These depend on the task and often write; they remain task-triggered or administrative commands,
   never phase steps.
 - **Administration, setup and repair** - enabling tools, creating areas/views, rebuilding indexes,
-  migrating, downloading or taking over. They are conditional or mutating.
+  migrating, downloading or recovering a role. They are conditional or mutating.
 - **Diagnostics** - live environment or network queries such as `host check` and `update status`.
   They are explicit probes for a need, not unconditional obligations; `host check` also writes an
   ephemeral probe and is run when host facts matter.
@@ -110,7 +111,7 @@ command in this template.
 | Order | Command | Availability | Owner |
 |---:|---|---|---|
 | 10 | `state read` | required, always | `tools/state/README.md#start` |
-| 15 | `identity read` | optional, enabled only | `tools/identity/README.md#start` |
+| 15 | `identity brief` | optional, enabled only | `tools/identity/README.md#start` |
 | 20 | `handbook routes` | required, always | `tools/handbook/README.md#start` |
 | 25 | `memory list` | optional, enabled only | `tools/memory/README.md#start` |
 | 30 | `check` | required, always | `tools/check/README.md#start` |
@@ -123,15 +124,15 @@ command in this template.
 |---:|---|---|---|
 | 10 | `check` | required, always | `tools/check/README.md#finish` |
 | 20 | `memory check` | optional, enabled only | `tools/memory/README.md#finish` |
-| 30 | `identity check` | optional, enabled only | `tools/identity/README.md#finish` |
 
 - **Template default:** `identity` and `memory` ship disabled. Startup is 10 `state read`, 15
   absent, 20 `handbook routes`, 25 absent, 30 `check`, 40 `spec`, 50 `update notice`; finish is
   10 `check`.
 - **Enabled local workspace:** when both optional tools are enabled, startup is 10, 15, 20, 25,
-  30, 40, 50 (adding `identity read` and `memory list`) and finish is 10, 20, 30 (adding
-  `memory check` then `identity check`). Enabling only one adds only that tool's rows. Disabling
-  removes them from both views.
+  30, 40, 50 (adding `identity brief` and `memory list`) and finish is 10, 20 (adding
+  `memory check`). Identity adds no finish row; aggregate `check` at finish 10 still runs
+  `identity check`. Enabling only one adds only that tool's rows. Disabling removes them from the
+  views.
 
 ## Tool scan and exclusion rationale
 
@@ -149,10 +150,10 @@ in a phase or deliberately excluded; a new command still goes through the admiss
 | `check` | Startup 30 and Finish 10 | Dual-phase gate: baseline before work and final closure before reporting. Read-only over authored files and records. |
 | `update notice` | Startup 50 | Required, read-only in effect apart from its disposable cache; the only required-tool startup command allowed to mutate, writing only `tmp/cache/update/notice.toml`. |
 | `update status`, `update download` | None | `status` is an explicit live diagnostic; `download` is explicit admin and mutates. |
-| `identity read` | Startup 15 (optional) | Read-only current-lease context when identity is enabled: holder, anonymous or other-session state. |
-| `identity check` | Finish 30 (optional) | Read-only card/lease/view validation and closure when identity is enabled. |
-| `identity new`, `assume`, `release`, `takeover`, `fold` | None | Mutating task actions or admin; startup never assumes, releases or takes over. |
-| `identity list`, `show`, `history` | None | Read conveniences for a specific identity or history window, not unconditional phase obligations. |
+| `identity brief` | Startup 15 (optional) | Read-only session-to-role context when identity is enabled: holder charter and adoption route, anonymous, or no-session. |
+| `identity check` | None directly | Read-only card/tenure/view validation; aggregate `check` at Finish 10 runs it when identity is enabled. |
+| `identity new`, `assume`, `offer`, `accept`, `withdraw`, `release`, `recover`, `fold` | None | Mutating task actions or admin; startup never creates, assumes, offers, accepts, withdraws, releases or recovers a role. |
+| `identity list`, `show`, `history`, `read` | None | Read conveniences for a specific role, tenure history or view window, not unconditional phase obligations. |
 | `memory list` | Startup 25 (optional) | Read-only active/retired index read when memory is enabled; startup does not search, cite or record a recall. |
 | `memory check` | Finish 20 (optional) | Read-only validation plus pending-recall review for this session when memory is enabled. |
 | `memory search`, `use`, `verify`, `reverify`, `revise`, `retire`, `revive`, `index` | None | `search` mutates a recall checklist and requires a session; the lifecycle commands and `index` mutate/task/admin. None may be a phase step. |
@@ -164,8 +165,8 @@ in a phase or deliberately excluded; a new command still goes through the admiss
 There are no kernel-owned finish steps. Other state, handbook, identity, memory and tmp commands
 not named above are task-triggered, read conveniences or mutations and fail admission for the
 same reasons. The aggregate `check` at Finish 10 runs the owners' area checks, including state,
-handbook, memory and identity checks; that is why the optional tools need no separate area-check
-phase beyond their own finish closure check.
+handbook, memory and identity checks. Identity therefore needs no separate finish row; memory's
+finish row additionally reviews pending recalls for the session.
 
 ## Optional participation and closure on the final tree
 
@@ -175,9 +176,10 @@ and [memory-protocol](memory-protocol.md): memory remains optional at enablement
 owns its review method, but an enabled memory tool contributes the generated `memory list` startup
 row and `memory check` finish row. AGENTS carries out those generic rows and reads the memory
 owner README; it names memory only in its area map, not in the Start/Finish boot. Enabled identity
-similarly contributes `identity read` and `identity check`. Disabled optional tools contribute no
-rows and their areas are ignored. The phase rows never search, cite, write, assume, release or
-take over; enablement is still not use.
+contributes only `identity brief` at startup 15; its check runs inside aggregate `check` at finish
+10. Disabled optional tools contribute no rows and their areas are ignored. The phase rows never
+search, cite, write, assume, offer, accept, withdraw, release or recover; enablement is still not
+use.
 
 Finish steps are read-only, but an owner `## Finish` procedure may direct a later task-triggered
 write: an enabled memory check can surface a pending recall whose resolution is a `memory use`,
@@ -191,8 +193,8 @@ explicit. A red finish step is fixed and the finish view rerun, never silently s
 
 The phases are a trigger and obligation contract, not persistent record state. There is no
 phase protocol, phase state machine, transition matrix, event log or phase execution record. The
-existing record STMs remain the record contracts (`handbook-page`, state
-`task`/`handoff`/`succession`, identity `lease` and `memory-entry`); the handoff STM's own
+existing record STMs remain the record contracts (`handbook-page`, state `task`/`handoff`,
+identity `tenure` and `memory-entry`); the handoff STM's own
 supersede event and review check are
 [ADR 0052](../decisions/0052-handoffs-are-superseded-explicitly-and-reviewed-on-a-clock.md), not
 phase state. Adding or changing a phase step adds no STM and no state/record field.

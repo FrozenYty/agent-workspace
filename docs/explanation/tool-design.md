@@ -79,7 +79,7 @@ admission rules are in the [start and finish lifecycle](../reference/lifecycle.m
 
 A tool owns the rules of its own area. Its check is read-only and returns problems, not prose;
 any write is ephemeral under `tmp/cache/<tool>/` — a probe that the tool removes before
-returning, or a documented write lock such as state's. The check tool aggregates those results
+returning, or a documented write lock such as state's or identity's. The check tool aggregates those results
 through `Context.check_all()`; one broken tool check becomes a reported `CHECK-1`/`CHECK-2`
 problem instead of hiding every later check.
 
@@ -89,9 +89,9 @@ tool's internals. The split is the rule: a tool owns its area; the check tool ow
 that span areas.
 
 The workspace session registry is a current example. It spans the kernel writer, state records,
-identity leases and memory citations, so no single tool owns it: `check` owns its contract and
-`LEDGER` check, the kernel writes it, and the tools read it for their own references. The file is
-the read surface; the lock is the writer's runtime under `tmp/cache/kernel/`.
+identity tenure events and memory citations, so no single tool owns it: `check` owns its contract
+and `LEDGER` check, the kernel writes it, and the tools read it for their own references. The
+file is the read surface; the lock is the writer's runtime under `tmp/cache/kernel/`.
 
 ## The tool family is an adapter architecture
 

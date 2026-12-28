@@ -1,86 +1,121 @@
-from tests.support import enable, fill_card, fill_succession, identity_id, run_ws
+from tests.support import create_identity, fill_handoff, run_ws
 
 
-def enabled_identity(workspace):
-    enable(workspace, "identity")
-    result = run_ws(workspace, "state", "fold", session=None)
-    assert result.ok, result.stderr
-    result = run_ws(workspace, "identity", "new", "--display", "V.E.S.T.A.", session=None)
-    identity = identity_id(result)
-    fill_card(workspace, identity)
-    result = run_ws(workspace, "identity", "check", session=None)
-    assert result.ok, result.stderr
-    return identity
-
-
-def test_identity_release_and_successor_assume(workspace):
-    identity = enabled_identity(workspace)
-
-    result = run_ws(workspace, "identity", "assume", identity, session="session-a")
-    assert result.ok, result.stderr
-    assert "`session-a`" in (workspace / ".agents" / "sessions.md").read_text(encoding="utf-8")
-    shown = run_ws(workspace, "identity", "show", identity, session=None)
-    assert shown.ok, shown.stderr
-    assert "lease:             active (session-a)" in shown.stdout
-    assert "latest succession: none" in shown.stdout
-
-    result = run_ws(
+def _handoff(workspace, session="session-a"):
+    created = run_ws(
         workspace,
         "state",
-        "succession",
+        "handoff",
         "new",
-        identity,
         "--title",
-        "Identity relay",
-        session="session-a",
+        "Role relay work",
+        session=session,
     )
-    assert result.ok, result.stderr
-    succession = result.stdout.strip().splitlines()[-1]
-    fill_succession(workspace, succession)
+    assert created.ok, created.stderr
+    handoff = created.stdout.strip().splitlines()[-1]
+    fill_handoff(workspace, handoff)
+    return handoff
 
-    result = run_ws(workspace, "identity", "release", identity, "--succession", succession, session="session-a")
+
+def test_assume_offer_accept_and_brief_routing(workspace):
+    role = create_identity(workspace)
+    result = run_ws(workspace, "identity", "assume", role, session="session-a")
     assert result.ok, result.stderr
-    shown = run_ws(workspace, "identity", "show", identity, session=None)
+    assert result.stdout.strip().startswith("TEN")
+    assert "`session-a`" in (workspace / ".agents" / "sessions.md").read_text(encoding="utf-8")
+
+    shown = run_ws(workspace, "identity", "show", role, session=None)
     assert shown.ok, shown.stderr
-    assert "lease:             dormant" in shown.stdout
-    assert f"latest succession: {succession}" in shown.stdout
+    assert "state: active" in shown.stdout
+    assert "holder: session-a" in shown.stdout
+    assert "history: identity history " + role in shown.stdout
+    assert "# V.E.S.T.A." in shown.stdout
 
-    result = run_ws(
-        workspace,
-        "state",
-        "succession",
-        "accept",
-        succession,
-        "--synthesis",
-        "I understand the relay.",
-        session="session-b",
-    )
-    assert result.ok, result.stderr
+    holder_brief = run_ws(workspace, "identity", "brief", session="session-a")
+    assert holder_brief.ok, holder_brief.stderr
+    assert f"role: {role}" in holder_brief.stdout
+    assert "state: active" in holder_brief.stdout
+    assert "You are the current holder of this role." in holder_brief.stdout
+    assert "## Voice" in holder_brief.stdout
+    assert "# V.E.S.T.A." in holder_brief.stdout
 
-    result = run_ws(
+    anonymous = run_ws(workspace, "identity", "brief", session="session-b")
+    assert anonymous.ok, anonymous.stderr
+    assert "role: none" in anonymous.stdout
+    assert "state: anonymous" in anonymous.stdout
+    assert "# V.E.S.T.A." not in anonymous.stdout
+
+    handoff = _handoff(workspace, session="session-a")
+    offered = run_ws(
         workspace,
         "identity",
-        "assume",
-        identity,
-        "--succession",
-        succession,
+        "offer",
+        role,
+        "--handoff",
+        handoff,
+        session="session-a",
+    )
+    assert offered.ok, offered.stderr
+    assert offered.stdout.strip().startswith("TEN")
+    shown = run_ws(workspace, "identity", "show", role, session=None)
+    assert "state: offered" in shown.stdout
+    assert f"open offer: {offered.stdout.strip()} (from session-a, handoff {handoff})" in shown.stdout
+
+    accepted = run_ws(
+        workspace,
+        "identity",
+        "accept",
+        role,
+        "--synthesis",
+        "I accept the stewardship and this handoff.",
         session="session-b",
     )
-    assert result.ok, result.stderr
-    assert "`session-b`" in (workspace / ".agents" / "sessions.md").read_text(encoding="utf-8")
-    shown = run_ws(workspace, "identity", "show", identity, session=None)
-    assert shown.ok, shown.stderr
-    assert "lease:             active (session-b)" in shown.stdout
-    assert f"latest succession: {succession}" in shown.stdout
+    assert accepted.ok, accepted.stderr
+    assert accepted.stdout.strip().startswith("TEN")
+    shown = run_ws(workspace, "identity", "show", role, session=None)
+    assert "state: active" in shown.stdout
+    assert "holder: session-b" in shown.stdout
+    assert f"handoff: {handoff}" in shown.stdout
 
-    result = run_ws(workspace, "state", "fold", session=None)
-    assert result.ok, result.stderr
-    history = run_ws(workspace, "identity", "read", "history", "--all", session=None)
+    new_brief = run_ws(workspace, "identity", "brief", session="session-b")
+    assert new_brief.ok, new_brief.stderr
+    assert f"handoff: {handoff}" in new_brief.stdout
+    assert "# V.E.S.T.A." in new_brief.stdout
+    old_brief = run_ws(workspace, "identity", "brief", session="session-a")
+    assert "state: anonymous" in old_brief.stdout
+
+    history = run_ws(workspace, "identity", "history", role, session=None)
     assert history.ok, history.stderr
-    assert "dormant → `session-a`" in history.stdout
-    assert "`session-a` → dormant" in history.stdout
-    assert "dormant → `session-b`" in history.stdout
-    assert "→ —" not in history.stdout
-    assert run_ws(workspace, "identity", "check", session=None).ok
-    assert run_ws(workspace, "state", "check", session=None).ok
-    assert run_ws(workspace, "check", session=None).ok
+    assert "assume" in history.stdout and "offer" in history.stdout and "accept" in history.stdout
+    assert handoff in history.stdout
+    assert "session-b" in history.stdout
+
+    current = run_ws(workspace, "identity", "read", "current", session=None)
+    assert current.ok, current.stderr
+    assert "| Role | Persona | Holder | Tenure | Since |" in current.stdout
+    assert "`session-b`" in current.stdout
+    assert "## Open offers" not in current.stdout
+
+    for command in (("identity", "check"), ("state", "check"), ("check",)):
+        checked = run_ws(workspace, *command, session=None)
+        assert checked.ok, checked.stdout + checked.stderr
+
+
+def test_release_leaves_role_vacant_for_the_next_assume(workspace):
+    role = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    released = run_ws(
+        workspace,
+        "identity",
+        "release",
+        role,
+        "--reason",
+        "session ends without a successor",
+        session="session-a",
+    )
+    assert released.ok, released.stderr
+    shown = run_ws(workspace, "identity", "show", role, session=None)
+    assert "state: vacant" in shown.stdout
+    assert "holder: none" in shown.stdout
+    assert run_ws(workspace, "identity", "assume", role, session="session-b").ok
+    assert "holder: session-b" in run_ws(workspace, "identity", "show", role, session=None).stdout

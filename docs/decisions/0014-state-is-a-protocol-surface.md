@@ -5,6 +5,11 @@
 - **Supersedes:** —
 - **Superseded by:** 0026
 
+> The succession-client clause is superseded by
+> [ADR 0053](0053-roles-hold-tenure-events.md): identity owns its tenure protocol, and state
+> protocols are task and handoff only. The rest of this page remains historical as superseded by
+> ADR 0026.
+
 ## Context
 
 State had grown from a task list into a record surface with several record types.

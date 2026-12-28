@@ -68,7 +68,7 @@ A passive reminder run as startup step 50; [Start](#start) owns the response rul
 one stdout line only when a newer release is known to exist:
 
 ```text
-update: local version v0.10.0 -> v0.10.1; run `python tools/tools.py update status`
+update: local version v0.10.1 -> v0.11.0; run `python tools/tools.py update status`
 ```
 
 `(prerelease)` appears only when `to_version` is a prerelease; `->` is ASCII. Up to date, local
@@ -97,9 +97,9 @@ The cache is `tmp/cache/update/notice.toml`. It stores only successful check rel
 schema = 2
 source = "https://github.com/FrozenYty/agent-workspace"
 created_at = "2026-12-28T14:30:00+08:00"
-from_version = "v0.10.0"
-to_version = "v0.10.1"
-releases = ["v0.10.1"]
+from_version = "v0.10.1"
+to_version = "v0.11.0"
+releases = ["v0.11.0"]
 ```
 
 | Field | Meaning |
@@ -274,7 +274,7 @@ There is no fallback channel, SSH auto-switch, backoff/jitter, warning line or n
   `git tag -a vX.Y.Z -m "..."`, and pushing the tag. GitHub Releases are optional and are not
   read by this tool.
 
-The template is currently `v0.10.1`.
+The template is currently `v0.11.0`.
 
 ## Merge is Agent-owned
 

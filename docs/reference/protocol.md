@@ -24,8 +24,8 @@ manifest (`stm = "stm.md"`); it is not a synonym for a protocol.
 | Tool | Posture | Protocol(s) |
 |---|---|---|
 | handbook | `protocol.toml` | handbook-page |
-| state | `protocols` | task, handoff, succession |
-| identity | `protocol.toml` | lease |
+| state | `protocols` | task, handoff |
+| identity | `protocol.toml` | tenure |
 | memory | `protocol.toml` | memory-entry |
 | host, check, tmp, update | `none` | — |
 
@@ -129,7 +129,7 @@ commands (`use`) and engine commands (`list`, `index`, `check`) need not appear 
 review clock or other invariant is a rule, not an automatic transition. Every event declared in
 `emits` must have a column; STM-5 checks both directions.
 
-A protocol may have no terminal state (identity's lease, handbook's page, memory's entry); its
+A protocol may have no terminal state (identity's tenure, handbook's page, memory's entry); its
 matrix then has no `(terminal)` labels. A single-component protocol with no transitions at all is
 not a protocol: use `protocol = "none"`.
 

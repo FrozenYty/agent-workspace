@@ -37,7 +37,7 @@ Every one-line event message (success, no-op, notice, failure, refusal) uses:
   kernel writes the root command (`workspace:`) only once in its
   own error wrapper. A tool must never include the root prefix itself.
 - **event** starts lowercase: a past-tense verb (`verified`, `downloaded`, `check failed`) or
-  a state clause (`local version v0.10.1 is up to date`). Runtime IDs/values stay verbatim.
+  a state clause (`local version v0.11.0 is up to date`). Runtime IDs/values stay verbatim.
 - **qualifier** (reason, state, count) is parenthesised: `check failed (network error)`,
   `(prerelease)`, `N problem(s)`. Do not chain a second prose colon.
 - **next step**: at most one `; <do this>` clause. Commands in backticks.
@@ -48,9 +48,9 @@ Examples:
 
 ```text
 memory: verified entry-name
-update: local version v0.10.0 -> v0.10.1; run `python tools/tools.py update status`
+update: local version v0.10.1 -> v0.11.0; run `python tools/tools.py update status`
 update: check failed (network error); will retry on next invocation; run `python tools/tools.py update status` for details
-update: local version v0.10.1 is up to date; nothing to download
+update: local version v0.11.0 is up to date; nothing to download
 ```
 
 Failure hint reasons are short categories: `network error`, `network timeout`, `source
@@ -67,11 +67,11 @@ details belong to `update status` (stderr, exit 2).
   N problem(s)[, M warning(s)][, N note(s)]`; exit 1 if problems, 0 otherwise. Caveat/note
   lines appear before the summary.
 - **Label blocks**: lowercase aligned keys (`id`, `created`, `local version`, `latest
-  version`, `status`, `lease`, ...), no Title Case labels and no extra colon inside a value:
-  `lease: active (session-...)`. `update status` is the model.
+  version`, `status`, `state`, `holder`, ...), no Title Case labels and no extra colon inside a
+  value: `state: active`. `update status` is the model.
 - **Lists/tables**: one record per line; header/row layout owned by the command. Empty is a
   normal result: either empty output or a stable `<tool>: <state>` line such as `identity: no
-  identities`, exit 0.
+  roles`, exit 0.
 - **Views/documents**: `state read`, `startup`, `finish`, generated catalog/history Markdown,
   help, `--help` and `spec` JSON keep their own schemas. Generated Markdown views follow the
   [view format](view-format.md): record inventory/index views are tables, checklists stay lists,
@@ -120,8 +120,7 @@ details belong to `update status` (stderr, exit 2).
         owner: tools/check/README.md#finish
   ```
 
-  When both optional workspace tools are enabled, `startup` adds `identity read` at 15 and
-  `memory list` at 25 in the same format, and `finish` output is:
+  When memory is enabled, `startup` adds `memory list` at 25 and `finish` output is:
 
   ```text
   finish — run these steps in ascending order
@@ -133,11 +132,12 @@ details belong to `update status` (stderr, exit 2).
     20  python tools/tools.py memory check
         Validate entries, citations, recalls and views; report pending recalls for this session.
         owner: tools/memory/README.md#finish
-
-    30  python tools/tools.py identity check
-        Validate cards, lease entries and generated views.
-        owner: tools/identity/README.md#finish
   ```
+
+  When identity is enabled, `startup` adds `identity brief` at 15 in the same format; identity
+  adds no `finish` row. With both optional tools enabled, `startup` is 10, 15, 20, 25, 30, 40,
+  50 and `finish` is 10, 20. If only identity is enabled, `finish` remains the default 10
+  `check`. Aggregate `check` at finish 10 validates identity records and views.
 
   `spec` is unchanged: it remains the capability inventory and adds no `startup`/`finish` array
   and no `startup_order`/`finish_order` field. Root `--help` still lists tools only. Adding the
@@ -155,8 +155,8 @@ and should be one line without a trailing period. Runtime values quoted in error
 
 ## 5. Version display
 
-User-facing version surfaces always use the release-tag spelling with `v`: `workspace v0.10.1`,
-`spec.version` `"v0.10.1"`. `VERSION`, annotated tags and `update status` keep the same `v`
+User-facing version surfaces always use the release-tag spelling with `v`: `workspace v0.11.0`,
+`spec.version` `"v0.11.0"`. `VERSION`, annotated tags and `update status` keep the same `v`
 prefix. `lib.root_version(path)` is the one reader; there is no bare-SemVer display variant.
 
 ## 6. New output checklist

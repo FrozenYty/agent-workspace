@@ -59,6 +59,11 @@ def test_non_field_line_is_rejected():
         lib.parse_markdown("---\nname: x\nnot a field\n---\n")
 
 
+def test_duplicate_frontmatter_field_is_rejected():
+    with pytest.raises(lib.UsageError, match="duplicate frontmatter field"):
+        lib.parse_markdown("---\nname: x\nname: y\n---\n")
+
+
 def test_null_and_empty_values_become_none():
     fields, _ = lib.parse_markdown("---\nparent:\nparallel: ~\nclear: null\n---\n")
     assert fields == {"parent": None, "parallel": None, "clear": None}

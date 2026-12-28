@@ -25,7 +25,6 @@ def test_stm_files_start_with_a_matrix_header(workspace):
     headers = [
         "tools/state/protocols/task/stm.md",
         "tools/state/protocols/handoff/stm.md",
-        "tools/state/protocols/succession/stm.md",
         "tools/memory/stm.md",
         "tools/identity/stm.md",
         "tools/handbook/stm.md",

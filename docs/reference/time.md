@@ -16,7 +16,7 @@ instant for a parser.
 |---|---|
 | record fields and event lines | the same RFC 3339 timestamp |
 | session registry `first_seen` | the same |
-| identity lease `at` | the same; legacy fractional values remain parseable |
+| identity tenure `at` | the same; display, audit and history-window data only, never an event-order key (TEN ID order is authoritative) |
 | generated state/identity views | the same, rendered by `view_stamp` |
 | `tmp/index.md` `Created` | the same, rendered from the ID's UTC stamp |
 | memory dates, ADR dates, directory names | `YYYY-MM-DD` only |

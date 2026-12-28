@@ -1,9 +1,13 @@
 # 0015 — Identity is a lease over one persona
 
-- **Status:** Accepted
+- **Status:** Superseded
 - **Date:** 2026-12-10
 - **Supersedes:** —
-- **Superseded by:** —
+- **Superseded by:** 0053
+
+> Superseded by [ADR 0053](0053-roles-hold-tenure-events.md): role charters, append-only tenure
+> events and read-side routing replace the LSE lease ledger, the SUC succession protocol and
+> takeover. This page remains historical evidence of the earlier decision.
 
 ## Context
 

@@ -11,7 +11,7 @@ if str(CHECK_DIR) not in sys.path:
     sys.path.insert(0, str(CHECK_DIR))
 
 import lib  # noqa: E402
-from checks import architecture, cache, docs, links, protocols, session_registry, skills, stm  # noqa: E402
+from checks import architecture, cache, docs, identity_links, links, protocols, session_registry, skills, stm  # noqa: E402
 
 
 def run(ctx, argv: list[str]) -> int:
@@ -26,6 +26,7 @@ def run(ctx, argv: list[str]) -> int:
     problems.extend(skills.problems(ctx))
     problems.extend(links.problems(ctx))
     problems.extend(session_registry.problems(ctx))
+    problems.extend(identity_links.problems(ctx))
     for problem in problems:
         print(problem)
     print("unverified this run: HIST-1 append-only, HIST-2 no deletion, HIST-3 no renaming (git history is the evidence)")

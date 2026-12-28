@@ -10,6 +10,10 @@
 > continues to govern the remaining optional tools (identity and memory). A checkout with an
 > owner-authored `.agents/handbook/` area is also specialized for the setup-state heuristic.
 
+> Amended by [ADR 0053](0053-roles-hold-tenure-events.md): identity no longer registers the state
+> succession protocol, so disabling it removes only its own commands and startup row while its
+> area and records remain on disk. The generic owner-choice policy is unchanged.
+
 ## Context
 
 The workspace needs a first-use path that a new owner can run through an AI assistant without

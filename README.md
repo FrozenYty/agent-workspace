@@ -68,10 +68,10 @@ enablement contracts; see the [start and finish lifecycle](docs/reference/lifecy
 | host | required (foundation) | — | filesystem, clock, session and advisory-lock ports |
 | check | required (foundation) | — | aggregate gate over tools, docs, caches, links, protocols, skills and the session registry |
 | handbook | required | `.agents/handbook/` | local facts, policies and files, self-registered by key; routes are read at start via `handbook routes`; empty is valid |
-| state | required | `.agents/state/` | current work truth: tasks, handoffs, successions and generated views; reads the session registry for references |
+| state | required | `.agents/state/` | current work truth: tasks, handoffs and generated views; reads the session registry for references |
 | tmp | required | `tmp/` | managed scratch entries and tool-owned caches/probes |
 | update | required | — | template release status, success-only cached notice with bounded retries, and snapshot downloads under `tmp/cache/update`; never merges |
-| identity | optional | `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed |
+| identity | optional | `.agents/identity/` | pure role charters and append-only tenure events; the holder routes via `identity brief`; anonymous until bound |
 | memory | optional | `.agents/memory/` | evidence-backed reusable claims with review, citations and recall checklists |
 
 The `Area` column identifies the tools that own an area; tools without one are infrastructure.
@@ -128,7 +128,7 @@ use the [start and finish lifecycle](docs/reference/lifecycle.md) as the phase m
 the tools and commands enabled in this instance; it remains the capability inventory and carries
 no `startup`/`finish` array or order fields. `check` is the structural gate and is included in
 both views. `python tools/tools.py --version` prints the release tag, for example
-`workspace v0.10.1`, and `spec.version` uses the same `v`-prefixed spelling. For the manual setup
+`workspace v0.11.0`, and `spec.version` uses the same `v`-prefixed spelling. For the manual setup
 steps (host facts, optional tools, verification), follow
 [specialize.md](docs/how-to/specialize.md). The examples use `python tools/tools.py`;
 `workspace` is an internal identifier generated views print, not a command to run. Python

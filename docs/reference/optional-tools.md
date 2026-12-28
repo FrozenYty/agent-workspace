@@ -26,8 +26,8 @@ criterion, ranking, or assistant-side judgment that turns a tool on.
   enabled the tool; a skill may check `spec`, but never enables a tool, and task context never
   authorizes enablement.
 - Enabling a tool may run commands that create empty generated areas or views. Those are not
-  authored records: setup creates no task, handoff, persona, lease, page, memory entry, use,
-  recall, or other user record.
+  authored records: setup creates no task, handoff, role charter, tenure event, page, memory
+  entry, use, recall, or other user record.
 
 ## Lifecycle phases
 
@@ -38,14 +38,17 @@ the read-only rules. For optional tools:
   which rows it adds; the owner `## Start` and `## Finish` sections own their procedures.
 - When memory is enabled, the workspace `startup` view adds `memory list` at order 25 and the
   `finish` view adds `memory check` at order 20. When identity is enabled, `startup` adds
-  `identity read` at order 15 and `finish` adds `identity check` at order 30. Enabling both adds
-  all four; the default template has neither. Disabling a tool removes its rows from both views.
+  `identity brief` at order 15 and no finish row; aggregate `check` at finish 10 runs
+  `identity check`. Enabling both adds `identity brief` and `memory list` to startup and
+  `memory check` to finish; the default template has neither. Disabling a tool removes its rows
+  from the views.
 - Enablement is not use. The optional startup steps are read-only (`mutates = false`); all finish
   steps are read-only (`mutates = false`). Startup never searches, uses, writes, cites, assumes,
-  releases or takes over. `memory search`, `use`, `verify`, `revise`, `retire`, `revive`, `index`
-  and `identity new`, `assume`, `release`, `takeover`, `fold` are task or administrative actions
-  and never phase steps; writing a memory or changing a lease is conditional task work, not
-  phase work. Finish is strictly read-only; optional startup must not mutate.
+  offers, accepts, withdraws, releases or recovers. `memory search`, `use`, `verify`, `revise`,
+  `retire`, `revive`, `index` and `identity new`, `assume`, `offer`, `accept`, `withdraw`,
+  `release`, `recover`, `fold` are task or administrative actions and never phase steps; writing
+  a memory or changing a role card or tenure is conditional task work, not phase work. Finish is
+  strictly read-only; optional startup must not mutate.
 - There is no footer, no config phase toggle, no `spec` phase array and no phase STM. Optional
   phase rows follow ordinary enablement/discovery; a disabled optional tool contributes none.
 
@@ -168,11 +171,10 @@ Any read-only startup/finish rows the tool declared disappear from both generate
 is disabled. Do not auto-clean or remove areas as a side effect of changing `enabled`.
 
 A tool can register protocols or records in another tool. If those records remain, disabling the
-tool can leave them unparseable. For example, enabling identity registers the state succession
-protocol; disabling identity while `SUC…` records remain makes `state check` fail. Follow the
-tool's `Disable and roll back` section: keep it enabled, or make a deliberate data/protocol
-decision with the owner. There is no generic "roll back to the template" path once records
-exist, and setup does not promise one.
+tool can leave them unparseable; no current optional tool registers records in another tool.
+When such a registration exists, follow the tool's `Disable and roll back` section: keep it
+enabled, or make a deliberate data/protocol decision with the owner. There is no generic "roll
+back to the template" path once records exist, and setup does not promise one.
 
 ## Adding or changing an optional tool
 

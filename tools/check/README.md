@@ -12,8 +12,10 @@ anything, so a pre-existing failure is not attributed to your work. Read finding
 report a failed startup step to the owner and follow this README, and name any remaining problem
 by path and cause. A red `check` is not done at Finish either. `check` is offline and never runs
 an update check. It modifies no authored file or workspace record; its ephemeral writes are the
-`host check` probe under `tmp/cache/host/` and the state write lock under `tmp/cache/state/`
-(see [Command](#command) and the [state README](../state/README.md)).
+`host check` probe under `tmp/cache/host/`, the state write lock under `tmp/cache/state/`, and,
+when identity is enabled, the identity write lock under `tmp/cache/identity/` (see
+[Command](#command) and the [state README](../state/README.md) and
+[identity README](../identity/README.md)).
 
 ## Finish
 
@@ -24,7 +26,8 @@ read findings on stdout, report a failed finish step to the owner and follow thi
 name any remaining problem by path and cause. The gate remains read-only over authored files and
 records, and its documented ephemeral lock/probe mechanics are unchanged (see [Command](#command)).
 `check` does not replace the whole finish view: carry out every enabled optional tool's finish
-step in ascending order. A red `check` is not done.
+step in ascending order. A red `check` is not done. Its ephemeral tool locks and host probe are
+runtime mechanics, not authored changes.
 
 ## Shape
 
@@ -36,6 +39,7 @@ tools/check/
 │   ├── architecture.py  tool tables, owner docs and order surfaces
 │   ├── cache.py      bytecode and cache placement
 │   ├── docs.py       docs layout and ADRs
+│   ├── identity_links.py  offer-to-handoff cross-area links
 │   ├── links.py      authored relative links
 │   ├── protocols.py  tool protocol posture and protocol manifests
 │   ├── session_registry.py  workspace session registry contract
@@ -86,6 +90,9 @@ tools/check/
 - `.agents/skills/`: directory, frontmatter, body sections, resources and
   self-containment rules;
 - authored relative Markdown links: target exists and stays inside the repository.
+- identity-to-state links: every identity tenure `offer` names an existing state handoff with
+  protocol `handoff`, and that handoff's `written_by` equals the offer's writer. Identity itself
+  validates only the HND format; this cross-area rule belongs to aggregate `check`.
 - the tool order contract: `ARCH-1` checks the `## Tools` tables in architecture, README and
   roles (membership, canonical order, required/optional claims); `ARCH-2` checks every tool has
   an owner `README.md`; `ARCH-3` checks `[tools.<name>]` and `[ids.prefixes]` in `config.toml`
@@ -114,9 +121,11 @@ No arguments. Exit code:
 The gate does not modify authored files or records. It reads the session registry and never writes
 or locks it; the kernel writer holds the lock under `tmp/cache/kernel/`. The aggregate also runs
 state checks, which take state's write lock at `tmp/cache/state/state.lock` (see the
-[state README](../state/README.md)); the lock is the only state write in a check run. Besides
-that lock, the only write in a check run is the `host check` probe under `tmp/cache/host/`,
-removed in `finally`; a cleanup failure is reported as a problem. The output
+[state README](../state/README.md)), and, when identity is enabled, identity checks, which take
+identity's write lock at `tmp/cache/identity/identity.lock` (see the
+[identity README](../identity/README.md)). Besides those ephemeral locks, the only write in a
+check run is the `host check` probe under `tmp/cache/host/`, removed in `finally`; a cleanup
+failure is reported as a problem. The output
 location contract is in
 [ADR 0034](../../docs/decisions/0034-tool-output-has-one-deterministic-location.md); the read-only
 ownership rule remains [ADR 0017](../../docs/decisions/0017-check-owns-repository-contracts.md).

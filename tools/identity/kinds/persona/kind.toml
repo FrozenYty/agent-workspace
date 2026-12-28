@@ -1,7 +1,7 @@
 schema = 1
 kind = "persona"
 prefix = "PER"
-summary = "A named session identity with role, voice and anchors."
+summary = "A pure role charter: role, decisions, voice, overreach and anchors."
 gloss = true
 
 [[sections]]

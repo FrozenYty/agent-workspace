@@ -66,8 +66,8 @@ tool's internals. The runtime contract is in
 Every tool is discovered from `tools/<name>/tool.toml`. The kernel skips an
 optional tool unless `config.toml [tools.<name>].enabled` is true. `tools/check/`
 aggregates every tool's checks and owns the repository-level contracts no single
-tool owns: docs layout, caches, relative links, protocol/STM pairs, skill packages
-and the workspace session registry.
+tool owns: docs layout, caches, relative links, protocol/STM pairs, skill packages, the
+workspace session registry and cross-area offer-to-handoff links.
 
 The canonical tool order is derived from the tool manifests:
 
@@ -134,7 +134,7 @@ kernel-step collisions. `STARTUP-2`/`FINISH-2` require owner `## Start`/`## Fini
 | Startup order | Step | Availability | Owner |
 |---:|---|---|---|
 | 10 | `state read` | required | `tools/state/README.md#start` |
-| 15 | `identity read` | optional, enabled only | `tools/identity/README.md#start` |
+| 15 | `identity brief` | optional, enabled only | `tools/identity/README.md#start` |
 | 20 | `handbook routes` | required | `tools/handbook/README.md#start` |
 | 25 | `memory list` | optional, enabled only | `tools/memory/README.md#start` |
 | 30 | `check` | required | `tools/check/README.md#start` |
@@ -145,11 +145,11 @@ kernel-step collisions. `STARTUP-2`/`FINISH-2` require owner `## Start`/`## Fini
 |---:|---|---|---|
 | 10 | `check` | required | `tools/check/README.md#finish` |
 | 20 | `memory check` | optional, enabled only | `tools/memory/README.md#finish` |
-| 30 | `identity check` | optional, enabled only | `tools/identity/README.md#finish` |
 
 Template defaults disable identity and memory, so default startup is 10/20/30/40/50 and default
 finish is 10 `check`. With both optional tools enabled, startup is 10/15/20/25/30/40/50 and
-finish is 10/20/30; enabling one adds only its rows and disabling removes them.
+finish is 10/20; identity adds no finish row, and aggregate `check` at finish 10 still runs
+`identity check`. Enabling one adds only its rows and disabling removes them.
 
 The explicit orders are not canonical tool order and not TOML key order. Every tool declaring a
 startup or finish command has the matching owner README section, and every kernel-owned step's
@@ -186,7 +186,7 @@ exit code, check finding and summary, label block and version surface follows th
 there is no answer, exits 0/1/2/3 mean result, negative verdict, unable to produce a result and
 refusal. The kernel writes the root prefix once; tools own their event lines; checks own
 findings and summaries; views keep their own layout. User-facing version surfaces print the
-`v`-prefixed release tag (`workspace v0.10.1`, `spec.version` `"v0.10.1"`), read through
+`v`-prefixed release tag (`workspace v0.11.0`, `spec.version` `"v0.11.0"`), read through
 `lib.root_version(path)`.
 
 ## Tools
@@ -194,12 +194,12 @@ findings and summaries; views keep their own layout. User-facing version surface
 | Tool | Responsibility | Owner document |
 |---|---|---|
 | host | Base ports: filesystem, clock, environment, session, advisory lock | [tools/host/README.md](../../tools/host/README.md) |
-| check | Aggregate check; docs, cache, protocol/STM, skill, session-registry, start/finish-contract and AGENTS-boot rules | [tools/check/README.md](../../tools/check/README.md) |
+| check | Aggregate check; docs, cache, protocol/STM, skill, session-registry, start/finish-contract, AGENTS-boot and offer-to-handoff link rules | [tools/check/README.md](../../tools/check/README.md) |
 | handbook | Required local facts, policies and files; single `handbook-page` protocol; `handbook routes` is the startup read; empty is valid | [tools/handbook/README.md](../../tools/handbook/README.md) |
 | state | State records, protocol adapters and views; reads the session registry for references | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | Managed disposable scratch and tool-owned caches/probes | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | update | Template release status, success-only cached notice with bounded retries and snapshot downloads; no records or protocol | [tools/update/README.md](../../tools/update/README.md) |
-| identity | Optional persona cards and session lease; single `lease` protocol; anonymous until assumed | [tools/identity/README.md](../../tools/identity/README.md) |
+| identity | Optional pure role charters and append-only tenure events; single `tenure` protocol; current holder derived by replay; anonymous until bound | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | Optional portable semantic memory; single `memory-entry` protocol with kind/source contracts | [tools/memory/README.md](../../tools/memory/README.md) |
 
 The kernel and shared helpers have no tool manifest; their source is
@@ -231,7 +231,7 @@ area, a state record or a generated view; the file `.agents/sessions.md` is its 
 | Class | Examples | Tracked | Mutability |
 |---|---|---|---|
 | authored policy | `README.md`, ADRs, docs | yes | reviewed |
-| authored record | state entries, identity cards, lease entries, memory entries, handbook pages, recall checklists, ledgers, the workspace session registry, other tool-authored records | yes | append or in-place with history |
+| authored record | state entries, identity role cards and tenure events, memory entries, handbook pages, recall checklists, ledgers, the workspace session registry, other tool-authored records | yes | append or in-place with history |
 | generated view | `current.md`, `history.md`, `index.md`, `routes.md`, `retired.md` and other owner-generated views | yes | regenerated by the tool |
 | runtime scratch | `tmp/scratch/` (including its `NOTE.md`), `tmp/index.md` | no | disposable |
 | tool output | `tmp/cache/<tool>/` — caches, probes, logs | no | tool-owned; delete freely |

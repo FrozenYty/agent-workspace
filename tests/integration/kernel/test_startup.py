@@ -38,8 +38,8 @@ WS_STARTUP_ENABLED = (
     "      Print a generated view.\n"
     "      owner: tools/state/README.md#start\n"
     "\n"
-    "  15  python tools/tools.py identity read\n"
-    "      Print a generated lease view.\n"
+    "  15  python tools/tools.py identity brief\n"
+    "      Print this session's role brief and charter.\n"
     "      owner: tools/identity/README.md#start\n"
     "\n"
     "  20  python tools/tools.py handbook routes\n"
@@ -81,10 +81,6 @@ WS_FINISH_ENABLED = (
     "  20  python tools/tools.py memory check\n"
     "      Validate entries, citations, recalls and views; report pending recalls for this session.\n"
     "      owner: tools/memory/README.md#finish\n"
-    "\n"
-    "  30  python tools/tools.py identity check\n"
-    "      Validate cards, lease entries and generated views.\n"
-    "      owner: tools/identity/README.md#finish\n"
 )
 
 
@@ -429,14 +425,9 @@ def test_finish_order_comes_from_explicit_values_not_tool_order(workspace):
     _enable_optional(workspace)
     _replace(workspace / "tools" / "check" / "tool.toml", "finish_order = 10", "finish_order = 40")
     _replace(_memory_manifest(workspace), "finish_order = 20", "finish_order = 15")
-    _replace(_identity_manifest(workspace), "finish_order = 30", "finish_order = 25")
     result = run_ws(workspace, "finish", session=None)
     assert result.ok, result.stderr
-    assert _startup_rows(result.stdout) == [
-        (15, "memory check"),
-        (25, "identity check"),
-        (40, "check"),
-    ]
+    assert _startup_rows(result.stdout) == [(15, "memory check"), (40, "check")]
 
 
 @pytest.mark.parametrize(
@@ -525,7 +516,7 @@ def test_optional_startup_command_must_not_mutate(workspace):
     )
     result = run_ws(workspace, "startup", session=None)
     assert result.returncode == 2
-    assert "startup_order command read must not mutate" in result.stderr
+    assert "startup_order command brief must not mutate" in result.stderr
 
 
 def test_disabled_optional_finish_orders_are_validated_and_excluded(workspace):

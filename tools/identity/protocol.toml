@@ -1,64 +1,104 @@
 schema = 1
 surface = "identity"
 surface_api = 1
-protocol = "lease"
-prefix = "LSE"
-summary = "One transfer of an identity between sessions."
-description = "Lease entries are append-only; the current holder and state are derived from them."
+protocol = "tenure"
+prefix = "TEN"
+summary = "One event in a role's tenure history."
+description = "Tenure events are append-only; the role state and current holder are derived from them."
 stm = "stm.md"
 
-initial = "dormant"
+initial = "vacant"
 terminal = []
 
 [[states]]
-name = "dormant"
-summary = "No session holds the identity."
+name = "vacant"
+summary = "No session holds the role."
 
 [[states]]
 name = "active"
-summary = "Exactly one session holds the identity."
+summary = "Exactly one session holds the role and there is no open offer."
+
+[[states]]
+name = "offered"
+summary = "Exactly one session holds the role and one successor offer is open."
 
 [[fields]]
 name = "id"
-type = "lease-id"
+type = "tenure-id"
 required = true
-summary = "The lease ID; it equals the file name."
+summary = "The TEN event ID; it equals the file name."
+
+[[fields]]
+name = "role"
+type = "role-id"
+required = true
+summary = "The PER role card this event belongs to."
+
+[[fields]]
+name = "event"
+type = "event"
+required = true
+summary = "assume, offer, accept, withdraw, release or recover."
+
+[[fields]]
+name = "generation"
+type = "integer"
+required = true
+summary = "The role tenure number; offers use the next generation."
+
+[[fields]]
+name = "from"
+type = "session"
+required = true
+summary = "The previous holder, or null for assume."
+
+[[fields]]
+name = "to"
+type = "session"
+required = true
+summary = "The new holder, or null for offer, withdraw and release."
+
+[[fields]]
+name = "offer"
+type = "tenure-id"
+required = true
+summary = "The open offer closed by accept or withdraw; null otherwise."
+
+[[fields]]
+name = "handoff"
+type = "handoff-id"
+required = true
+summary = "The HND handoff referenced by offer; null otherwise."
+
+[[fields]]
+name = "written_by"
+type = "session"
+required = true
+summary = "The session that performed the event."
+
+[[fields]]
+name = "synthesis"
+type = "text"
+required = true
+summary = "The accepting session's restatement; required for accept."
+
+[[fields]]
+name = "reason"
+type = "text"
+required = true
+summary = "The reason; required for withdraw, release and recover."
+
+[[fields]]
+name = "forced"
+type = "boolean"
+required = true
+summary = "True only for recover; false otherwise."
 
 [[fields]]
 name = "at"
 type = "timestamp"
 required = true
-summary = "Local ISO time with an offset; it orders same-second transfers."
-
-[[fields]]
-name = "identity"
-type = "identity"
-required = true
-summary = "The PER identity this transfer belongs to."
-
-[[fields]]
-name = "from"
-type = "session"
-required = false
-summary = "The old holder, or null."
-
-[[fields]]
-name = "to"
-type = "session"
-required = false
-summary = "The new holder, or null."
-
-[[fields]]
-name = "succession"
-type = "succession"
-required = false
-summary = "The SUC ID this transfer points to, or null."
-
-[[fields]]
-name = "reason"
-type = "text"
-required = false
-summary = "The takeover reason, or null."
+summary = "Local RFC 3339 event time with an offset; display, audit and history-window data only."
 
 [[sections]]
 view = "current"
@@ -70,7 +110,17 @@ title = "History"
 
 [[commands]]
 name = "assume"
-summary = "Take a dormant identity for the current session."
+summary = "Take a vacant role for the current session."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+
+[[commands]]
+name = "offer"
+summary = "Offer the current role to a successor, referencing a handoff."
 mutates = true
 requires_session = true
 [[commands.params]]
@@ -78,13 +128,13 @@ name = "id"
 kind = "value"
 required = true
 [[commands.params]]
-name = "succession"
+name = "handoff"
 kind = "flag"
-required = false
+required = true
 
 [[commands]]
-name = "release"
-summary = "Release the current session's identity with a succession."
+name = "accept"
+summary = "Accept an open role offer for the current session."
 mutates = true
 requires_session = true
 [[commands.params]]
@@ -92,13 +142,13 @@ name = "id"
 kind = "value"
 required = true
 [[commands.params]]
-name = "succession"
+name = "synthesis"
 kind = "flag"
 required = true
 
 [[commands]]
-name = "takeover"
-summary = "Replace another session's active identity with a reason."
+name = "withdraw"
+summary = "Withdraw an open role offer with a reason."
 mutates = true
 requires_session = true
 [[commands.params]]
@@ -109,7 +159,31 @@ required = true
 name = "reason"
 kind = "flag"
 required = true
+
+[[commands]]
+name = "release"
+summary = "Release the current role and leave it vacant."
+mutates = true
+requires_session = true
 [[commands.params]]
-name = "succession"
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "reason"
 kind = "flag"
-required = false
+required = true
+
+[[commands]]
+name = "recover"
+summary = "Force a role replacement when the holder cannot transfer it."
+mutates = true
+requires_session = true
+[[commands.params]]
+name = "id"
+kind = "value"
+required = true
+[[commands.params]]
+name = "reason"
+kind = "flag"
+required = true

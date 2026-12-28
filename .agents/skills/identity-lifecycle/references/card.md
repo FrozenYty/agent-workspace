@@ -1,6 +1,8 @@
 # Persona card shape
 
-A persona card is the durable actor's description. Keep the required section order; write in the persona's own voice where the kind asks for a self-statement.
+A persona card is a durable role charter: what the role is for, what it decides, what it leaves,
+how it speaks, how it overreaches and what anchors it. Keep the required section order; write in
+the role's own voice where the kind asks for a self-statement.
 
 ```markdown
 ---
@@ -39,8 +41,12 @@ How this identity tends to overstep, and the correction.
 Rules:
 
 - no frontmatter beyond `kind: persona`;
+- no holder, state, tenure history, links or generated blocks; those belong to tenure events and
+  read-side routing;
 - `Role`, `Voice` and `Overreach` are paragraphs;
 - `Owns`, `Leaves` and `Anchors` are bullets;
 - `Leaves` items use `<decision> — <recipient>`;
-- no tables, placeholders, or extra sections;
-- the card describes a durable actor, not a task or a mood.
+- no tables, Markdown links, generated lines, extra headings, fill placeholders, or extra
+  sections;
+- the card describes a durable role, not a session, a task or a mood; it is not a handoff, a
+  memory entry or a copy of the workspace rules.

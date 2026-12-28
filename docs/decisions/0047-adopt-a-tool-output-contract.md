@@ -31,6 +31,10 @@
 > Amended by [ADR 0050](0050-two-phase-lifecycle.md): the root-view documentation now covers the
 > symmetric `finish` view as well as `startup`. Streams, exit codes, event grammar, structured
 > formats and version display are unchanged.
+>
+> Amended by [ADR 0053](0053-roles-hold-tenure-events.md): the label-block example is updated from
+> the removed lease label to current identity labels (`state`, `holder`, `tenure`); the
+> label-block contract is unchanged.
 
 ## Context
 

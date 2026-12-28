@@ -16,7 +16,6 @@ import pytest
 
 from tests.support import (
     fill_card,
-    fill_succession,
     identity_id,
     run_ws,
     task_id,
@@ -122,7 +121,7 @@ def _specialize(workspace: Path) -> None:
 
 
 def _session_a(workspace: Path) -> tuple[str, str, str, str]:
-    """Session A creates and hands off one task, persona, memory claim and handoff."""
+    """Session A creates and hands off one task, role, memory claim and handoff."""
     _ok(_run(workspace, "state", "read"), "state read empty")
     entries = workspace / ".agents" / "state" / "entries"
 
@@ -145,7 +144,7 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
             ),
             "<!-- fill: ordered steps -->": (
                 "Create and claim the task; write the policy and evidence; establish the persona; "
-                "offer the succession; write the handoff; let the successor take over."
+                "write the handoff; offer the role; let the successor accept."
             ),
             "<!-- fill: attempts, findings, open questions -->": (
                 "No findings yet; the successor records the finish evidence."
@@ -218,34 +217,10 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
     fill_card(workspace, identity)
     _ok(_run(workspace, "identity", "check"), "identity check after card")
     _ok(_run(workspace, "identity", "assume", identity, session=SESSION_A), "identity assume A")
-
-    offered = _ok(
-        _run(
-            workspace,
-            "state",
-            "succession",
-            "new",
-            identity,
-            "--title",
-            "Relay the steward",
-            session=SESSION_A,
-        ),
-        "state succession new",
-    )
-    succession = _last_id(offered, "SUC")
-    fill_succession(workspace, succession)
-    _ok(
-        _run(
-            workspace,
-            "identity",
-            "release",
-            identity,
-            "--succession",
-            succession,
-            session=SESSION_A,
-        ),
-        "identity release A",
-    )
+    brief_a = _ok(_run(workspace, "identity", "brief", session=SESSION_A), "identity brief A")
+    assert "# E2E Steward" in brief_a.stdout
+    assert "You are the current holder of this role." in brief_a.stdout
+    assert "## Voice" in brief_a.stdout
 
     created = _ok(
         _run(
@@ -266,23 +241,40 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
             "<!-- fill: why this session stops -->": "The first session has finished its half of the relay.",
             "<!-- fill: one paragraph of current truth -->": (
                 "The task is claimed by session-a and the handoff is the source for the next steps. "
-                "The persona is dormant after a release succession, and the memory entry is verified."
+                "The role offer is open, and the memory entry is verified."
             ),
             "<!-- fill: the first concrete step for the successor -->": (
-                "Acknowledge this handoff, accept the identity succession, assume the persona, adopt "
+                "Acknowledge this handoff, accept the role offer, adopt "
                 "the task, search memory before using it, finish the task, retire the handoff, and "
                 "run check."
             ),
             "<!-- fill: known risks, traps, unverified assumptions -->": (
                 "The task must be adopted before finishing; the memory entry needs a search before "
-                "its use, and the identity succession must be accepted before assuming the persona."
+                "its use, and the role offer must be accepted before holding the persona."
             ),
             "<!-- fill: what the successor can inspect -->": (
-                "State current and history, the task and handoff records, the succession, the "
+                "State current and history, the task and handoff records, the role offer, the "
                 "identity views and the memory index, uses and recall checklist."
             ),
         },
     )
+    _ok(
+        _run(
+            workspace,
+            "identity",
+            "offer",
+            identity,
+            "--handoff",
+            handoff,
+            session=SESSION_A,
+        ),
+        "identity offer A",
+    )
+    offered_brief = _ok(
+        _run(workspace, "identity", "brief", session=SESSION_A), "identity brief A offered"
+    )
+    assert "state: offered" in offered_brief.stdout
+    assert handoff in offered_brief.stdout
 
     _ok(_run(workspace, "state", "fold"), "state fold A")
     _ok(_run(workspace, "identity", "fold"), "identity fold A")
@@ -297,13 +289,13 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
     current = _ok(_run(workspace, "state", "read", "current"), "state current A")
     assert task in current.stdout and handoff in current.stdout
     assert _frontmatter(entries / f"{handoff}.md")["state"] == "pending"
-    assert _frontmatter(entries / f"{succession}.md")["state"] == "offered"
     identity_current = _ok(_run(workspace, "identity", "read", "current"), "identity current A")
-    assert "Active: 0" in identity_current.stdout
-    return task, handoff, identity, succession
+    assert "Active: 1" in identity_current.stdout
+    assert "Open offers: 1" in identity_current.stdout
+    return task, handoff, identity
 
 
-def _session_b(workspace: Path, task: str, handoff: str, identity: str, succession: str) -> None:
+def _session_b(workspace: Path, task: str, handoff: str, identity: str) -> None:
     """Session B acknowledges the handoff, takes over persona and task, and finishes."""
     entries = workspace / ".agents" / "state" / "entries"
     current = _ok(_run(workspace, "state", "read", "current"), "state current B")
@@ -326,28 +318,21 @@ def _session_b(workspace: Path, task: str, handoff: str, identity: str, successi
     _ok(
         _run(
             workspace,
-            "state",
-            "succession",
+            "identity",
             "accept",
-            succession,
+            identity,
             "--synthesis",
             "I take the relay and will finish the task.",
             session=SESSION_B,
         ),
-        "succession accept B",
+        "identity accept B",
     )
-    _ok(
-        _run(
-            workspace,
-            "identity",
-            "assume",
-            identity,
-            "--succession",
-            succession,
-            session=SESSION_B,
-        ),
-        "identity assume B",
-    )
+    brief_b = _ok(_run(workspace, "identity", "brief", session=SESSION_B), "identity brief B")
+    assert "# E2E Steward" in brief_b.stdout
+    assert f"handoff: {handoff}" in brief_b.stdout
+    brief_a = _ok(_run(workspace, "identity", "brief", session=SESSION_A), "identity brief A after accept")
+    assert "state: anonymous" in brief_a.stdout
+    assert "# E2E Steward" not in brief_a.stdout
     _ok(
         _run(
             workspace,
@@ -417,8 +402,8 @@ def _session_b(workspace: Path, task: str, handoff: str, identity: str, successi
 @pytest.mark.slow
 def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     _specialize(workspace)
-    task, handoff, identity, succession = _session_a(workspace)
-    _session_b(workspace, task, handoff, identity, succession)
+    task, handoff, identity = _session_a(workspace)
+    _session_b(workspace, task, handoff, identity)
 
     entries = workspace / ".agents" / "state" / "entries"
     task_fields = _frontmatter(entries / f"{task}.md")
@@ -434,11 +419,6 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     handoff_text = (entries / f"{handoff}.md").read_text(encoding="utf-8")
     assert f"[{SESSION_B}] acknowledge" in handoff_text
     assert f"[{SESSION_B}] retire: task finished; relay complete" in handoff_text
-    succession_fields = _frontmatter(entries / f"{succession}.md")
-    assert succession_fields["state"] == "accepted"
-    assert succession_fields["accepted_by"] == SESSION_B
-    assert succession_fields["written_by"] == SESSION_A
-
     current = _ok(_run(workspace, "state", "read", "current"), "final state current")
     assert task not in current.stdout and handoff not in current.stdout
     history = _ok(_run(workspace, "state", "read", "history"), "final state history")
@@ -450,13 +430,13 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     history_headings = [
         line[3:] for line in history.stdout.splitlines() if line.startswith("## ") and line != "## Counts"
     ]
-    assert history_headings == ["Handoffs", "Successions", "Tasks"]
+    assert history_headings == ["Handoffs", "Tasks"]
     count_labels = [
         line[2:].split(":", 1)[0]
         for line in history.stdout.splitlines()
-        if line.startswith("- Handoffs:") or line.startswith("- Successions:") or line.startswith("- Tasks:")
+        if line.startswith("- Handoffs:") or line.startswith("- Tasks:")
     ]
-    assert count_labels == ["Handoffs", "Successions", "Tasks"]
+    assert count_labels == ["Handoffs", "Tasks"]
 
     identity_current = _ok(_run(workspace, "identity", "read", "current"), "final identity current")
     assert f"session-b" in identity_current.stdout

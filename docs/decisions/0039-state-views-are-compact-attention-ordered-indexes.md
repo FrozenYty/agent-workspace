@@ -11,6 +11,10 @@
 > Counts semantics are unchanged. The line shape in the Decision below describes v0.8.0 history;
 > the current grammar is [view-format.md](../reference/view-format.md).
 
+> Amended by [ADR 0053](0053-roles-hold-tenure-events.md): state protocols are task and handoff
+> only; identity's tenure order is TEN ID ascending and its views are role/offer and tenure
+> tables. The attention-order rule for state views remains.
+
 ## Context
 
 `state/current.md` and `state/history.md` had grown into summaries: every line carried owner,

@@ -20,14 +20,13 @@ HBK = "handbook"
 [ids.prefixes.state]
 TSK = "task"
 HND = "handoff"
-SUC = "succession"
 
 [ids.prefixes.tmp]
 SCR = "scratch"
 
 [ids.prefixes.identity]
 PER = "persona"
-LSE = "lease"
+TEN = "tenure"
 
 # Tool settings. Core tools always run; optional tools run only when enabled.
 # Tables follow docs/reference/architecture.md: required first, optional next,

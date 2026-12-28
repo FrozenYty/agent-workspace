@@ -102,7 +102,7 @@ Otherwise run one optional pass in canonical order, one offer at a time:
 
 Some optional tools have a lifecycle or skill. Enabling one does not create its records. If its
 `## Enablement` names such a method, follow that method only when the owner asks to use it; no
-persona, lease, or other record is required or created by enabling. A session may remain
+role charter, tenure event, or other record is required or created by enabling. A session may remain
 anonymous.
 
 ## Apply the choices
@@ -131,7 +131,7 @@ undecided tool on.
 
 ## Verify and report
 
-Use read-only verification; never create a synthetic record or persona to prove the session:
+Use read-only verification; never create a synthetic record or role to prove the session:
 
 1. Run `python tools/tools.py host check` and read the `session.id` row; base ports must be `ok`.
 2. Run `python tools/tools.py spec`; it must contain exactly the chosen tools in canonical order,
@@ -142,9 +142,8 @@ Use read-only verification; never create a synthetic record or persona to prove 
 5. Run each enabled tool's `## Enablement` **Verify** commands and read their observable result.
 6. Run the finish view (`python tools/tools.py finish`); its order-10 `check` must exit 0, along
    with any enabled optional closure checks. Never edit generated views to make it pass.
-7. For an enabled tool that owns personas or leases, confirm the owner knows the session is
-   anonymous until a persona is assumed; do not create or assume one unless the owner asks
-   through its lifecycle.
+7. For an enabled tool that owns roles, confirm the owner knows the session is anonymous until a
+   role is assumed; do not create or assume one unless the owner asks through its lifecycle.
 
 Report in three parts: what changed, what was verified (with the observed results), and what is
 left. State which optional tools are enabled and which are off, which areas exist, what was
@@ -162,7 +161,7 @@ Stop without applying anything if the owner cancels, the workspace facts or sess
 resolved, a baseline check is red, or the owner asks to do something outside the workspace
 boundary. If the process is interrupted before the apply step, no file changed; say that. If it
 is interrupted after apply, report exactly what changed and what remains; do not auto-delete
-areas, records, or personas, and do not claim a clean rollback where a tool's
+areas, records, or roles, and do not claim a clean rollback where a tool's
 `Disable and roll back` describes retained data or protocol effects.
 
 Never enable an optional tool to "complete" setup, never fabricate any user record, and never

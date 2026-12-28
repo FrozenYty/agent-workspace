@@ -11,6 +11,10 @@
 > [tool output contract](../reference/output-contract.md) without changing its stream, event or
 > version rules.
 
+> Amended by [ADR 0053](0053-roles-hold-tenure-events.md): identity contributes startup 15
+> `identity brief` and no finish row; aggregate `check` at finish 10 runs `identity check`. The
+> symmetric two-phase lifecycle and admission rules are unchanged.
+
 ## Context
 
 [ADR 0049](0049-explicit-startup-order.md) made the start of a session explicit: static manifest

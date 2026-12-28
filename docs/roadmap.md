@@ -4,11 +4,54 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Current — v0.10.1
+## Current — v0.11.0
 
-v0.10.1 is the documentation self-sufficiency patch. It makes this template's current docs, output
+v0.11.0 is the identity roles-and-tenure release. It replaces the PER card plus LSE lease ledger,
+the state-owned SUC succession protocol and takeover with pure role charters, append-only tenure
+events, derived office state and read-side routing. It is a breaking identity/state change with no
+compatibility layer, converter, legacy archive or automatic record migration; old records remain
+only in git history.
+
+- **Role cards are pure charters.** `.agents/identity/roles/PER….md` has only `kind: persona`,
+  one H1, an optional italic gloss and six fixed sections (`Role`, `Owns`, `Leaves`, `Voice`,
+  `Overreach`, `Anchors`). It has no holder, state, history, generated block, link or version
+  field and never grows with tenure. Owner edits take effect immediately; there is no card hash or
+  reacceptance ritual.
+- **Tenure events are immutable and replayed.** `.agents/identity/tenures/TEN….md` holds one event
+  per record with the 13-field canonical order (`id`, `role`, `event`, `generation`, `from`,
+  `to`, `offer`, `handoff`, `written_by`, `synthesis`, `reason`, `forced`, `at`) for `assume`,
+  `offer`, `accept`, `withdraw`, `release` and `recover`. The office STM is `vacant` (initial),
+  `active` and `offered` with no terminal state; TEN ID ascending is the authoritative order, `at`
+  is display/audit/history-window data only, and effective events advance generation contiguously.
+  One role has at most one holder, one session holds at most one role, and a role has at most one
+  open offer. There is no TTL, heartbeat, automatic release or automatic takeover; `recover` is
+  the explicit forced path with a reason, `forced: true` and an owner-request boundary.
+- **Offers bind work handoffs without owning state.** An `offer` requires an HND ID written by the
+  current holder; identity validates the format, and aggregate `check` verifies the handoff exists,
+  has protocol `handoff`, and was written by the offer's holder through
+  `tools/check/checks/identity_links.py`. State keeps task and handoff only and no longer
+  registers succession.
+- **Routing and delivery are read-side.** `identity brief` is optional-tool startup step 15: a
+  holder receives the complete current charter, adoption instruction and route hints; an anonymous
+  session receives only its anonymous state, role/offer overview and no role's charter; a session
+  without a binding gets `no-session`. `identity show`, `current.md` (`Active roles` / `Open
+  offers`), `history.md` (`Tenures`) and `identity history <PER>` compose facts by PER/TEN ID.
+  AGENTS adds one generic Work rule for adopted role charters and a new pure role area description;
+  it adds no Start step. Identity has no finish row; aggregate `check` at finish 10 runs
+  `identity check`. No plugin, system-prompt hook or harness-specific injection is used; the
+  instruction-level delivery still requires a separate manual behavioral acceptance.
+- **Breaking cutover.** The [apply-update guide](how-to/apply-template-update.md) owns the
+  v0.10.1→v0.11.0 procedure: merge template files, change identity/state prefixes to `PER`/`TEN`
+  and `TSK`/`HND`, remove old identity areas and SUC records deliberately (git history preserves
+  them), author pure cards, write a first `assume` TEN and regenerate views. The public template
+  still ships identity disabled. ADR 0053 records the model and supersedes ADR 0015; related
+  accepted ADRs carry amendment banners. The `v0.10.1` and earlier tags are immutable.
+
+## Previous release — v0.10.1
+
+v0.10.1 was the documentation self-sufficiency patch. It made the template's current docs, output
 examples and release record describe the workspace only; sibling repositories own their own
-versions, releases and contracts. It changes no tool, test, record, config value, view format or
+versions, releases and contracts. It changed no tool, test, record, config value, view format or
 schema:
 
 - [AGENTS.md](../AGENTS.md) states that each repository owns its own documentation and release
@@ -19,10 +62,10 @@ schema:
   lifecycle tables, view inventory, exact outputs, commands and current version examples are no
   longer carried here.
 - the workspace roadmap records workspace-only releases; historical sibling details are removed
-  from its prose, while historical ADRs remain as history. The current-version examples move to
-  `workspace v0.10.1`.
-- docs-only: no config, record, state view, identity or memory data, cache or schema migration is
-  needed. A v0.10.0 checkout merges the template-owned files, runs the gates and copies `VERSION`
+  from its prose, while historical ADRs remain as history. The current-version examples moved to
+  `workspace v0.10.1` at that release.
+- docs-only: no config, record, state view, identity or memory data, cache or schema migration was
+  needed. A v0.10.0 checkout merged the template-owned files, ran the gates and copied `VERSION`
   (`v0.10.1`) last; the existing `v0.10.0` tag is immutable.
 
 ## Previous release — v0.10.0
@@ -77,9 +120,10 @@ view shape, phase step or record/config schema:
 ## Previous release — v0.9.0
 
 This is the historical v0.9.0 record. v0.10.0 added handoff replacement and the review clock;
-v0.10.1 makes the documentation self-contained (see Current); the generated-view tables,
-handbook routes `Page` column and view format described here remain. v0.9.0 was the generated-view
-format release. It makes record inventory and index views
+v0.10.1 made the documentation self-contained; v0.11.0 replaced the identity lease tables with
+role/offer and tenure tables (see Current). The generated-view tables, handbook routes `Page`
+column and view format described here remain. v0.9.0 was the generated-view format release. It
+makes record inventory and index views
 consistent Markdown tables and adds a `Page` column to the generated handbook routes. It changes
 no state record, identity or memory entry,
 handbook page, session registry row, config value or schema:
@@ -121,11 +165,12 @@ handbook page, session registry row, config value or schema:
 
 ## Previous release — v0.8.0
 
-This is the historical v0.8.0 record. v0.9.0 makes record inventory views tables and adds the
-handbook routes `Page` column; v0.10.0 added handoff replacement and review; v0.10.1 makes the
-documentation self-contained (see Current); the
-two-phase lifecycle, startup view and finish view described here remain. v0.8.0 was the
-two-phase lifecycle release. It added the symmetric Start/Finish boot contract, explicit
+This is the historical v0.8.0 record. v0.9.0 made record inventory views tables and added the
+handbook routes `Page` column; v0.10.0 added handoff replacement and review; v0.10.1 made the
+documentation self-contained; v0.11.0 changed identity's startup row to `identity brief` and
+removed its finish row (see Current). The two-phase lifecycle, startup view and finish view
+described here remain. v0.8.0 was the two-phase lifecycle release. It added the symmetric
+Start/Finish boot contract, explicit
 `finish_order` metadata, the generated read-only `finish` view and owner README `## Finish`
 sections; it changed no state record, handbook page, config value, cache or schema:
 
@@ -169,10 +214,11 @@ sections; it changed no state record, handbook page, config value, cache or sche
 
 ## Previous release — v0.7.0
 
-This is the historical v0.7.0 record. v0.8.0 adds the symmetric finish view, finish metadata,
-optional read-only phase steps and the AGENTS Finish step; v0.9.0 adds the generated-view
-tables; v0.10.0 added handoff replacement and review; v0.10.1 makes the documentation
-self-contained (see Current). The startup view and handbook route read described here remain.
+This is the historical v0.7.0 record. v0.8.0 added the symmetric finish view, finish metadata,
+optional read-only phase steps and the AGENTS Finish step; v0.9.0 added the generated-view
+tables; v0.10.0 added handoff replacement and review; v0.10.1 made the documentation
+self-contained; v0.11.0 changed identity's phase rows (see Current). The startup view and
+handbook route read described here remain.
 v0.7.0 was the explicit startup-order release:
 
 - static manifest commands declare `startup_order` in one global namespace including kernel
@@ -212,6 +258,10 @@ record for their detail.
   checkpoints are retired rather than left current, and a replaced head is closed through
   `handoff new --supersedes`. Add per-handoff deadlines or workstreams only when the review shows
   the need (ADR 0052 revisit conditions).
+- Keep identity's role cards pure and tenure replay deterministic: no holder, history or generated
+  block returns to a PER card; no second lease/succession ledger, takeover command, compatibility
+  reader or plugin injection is added; offers keep binding state handoffs without importing state;
+  every check finding and view must be derivable from the record tree.
 
 ## Next
 
@@ -229,6 +279,11 @@ record for their detail.
   decide whether the default `max_retries = 1`, the 360 s `total_timeout_seconds` ceiling or
   failure reporting needs tuning, whether another attempt or a fallback channel is justified,
   and whether a read-only `update plan` is justified by merge friction.
+- Run a manual behavioral acceptance of identity delivery: correct card, no card and wrong card;
+  at session start, late in a long session, after context compaction and after a role transfer.
+  Predeclare pass criteria for Voice, Owns/Leaves/Overreach decisions and boundary corrections;
+  if the correct card is not distinguishable from no card or a wrong card, treat identity delivery
+  as ceremony and revise it. This is not a CI gate (ADR 0053).
 - Specialize a second host and fix the first friction it exposes.
 - Record a live harness/model acceptance of the relay workflow using the manual evaluation
   method; it stays separate from the deterministic e2e and is not a CI gate (ADR 0033).

@@ -18,10 +18,10 @@ no area. The map lists every tool, enabled or not; `spec` lists only enabled too
 | host | required (foundation) | — | Filesystem, clock, environment, session and advisory-lock ports. | [tools/host/README.md](../../tools/host/README.md) |
 | check | required (foundation) | — | Aggregates tool checks and owns the repository contracts, including the session registry, start/finish declarations and the AGENTS boots; the green gate. | [tools/check/README.md](../../tools/check/README.md) |
 | handbook | required | `.agents/handbook/` | Owner-authored local facts, policies and files, self-registered by key; routes are read at start through `handbook routes`; empty is valid. | [tools/handbook/README.md](../../tools/handbook/README.md) |
-| state | required | `.agents/state/` | Records current work truth through task, handoff and succession protocols; generates current and history views; `state read` is startup step 10; reads the session registry for references. | [tools/state/README.md](../../tools/state/README.md) |
+| state | required | `.agents/state/` | Records current work truth through task and handoff protocols; generates current and history views; `state read` is startup step 10; reads the session registry for references. | [tools/state/README.md](../../tools/state/README.md) |
 | tmp | required | `tmp/` | Managed scratch entries and tool-owned caches/probes; never a deliverable. | [tools/tmp/README.md](../../tools/tmp/README.md) |
 | update | required | — | Reports template release status, prints a success-only cached notice as startup step 50 with silent retries bounded by one shared network deadline and downloads `from`/`to` snapshots under `tmp/cache/update/`; no protocol and no merge. | [tools/update/README.md](../../tools/update/README.md) |
-| identity | optional | `.agents/identity/` | Durable persona cards and their session lease; a session is anonymous until it assumes one; enabled adds read-only startup `identity read` (15) and finish `identity check` (30). | [tools/identity/README.md](../../tools/identity/README.md) |
+| identity | optional | `.agents/identity/` | Pure role charters and append-only tenure events; a session is anonymous until it assumes a role; enabled adds read-only startup `identity brief` (15) and no finish row; aggregate `check` runs `identity check`. | [tools/identity/README.md](../../tools/identity/README.md) |
 | memory | optional | `.agents/memory/` | Evidence-backed reusable claims with review, citations and session recall checklists; enabled adds read-only startup `memory list` (25) and finish `memory check` (20). | [tools/memory/README.md](../../tools/memory/README.md) |
 
 The Role column is a map, not a manual: the owner README and the protocol reference own the exact
@@ -61,9 +61,9 @@ inventory with no `startup`/`finish` array or order fields.
 
 Template-default workspace order: startup 10 `state read`, 20 `handbook routes`, 30 `check`, 40
 `spec`, 50 `update notice`; finish 10 `check`. Enabling identity adds read-only startup 15
-`identity read` and finish 30 `identity check`; enabling memory adds read-only startup 25
-`memory list` and finish 20 `memory check`. With both enabled: startup 10/15/20/25/30/40/50 and
-finish 10/20/30. See [architecture](architecture.md#start-and-finish-lifecycle-and-root-views),
+`identity brief` and no finish row; enabling memory adds read-only startup 25 `memory list` and
+finish 20 `memory check`. With both enabled: startup 10/15/20/25/30/40/50 and finish 10/20. See
+[architecture](architecture.md#start-and-finish-lifecycle-and-root-views),
 [lifecycle](lifecycle.md), [ADR 0049](../decisions/0049-explicit-startup-order.md) and
 [ADR 0050](../decisions/0050-two-phase-lifecycle.md).
 

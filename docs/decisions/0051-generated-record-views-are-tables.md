@@ -15,6 +15,10 @@
 > [ADR 0019](0019-handbook-is-self-registering.md) and the [tmp README](../../tools/tmp/README.md).
 > The complete current grammar is [view-format.md](../reference/view-format.md).
 
+> Amended by [ADR 0053](0053-roles-hold-tenure-events.md): identity's views are role/offer and
+> tenure tables (`Active roles`, `Open offers`, `Tenures`); the table families, cell grammar and
+> empty-view rules are unchanged.
+
 ## Context
 
 Generated views had drifted into two presentations without a rule. `tmp/index.md`, the handbook

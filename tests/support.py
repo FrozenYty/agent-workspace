@@ -265,7 +265,7 @@ def fill(path: Path, replacements: dict[str, str]) -> None:
 
 def fill_card(root: Path, identity: str) -> None:
     fill(
-        root / ".agents" / "identity" / "entries" / f"{identity}.md",
+        root / ".agents" / "identity" / "roles" / f"{identity}.md",
         {
             "<!-- fill: What this identity is responsible for. -->": "The workspace steward.",
             "<!-- fill: A decision this identity holds. -->": "the workspace records",
@@ -273,19 +273,6 @@ def fill_card(root: Path, identity: str) -> None:
             "<!-- fill: How this identity speaks and works. -->": "Direct and technical.",
             "<!-- fill: How this identity tends to overstep, and the correction. -->": "I over-tidy; stop at the boundary.",
             "<!-- fill: A first-person self-statement. -->": "I am the workspace steward.",
-        },
-    )
-
-
-def fill_succession(root: Path, succession: str) -> None:
-    fill(
-        root / ".agents" / "state" / "entries" / f"{succession}.md",
-        {
-            "<!-- fill: why this holder stops -->": "The session context is full.",
-            "<!-- fill: the identity's overall state, not a task summary -->": "The workspace is stable.",
-            "<!-- fill: the first concrete act of the successor -->": "Read the current state.",
-            "<!-- fill: known risks, traps, unverified assumptions -->": "None.",
-            "<!-- fill: what the successor can inspect -->": "State current and this relay.",
         },
     )
 
@@ -371,7 +358,9 @@ def identity_id(result: Result) -> str:
 
 
 def create_identity(root: Path, display: str = "V.E.S.T.A.") -> str:
-    enable(root, "identity")
+    config = root / "config.toml"
+    if "[tools.identity]\nenabled = false" in config.read_text(encoding="utf-8"):
+        enable(root, "identity")
     assert run_ws(root, "state", "fold", session=None).ok
     result = run_ws(root, "identity", "new", "--display", display, session=None)
     identity = identity_id(result)

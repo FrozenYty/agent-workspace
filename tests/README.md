@@ -32,8 +32,8 @@ The full parallel run takes tens of seconds on the implementation host; the base
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
 results and is useful when debugging one failure. On the implementation host the current run
-(347 passed, 1 skipped) took 33.76 s in a warm run; the coverage run took 39.80 s at
-86.06% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
+(370 passed, 1 skipped) took 38.31 s in a warm run; the coverage run took 43.54 s at
+86.22% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
 larger fixture rebuilds; a cold first run can be longer. On a 32-thread host `-n auto`
 oversubscribed and was slower; `-n 8` is the local recommendation. CI uses `-n auto` for its
 smaller runners.
@@ -142,7 +142,7 @@ representative in-process/real parity matrix (success and failure, including res
 or data, world changes are visible on the next invocation and session/env overlays do not leak.
 
 `tests/integration/kernel/test_startup.py` covers both lifecycle contracts and generated views:
-the exact workspace startup and finish checklists, enabled identity/memory phase rows,
+the exact workspace startup and finish checklists, enabled `identity brief` and memory phase rows,
 ascending numeric order from `startup_order`/`finish_order` rather than canonical tool order,
 both views and their order fields absent from `spec` and root `--help`, invalid declarations
 failing kernel discovery with exit 2 (zero, negative or boolean values, phase collisions,
@@ -165,11 +165,24 @@ document's `## Start`.
 
 Generated-view format tests cover the table grammar and its exceptions:
 `tests/integration/tools/state/test_views.py` (state table headers, order, pipe escaping and
-empty sections), `identity/test_views.py`, `memory/test_index.py` and `memory/test_rank_search_recalls.py`,
+empty sections), `identity/test_views.py` (role/offer/tenure tables, routing and empty sections),
+`memory/test_index.py` and `memory/test_rank_search_recalls.py`,
 `handbook/test_handbook.py` (index/routes tables, Page path, empty marker), `tmp/test_index.py`,
 and `tests/unit/lib/test_view_table.py` for the shared cell/row helper. They assert the
 record-index table shapes while keeping checklists and command views outside the table grammar;
 see [generated view formats](../docs/reference/view-format.md).
+
+Identity lifecycle tests in `tests/integration/tools/identity/` cover the pure charter and
+tenure-event model: `test_lifecycle.py` covers assume/offer/accept, brief routing and view
+updates; `test_recover.py` covers explicit forced recovery and offer withdrawal;
+`test_guards.py` covers the full office matrix, binding rules and generation reuse;
+`test_history.py` covers TEN-ID ordering, the local-date window, read flags and role/offer
+ordering; `test_checks.py` covers card purity, field/order/body/generation failures, duplicate
+frontmatter keys, legacy-area placement, stale views and the offer-to-handoff cross-check;
+`test_robustness.py` covers custom host session IDs, free-text frontmatter round-trips and
+concurrent `assume` serialization under the identity write lock; `test_views.py` and
+`test_errors.py` cover route/view output and malformed cards. `tests/unit/lib/test_markdown.py`
+locks duplicate-field rejection in the shared parser.
 
 Handoff lifecycle tests in `tests/integration/tools/state/test_handoff.py` cover receipt,
 retirement and the explicit `supersede` replacement path: superseding pending and acknowledged
@@ -223,7 +236,7 @@ not as a CI gate. See [ADR 0033](../docs/decisions/0033-e2e-is-a-deterministic-i
 
 The first e2e, `tests/e2e/test_full_instance_relay.py`, specializes a temporary copy with all
 remaining optional tools explicitly enabled, then relays one task across two sessions with
-independent task and handoff records, persona succession, memory search/use and a handbook policy
+independent task and handoff records, a role offer/accept tenure chain, memory search/use and a handbook policy
 page, ending in a green `check`. Handbook is required baseline and starts empty; enabling the
 remaining optional tools is a fixture choice for coverage, not the template default or a
 recommendation. It runs through the same public kernel in-process; the real entry/process

@@ -23,7 +23,7 @@ uses families A, C, D, E and F.
 | A — record inventory / index | Markdown table | One table per existing section, one row per item. Exact columns are listed below. No header-only table. Used for every record inventory and index view. |
 | C — stable append-only ledger | existing table | Exact existing lowercase headers and schema stay unchanged. Rows are appended by the owning command, never re-rendered through the inventory table grammar. |
 | D — working checklist | Markdown task list | `[ ]` / `[x]` rows owned by a session. Never a table. Only the memory recall checklist is in this family. |
-| E — instruction / command view | blocks or aligned text | `startup`, `finish`, command output (`handbook routes`, `handbook list`, `tmp list`, `memory sources`, `memory search`, `identity list`), help and `--help` keep their own block or aligned layout. Not generated files. |
+| E — instruction / command view | blocks or aligned text | `startup`, `finish`, command output (`handbook routes`, `handbook list`, `tmp list`, `memory sources`, `memory search`, `identity brief`, `identity list`, `identity show`, `identity history`), help and `--help` keep their own block or aligned layout. Not generated files. |
 | F — machine view | JSON or cache | `spec` JSON and tool caches are machine surfaces, not Markdown tables. |
 
 ### View inventory
@@ -37,11 +37,13 @@ uses families A, C, D, E and F.
 | `tmp/index.md` | A — record inventory |
 | `.agents/memory/uses.md`, `.agents/sessions.md` | C — stable ledger |
 | `.agents/memory/recalls/<session>.md` | D — working checklist |
-| `startup`, `finish`, `handbook routes`, `handbook list`, `tmp list`, `memory search`, `memory sources`, `identity list`, help | E — instruction / command view |
+| `startup`, `finish`, `handbook routes`, `handbook list`, `tmp list`, `memory search`, `memory sources`, `identity brief`, `identity list`, `identity show`, `identity history`, help | E — instruction / command view |
 | `spec` JSON, caches under `tmp/cache/` | F — machine view |
 
 `state read`, `identity read` and `memory list` print the generated Family A view unchanged;
-they add no second format.
+they add no second format. `identity brief` and `identity show` are Family E routes: `show` prints
+the current pure card for any role, while `brief` prints the card only for the session's holder;
+neither writes a view.
 
 ## Table grammar
 
@@ -67,7 +69,7 @@ A Family A table is a Markdown table with:
 
 Cell conventions inside the tables:
 
-- **IDs, keys, entry names, lease IDs and session IDs** are inline code. This covers state and
+- **IDs, keys, entry names, tenure IDs and session IDs** are inline code. This covers state and
   identity IDs, handbook page IDs and keys, memory entry names and tmp IDs. The handbook `Page`
   path is code too.
 - **Human titles** stay plain text. State titles, identity personas, handbook titles and
@@ -86,16 +88,22 @@ Cell conventions inside the tables:
 - **`.agents/state/history.md`** — same as current, with `| Status | ID | Title | Resolved |` as
   the table header. Header, window line and `## Counts` are unchanged. A history row's `Resolved`
   value is the terminal time at full RFC 3339.
-- **`.agents/identity/current.md`** — when active leases exist, `## Active leases` carries
-  `| Identity | Persona | Session | Since |`. Rows: identity code, persona plain, session code,
-  full timestamp. With no active leases the section is omitted and no table exists. `## Counts`
-  bullets are unchanged.
-- **`.agents/identity/history.md`** — when visible transfers exist, `## Leases` carries
-  `| Type | Lease | Identity | From → To | At |`. Rows: type plain (`assume`, `release`,
-  `takeover`, …), lease ID code, persona plain, transition, full timestamp. A transition joins
-  the two endpoints with ` → `: each session endpoint is in backticks, while `dormant` and `?`
-  stay plain. With no visible transfers the section is omitted and no table exists. Header,
-  window line and `## Counts` are unchanged.
+- **`.agents/identity/current.md`** — `## Active roles` appears when at least one role has a
+  holder (active or offered) and carries `| Role | Persona | Holder | Tenure | Since |`. Rows:
+  role code, persona plain, holder session code, effective tenure code, full timestamp; rows are
+  role ID ascending. `## Open offers` appears when at least one offer is open and carries
+  `| Role | Persona | From | Handoff | Offered |`. Rows: role code, persona plain, current holder
+  session code, handoff code, full timestamp; rows are role ID ascending. An empty section is
+  omitted and no header-only table exists. `## Counts` keeps `Roles`, `Active`, `Open offers` and
+  `Vacant` bullets.
+- **`.agents/identity/history.md`** — `## Tenures` appears when at least one event is inside the
+  window and carries `| Event | Tenure | Role | Persona | From → To | At |`. Rows: event plain,
+  tenure ID code, role code, persona plain, transition, full timestamp; all stored events in the
+  window, including open offers, sorted by TEN ID ascending. A transition joins the two endpoints
+  with ` → `: each session endpoint is in backticks, while `vacant` and `—` stay plain. With no
+  visible events the section is omitted and no table exists. The header, window line and
+  `## Counts` (`Assumes`, `Offers`, `Accepts`, `Withdrawals`, `Releases`, `Recoveries`) are
+  unchanged.
 - **`.agents/memory/index.md`** — generated header and kind legend unchanged. When active
   entries exist, `| Entry | Kinds |`; rows: entry name code, kinds plain and comma-separated in
   kind order (for example `warning, concept`). With no active entries no table is written
@@ -127,7 +135,8 @@ Cell conventions inside the tables:
 | View | Empty section or view |
 |---|---|
 | `state/current.md`, `state/history.md` | omit the section; no table when no rows |
-| `identity/current.md`, `identity/history.md` | omit `## Active leases` / `## Leases`; no table |
+| `identity/current.md` | omit empty `## Active roles` / `## Open offers`; no table |
+| `identity/history.md` | omit empty `## Tenures`; no table |
 | `memory/index.md`, `memory/retired.md` | no table; generated header and legend only |
 | `handbook/index.md` | `- none yet` under an empty `## Active` / `## Archived` |
 | `handbook/routes.md` | `- none yet` after the preamble; no table header |

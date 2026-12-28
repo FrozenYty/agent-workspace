@@ -167,9 +167,10 @@ finish_order = 10       # optional positive integer; independent finish namespac
   STM.
 - Current workspace orders: default template startup 10 `state read`, 20 `handbook routes`, 30
   `check`, 40 kernel `spec`, 50 `update notice`; default finish 10 `check`. Enabling identity
-  adds read-only startup 15 `identity read` and finish 30 `identity check`; enabling memory adds
-  read-only startup 25 `memory list` and finish 20 `memory check`. With both enabled, startup is
-  10/15/20/25/30/40/50 and finish is 10/20/30. Disabled optional tools contribute no rows. The
+  adds read-only startup 15 `identity brief` and no finish row; aggregate `check` at finish 10
+  runs `identity check`. Enabling memory adds read-only startup 25 `memory list` and finish 20
+  `memory check`. With both enabled, startup is 10/15/20/25/30/40/50 and finish is 10/20.
+  Disabled optional tools contribute no rows. The
   `host` and `tmp` tools have no phase command. The
   [lifecycle reference](../docs/reference/lifecycle.md) is the full map.
 - Every tool declaring a startup command must have a `## Start` section in its owner README, and
@@ -186,8 +187,9 @@ finish_order = 10       # optional positive integer; independent finish namespac
   pytest, skill `Done when`, status and three-part report rules.
 - Optional tools follow the [optional-tool policy](../docs/reference/optional-tools.md): a phase
   step may be added only when read-only (optional startup and all finish steps), the owner
-  `Enablement` `Effects` and `Verify` name the rows, and disabling removes them. Search, use,
-  write, assume, release and takeover are never phase steps.
+  `Enablement` `Effects` and `Verify` name the rows, and disabling removes them. Searching, using,
+  writing, assuming, offering, accepting, withdrawing, releasing and recovering a role are never
+  phase steps.
 - TOML field order is not normative. A new field sits near its command flags where the owner
   reads it best; only semantic arrays/tables and config order are authoritative. `[tools.update]`
   keeps its locked field order ([ADR 0048](../docs/decisions/0048-bound-update-retries-with-an-invocation-deadline.md));
@@ -202,7 +204,7 @@ finish_order = 10       # optional positive integer; independent finish namespac
 The root `VERSION` file is the only local version record (ADR 0041). `python tools/tools.py
 --version`, `python tools/tools.py version` and `spec.version` read that root file through the
 pure `lib.root_version(path)` helper and report the `v`-prefixed tag spelling: `workspace
-v0.10.1`, and `spec.version` `"v0.10.1"`, for `VERSION` `v0.10.1`. `update status` reads the same
+v0.11.0`, and `spec.version` `"v0.11.0"`, for `VERSION` `v0.11.0`. `update status` reads the same
 file and keeps the same `v` prefix. No code constant or second version file is maintained; a
 missing or invalid `VERSION` is a usage error on these surfaces. The display rule is
 [ADR 0047](../docs/decisions/0047-adopt-a-tool-output-contract.md), which amends
@@ -325,8 +327,8 @@ Every CLI line a tool or check prints follows the [tool output contract](../docs
   existing headers, and command output keeps its own layout. Cell escaping is shared through
   `lib.table_cell` (plain text), `lib.table_markup` (preformatted inline Markdown cells) and
   `lib.table_row`.
-- Version surfaces use the release tag with its `v` prefix (`workspace v0.10.1`,
-  `spec.version` `"v0.10.1"`).
+- Version surfaces use the release tag with its `v` prefix (`workspace v0.11.0`,
+  `spec.version` `"v0.11.0"`).
 
 `check` and `<tool> check` findings are stdout with exit 1; `update notice` reports a failed
 check on stderr with exit 2 and stays silent (exit 0) when `notice = false`. Failed network git

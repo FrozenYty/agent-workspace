@@ -1,8 +1,9 @@
 # State protocol standard
 
 State is the workspace's first protocol surface (the multi-protocol one). It owns
-the command namespace, the session table, the generated views and the protocols
-that define record types. A tool that uses a state protocol is a client, not a
+the command namespace, the generated views and the protocols that define record
+types; it reads the check-owned session registry for `session` references but does
+not own that registry. A tool that uses a state protocol is a client, not a
 provider. The general protocol contract (tool posture, manifest/STM pairing,
 single vs multi surfaces, rule IDs) lives in [protocol.md](protocol.md); this page
 owns the state-specific rules.
@@ -140,10 +141,10 @@ grammar is [view-format.md](view-format.md).
 `time` is rendered with `lib.view_stamp` or `lib.view_id_stamp`: RFC 3339 with the
 host offset, seconds present (see [time](time.md)). For `history` it is the
 record's terminal time; for `current` it is the protocol's display time, named in
-its README (ID time for open tasks and current handoffs/successions; the latest
+its README (ID time for open tasks and current handoffs; the latest
 relevant event time for claimed/waiting tasks). `title` may fall back to the id. A protocol that
 gives a record its own H1 uses it as the title, without a protocol prefix such as
-`Handoff — ` or `Succession — `. Only a record without its own title uses its
+`Handoff — `. Only a record without its own title uses its
 subject. `status` is a display label chosen by the protocol; the lifecycle state
 is separate. A history item should use its terminal state as the label; a current
 item may use a derived label such as `claimed` or `waiting`.
@@ -176,8 +177,8 @@ history order. The engine only executes that order within the section.
 The shared sorting philosophy is **attention first, age second for current; time
 forward for history**:
 
-1. **Needs a first hand** — no one has taken the next action yet: `open` tasks,
-   `pending` handoffs, `offered` successions.
+1. **Needs a first hand** — no one has taken the next action yet: `open` tasks and `pending`
+   handoffs.
 2. **Blocked** — someone holds it, but it cannot progress: `waiting` tasks.
 3. **In hand or received** — someone is progressing normally, or the item has
    already been received: `claimed` tasks, `acknowledged` handoffs.

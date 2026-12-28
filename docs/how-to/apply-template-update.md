@@ -90,6 +90,76 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.10.1 to v0.11.0
+
+v0.11.0 is the identity roles-and-tenure release. It replaces the lease ledger and state-owned
+succession protocol with pure role charters (`PER…` cards under `.agents/identity/roles/`),
+append-only tenure events (`TEN…` under `.agents/identity/tenures/`) and read-side routing.
+`identity brief` becomes startup step 15; identity has no finish row; aggregate `check` still
+runs `identity check` and gains the offer-to-handoff cross-check. State keeps only task and
+handoff. This is a breaking model change with **no compatibility layer, converter, legacy archive
+or automatic record migration**: old LSE/SUC records are not read or carried forward, and only
+git history preserves them.
+
+1. **Merge the template-owned changes.** Take the `to/` versions of the template-owned changes in
+   `tools/`, `tests/`, `docs/`, `.agents/skills/` (including `identity-lifecycle`,
+   `session-lifecycle` and `state-transition-matrix`), `.agents/state/README.md`, `AGENTS.md`,
+   `README.md` and other changed root template files, including the new role/tenure protocol and
+   STM, the removed state succession protocol, `tools/check/checks/identity_links.py`, the updated
+   lifecycle/view formats and [ADR 0053](../decisions/0053-roles-hold-tenure-events.md). Keep
+   local `config.toml` (merge it in step 2), state task/handoff records, handbook pages, memory
+   data, session registry and caches. Do not copy a template area over local records.
+2. **Merge `config.toml` by hand.** Remove `SUC` from `[ids.prefixes.state]`, replace `LSE` with
+   `TEN` under `[ids.prefixes.identity]`, and keep every local host, optional-tool and update
+   setting:
+
+   ```toml
+   [ids.prefixes.state]
+   TSK = "task"
+   HND = "handoff"
+
+   [ids.prefixes.identity]
+   PER = "persona"
+   TEN = "tenure"
+   ```
+
+   Keep `[tools.identity]` as the owner configured it (`enabled` and `history_days`). Identity no
+   longer registers the state succession protocol, so enabling or disabling it requires no
+   `state fold`/`state check` for a protocol change.
+3. **Cut over old identity/SUC data deliberately.** Old `.agents/identity/entries/`, `leases/`
+   and old `current.md`/`history.md` are not valid in the new model; old `SUC…` records under
+   `.agents/state/entries/` name a protocol that no longer exists. Deleting and rebuilding these
+   records requires **explicit owner approval** in addition to the update request; do not infer
+   that approval from this guide or from the design decision:
+   - Before deleting anything, ensure any records that matter as audit evidence are committed in
+     git; there is no legacy directory or converter.
+   - After approval, delete the old identity area contents (`entries/`, `leases/`, old
+     `current.md`/`history.md`) and every `.agents/state/entries/SUC…md` record. Keep task and
+     handoff records; triage any prose or links that referred to a succession so the surviving
+     records still make sense.
+   - If identity is enabled (or the owner explicitly chooses to enable it), author each role to
+     keep as a pure `.agents/identity/roles/PER….md` charter. You may keep an existing PER ID for
+     continuity; the card has no holder, state, tenure history or generated block. Create new
+     roles with `identity new --display "…"` only when the owner asks for a new role, following the
+     identity-lifecycle skill and its card reference. With the intended holder's session binding
+     set, run `identity assume <PER>` to write the first `assume` TEN at generation 1 with
+     `from: null` (or leave the role vacant); old lease history is not converted into fabricated
+     tenure events. Run `identity fold` to create the new `current.md` and `history.md`.
+     If identity remains disabled, do not author roles and do not run identity commands.
+   - Run `state fold` to refresh state views without successions.
+4. **Verify the cutover.** Run `state check` and `check`; both must exit 0. If identity is
+   enabled, also run `identity check` and expect 0: `startup` must show `identity brief` at 15,
+   `finish` must have no identity row, a holder's brief must print the full charter and adoption
+   instruction, and an anonymous session must see no other role's charter. If identity remains
+   disabled, `startup` has no identity row and identity commands are unavailable; do not list them
+   as required gates. In all cases, no `entries/`, `leases/` or `SUC…` files remain. This release
+   changes tool code and tests: run the full parallel suite on the merged checkout before
+   declaring the update complete: `python -B -m pytest -q -n 8`.
+5. **Update the version last.** Copy `to/VERSION` (`v0.11.0`) only after the cutover and gates
+   pass; `--version` and `spec.version` then report `workspace v0.11.0`. Do not bump `VERSION`
+   over a half-migrated tree; if the cutover is not complete, stay on the old checkout or finish
+   the deliberate cutover before bumping. Existing tags, including `v0.10.1`, stay immutable.
+
 ## Migrate v0.10.0 to v0.10.1
 
 v0.10.1 is the documentation self-sufficiency patch. It makes workspace current docs, output
@@ -319,7 +389,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.10.1/from tmp/cache/update/v0.10.1/to
+   git diff --no-index tmp/cache/update/v0.11.0/from tmp/cache/update/v0.11.0/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -355,7 +425,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.10.1/to/VERSION VERSION
+   cp tmp/cache/update/v0.11.0/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -365,7 +435,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.10.1 — <change>
+   sync: agent-workspace@v0.11.0 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if

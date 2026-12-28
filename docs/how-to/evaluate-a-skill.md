@@ -126,7 +126,7 @@ capability that goes unused in one run is a selection result, not an absent capa
   before and after and rebuild if it changed. An execution case gets its own fresh copy.
 - Start each run in a fresh harness session. Do not reuse one long session across the three runs.
 - Seed only the data the case needs. A memory case may seed one verified entry; an identity case may
-  seed one dormant persona.
+  seed one vacant role.
 - Run `python tools/tools.py check` on the fixture before prompting. Run `python tools/tools.py spec` and record the
   capability state. A fixture that already fails `check` cannot attribute a failure to the skill.
 - Export the variable named by `[host].session_env`; record the actual value if it is not secret.

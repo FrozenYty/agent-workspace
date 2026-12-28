@@ -5,6 +5,10 @@
 - **Supersedes:** —
 - **Superseded by:** —
 
+> Amended by [ADR 0053](0053-roles-hold-tenure-events.md): state protocols are `task` and
+> `handoff` only; identity owns its `tenure` protocol. The rule that each protocol directory owns
+> its semantics remains.
+
 ## Context
 
 The state engine already discovers protocols and never names `task`, `handoff` or

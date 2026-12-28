@@ -12,8 +12,8 @@ when validating `session` fields. It is not owned by the state area.
 ```text
 .agents/state/
   entries/        one file per record; the frontmatter names its protocol
-  current.md      generated: unfinished tasks, pending or acknowledged handoffs, offered successions
-  history.md      generated: terminal tasks, retired handoffs, accepted or withdrawn successions
+  current.md      generated: unfinished tasks and pending or acknowledged handoffs
+  history.md      generated: terminal tasks and retired handoffs
   README.md       this page
 ```
 
@@ -28,8 +28,9 @@ when validating `session` fields. It is not owned by the state area.
 `.agents/sessions.md` is the workspace-wide session registry, outside this area. The check tool
 owns its contract. It is append-only: one row per session on its first `requires_session` command,
 columns `session` and `first_seen`. A session id is the host's authoritative value, used verbatim.
-There is no assistant column: persona selection is a lease held by the conversation, not workspace
-state. The kernel writes it; check validates it; state reads it only for `session` references.
+There is no assistant column: role selection is held by the conversation and recorded by identity
+tenure events, not workspace state. The kernel writes the registry; check validates it; state reads
+it only for `session` references.
 
 ## Views
 
@@ -37,7 +38,8 @@ state. The kernel writes it; check validates it; state reads it only for `sessio
 their manifests; each protocol decides which of its records appear and in what order. Views carry
 a generation marker and are never hand-edited.
 
-Every item is one index line: `- [status] ID — title · <RFC 3339 time>`. The record owns the
+Every item appears once in its protocol's table under the exact columns in
+[`docs/reference/view-format.md`](../../docs/reference/view-format.md). The record owns the
 details. `current` orders by the shared attention-first philosophy and `history` by
 `resolved_at` forward; see [`docs/reference/state-protocol.md`](../../docs/reference/state-protocol.md#view-owned-order).
 

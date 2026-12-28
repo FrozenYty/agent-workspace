@@ -8,9 +8,9 @@ from pathlib import Path
 import lib
 
 ID_RE = re.compile(r"^(?P<prefix>[A-Z]{3})(?P<stamp>\d{8}T\d{6}Z)(?P<suffix>[0-9A-Z]{4})$")
-LEASE_RE = re.compile(r"^LSE\d{8}T\d{6}Z[0-9A-Z]{4}$")
-SESSION_RE = re.compile(r"^session-[A-Za-z0-9][A-Za-z0-9._-]*$")
-SUC_RE = re.compile(r"^SUC\d{8}T\d{6}Z[0-9A-Z]{4}$")
+ROLE_RE = re.compile(r"^PER\d{8}T\d{6}Z[0-9A-Z]{4}$")
+TENURE_RE = re.compile(r"^TEN\d{8}T\d{6}Z[0-9A-Z]{4}$")
+HANDOFF_RE = re.compile(r"^HND\d{8}T\d{6}Z[0-9A-Z]{4}$")
 FILL = "<!-- fill:"
 
 
@@ -18,12 +18,12 @@ def identity_dir(ctx) -> Path:
     return ctx.root / ".agents" / "identity"
 
 
-def entries_dir(ctx) -> Path:
-    return identity_dir(ctx) / "entries"
+def roles_dir(ctx) -> Path:
+    return identity_dir(ctx) / "roles"
 
 
-def leases_dir(ctx) -> Path:
-    return identity_dir(ctx) / "leases"
+def tenures_dir(ctx) -> Path:
+    return identity_dir(ctx) / "tenures"
 
 
 def current_view(ctx) -> Path:

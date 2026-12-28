@@ -27,15 +27,18 @@ description of it, including this page, and **done means a check that can fail**
 - Follow the [tool output contract](docs/reference/output-contract.md): stdout is the answer,
   stderr is why there is no answer; exit 1 is a negative verdict, exit 2 means the command could
   not produce a result and exit 3 is a refusal. Read results and findings from stdout; report
-  version surfaces with the `v`-prefixed release tag (`workspace v0.10.1`). When you change CLI
+  version surfaces with the `v`-prefixed release tag (`workspace v0.11.0`). When you change CLI
   output, update its exact-output test and owner README/example in the same change. Generated
   views follow the [view format](docs/reference/view-format.md): record inventories are tables;
   checklists, stable ledgers and command output keep their own layouts.
 - Before using an area, read its owning tool's README, any `## Start` section, any `## Finish`
   section that closes work in it, and the views it generates; `docs/reference/roles.md` and the
   table below map owners to areas. Optional tools may be disabled; do not assume one is present,
-  and do not create its area or a substitute. When a tool owns personas or leases, read its
-  current view before assuming, releasing or taking over; a lease is not a knowledge store.
+  and do not create its area or a substitute. When an enabled tool owns roles, read its current
+  view before assuming, transferring, releasing or recovering a role; a role is a stewardship
+  charter, not tool permission. If it reports that this session holds a role, load that role's
+  current charter and let its Voice, Owns, Leaves, Overreach and Anchors shape how you act; an
+  anonymous session never claims a role.
 - Before changing host configuration, read `docs/reference/host-facts.md`; before making a new
   instance, read `docs/how-to/specialize.md`. A template update is an explicit, Agent-owned
   procedure in [apply a template update](docs/how-to/apply-template-update.md); `update status` is
@@ -82,7 +85,7 @@ canonical order ([ADR 0049](docs/decisions/0049-explicit-startup-order.md),
 | `.agents/handbook/` | user-owned current local facts, policies and files; pages self-register by key; routes are read at Start via `handbook routes`; empty is valid | required |
 | `.agents/state/` | current work truth and its generated views | required |
 | `tmp/` | managed disposable work: `scratch/` entries via `tmp scratch new` and tool-owned caches/probes under `cache/<tool>/`; root holds only `index.md` and kind dirs | required |
-| `.agents/identity/` | durable persona cards and their session lease; anonymous until assumed; not a knowledge store | optional |
+| `.agents/identity/` | role cards (pure charters) and tenure events; anonymous until bound; not a knowledge store | optional |
 | `.agents/memory/` | evidence-backed reusable claims with review | optional |
 | `.agents/skills/` | one self-contained method per directory | always |
 | `docs/` | design explanation, reference, how-to and decisions | always |

@@ -1,65 +1,140 @@
 ---
 name: identity-lifecycle
-description: "Optional capability. Check, create, assume, hold, release, or take over a durable persona lease."
+description: "Optional capability. Adopt, hold, offer, accept, withdraw, release or recover a durable role under identity tenure."
 ---
 
 # Identity lifecycle
 
-An identity is a durable actor with a persona card and a lease held by one session. This method keeps that actor continuous without inventing a persona or silently taking one from another session.
+An identity is a durable role charter plus append-only tenure events. The current holder is
+derived from those events, not stored in the card. This method creates and transfers a role
+without inventing a persona, silently taking a role from another session, or letting a role card
+grow into a history log.
 
 ## When to use
 
-- The optional identity tool is enabled and a session must act under a named, durable persona.
-- A persona is being handed from one session to another.
-- A lease must be released with a succession record.
-- A stale or conflicting lease must be understood before taking over.
+- The optional identity tool is enabled and the owner asks to create or edit a role charter,
+  assume a vacant role, offer or accept a role transfer, withdraw an offer, release a role or
+  recover a role.
+- A session needs to interpret its `identity brief` or hand a role to another session.
+- A role's holder is gone or uncooperative and the owner explicitly asks for a forced recovery.
 
 ## When not to use
 
-- The optional identity tool is disabled: stay anonymous.
-- A one-off role-play request needs no durable actor.
-- The work is a task, a memory claim, or a state record; identity is none of those.
-- No persona exists and the user has not asked to create one.
+- The optional identity tool is disabled: stay anonymous and do not create `.agents/identity/`.
+- A one-off role-play request needs no durable role.
+- The work is a task, a handoff, a memory claim or a handbook page; identity owns none of those.
+- No role exists and the owner has not asked to create one; an anonymous session is valid.
+- The owner has not asked to change a role charter or a tenure record. Do not infer consent from
+  a task, a skill match or a previous session.
 
 ## Before you start
 
-- Run `python tools/tools.py spec` and confirm the optional `identity` tool is enabled. If it is absent, stop; do not create `.agents/identity/` by hand.
-- Read `python tools/tools.py identity read current` before deciding anything.
-- If no identity exists, an anonymous session is valid. Do not invent a persona.
-- Read `references/card.md` before creating or editing a persona card.
+- Run `python tools/tools.py spec` and confirm the optional `identity` tool is enabled. If it is
+  absent, stop; do not create the area by hand.
+- Run `python tools/tools.py identity brief` and read it. A holder gets the role charter and
+  adoption instruction; an anonymous session gets `roles: N` and only current holders/open offers,
+  never another role's charter. Run `python tools/tools.py identity read current` and
+  `identity list` when you need the current office view or must find a vacant role, which the
+  anonymous brief does not list. Identify whether the role is vacant, held by this session,
+  offered, or held by another session before choosing an action.
+- Read `references/card.md` before creating or editing a role card, and read
+  `tools/identity/README.md` for the record, view and command contract.
+- For an offer, create and fill the work handoff first as the current holder, following the
+  `session-lifecycle` skill and the state handoff protocol. An offer without a handoff written by
+  that holder fails aggregate `check`.
+- Recover needs an explicit owner request; the owner's authorization is a process fact, not
+  something the filesystem or a check can authenticate.
 
 ## Method
 
-1. Decide whether the work needs a durable actor. If it does not, remain anonymous and stop here.
-2. Read the current leases and the persona cards. Identify whether the target identity is dormant, held by this session, or held by another session.
-3. Create a persona only from an explicit user intent. `python tools/tools.py identity new --display "…"` creates the skeleton; fill it using `references/card.md`, then run `python tools/tools.py identity check`.
-4. Assume a dormant identity with `python tools/tools.py identity assume <ID>`. Then read the current view and confirm that this session is the holder.
-5. Hold at most one identity per session. Do not assume a second one, and do not imply an identity this session does not hold.
-6. Take over only when the user has asked for it and the reason is real. `python tools/tools.py identity takeover <ID> --reason "…"` records the reason; never make a silent takeover.
-7. Release with a succession. Create `python tools/tools.py state succession new --identity <ID> --title "…"`, fill the succession, then `python tools/tools.py identity release <ID> --succession <SUC>`.
-8. A successor accepts the succession with `python tools/tools.py state succession accept <SUC> --synthesis "…"`, then assumes the same identity with `python tools/tools.py identity assume <ID> --succession <SUC>`.
-9. Regenerate and verify with `python tools/tools.py identity fold`, `python tools/tools.py identity check`, and `python tools/tools.py identity read current`.
+1. Decide whether the work needs a durable role. If it does not, remain anonymous and stop here.
+2. Read the brief and current view. Choose only the transition the role state allows: `assume`
+   from vacant, `offer`/`release`/`recover` from active without an open offer, and
+   `accept`/`withdraw` from offered. Never force a role into an impossible transition.
+3. Create a role only from an explicit owner request. `python tools/tools.py identity new
+   --display "…"` writes a vacant PER skeleton; fill its six sections using
+   `references/card.md`, then run `python tools/tools.py identity check`. Creating a role creates
+   no tenure event and makes no session its holder.
+4. Edit a role card only when the owner asks. The owner defines the charter; edits take effect on
+   the next `identity brief`, with git as the content history. Do not add a holder, state,
+   tenure log, link or generated block to the card.
+5. Assume a vacant role with `python tools/tools.py identity assume <PER>`. Then run
+   `identity brief` and confirm this session is the holder. Adopt the charter it prints: let
+   Voice, Owns, Leaves, Overreach and Anchors shape how you act and decide. A role is not tool
+   permission.
+6. Hold at most one role per session. Do not assume, accept or recover a second role. Re-run
+   `identity brief` after context compaction or a long gap; do not carry a remembered charter
+   when the file can be read again.
+7. To transfer, act as the current holder. Write or refresh the handoff, fill it, then run
+   `python tools/tools.py identity offer <PER> --handoff <HND>`. This opens one offer and does not
+   change the holder. Tell the successor to read the handoff and the offer.
+8. The successor must be an unbound session other than the holder. It reads the handoff and then
+   accepts with `python tools/tools.py identity accept <PER> --synthesis "…"`, restating the
+   charter and the handoff in its own words. The offer closes and the successor becomes the sole
+   holder; the old holder is anonymous. Both sessions run `identity brief` to confirm the route.
+9. The current holder may withdraw an open offer with
+   `python tools/tools.py identity withdraw <PER> --reason "…"`; the holder stays. The current
+   holder may release an active role with no open offer using
+   `python tools/tools.py identity release <PER> --reason "…"`; the role becomes vacant. Close or
+   withdraw an offer before release.
+10. Use `python tools/tools.py identity recover <PER> --reason "…"` only when the owner explicitly
+    asks, the role has a holder, there is no open offer, and this session is an unbound non-holder.
+    It replaces the holder in one forced event with a recorded reason. Never call it a normal
+    transfer, never omit the reason, and never use it while an offer is open.
+11. Regenerate and verify with `python tools/tools.py identity fold`,
+    `python tools/tools.py identity check`, `python tools/tools.py identity read current` and
+    `python tools/tools.py identity brief`. If a state handoff was involved, also run
+    `python tools/tools.py state check` and `python tools/tools.py check`. Do not hand-edit the
+    generated views.
 
 ## Done when
 
-- `python tools/tools.py identity read current` shows this session as the holder, or explicitly shows that the session is anonymous.
-- `python tools/tools.py identity check` exits 0.
-- No session holds more than one lease, and no identity has two active holders.
-- A release has a succession ID; a takeover has a reason.
-- The persona card follows `references/card.md` and passes the identity check.
+- `python tools/tools.py identity brief` shows this session as the holder with the current role's
+  complete charter and adoption instruction, or explicitly shows it as anonymous/no-session.
+- If this session is the holder, the current charter has been read and adopted; Voice, Owns,
+  Leaves, Overreach and Anchors are reflected in the work and scope, and the role is treated as
+  stewardship, not permission.
+- `python tools/tools.py identity check` exits 0, and aggregate `python tools/tools.py check` exits
+  0 on the final tree.
+- The office invariants hold: one holder per role, one role per session, at most one open offer;
+  every offer references an existing handoff written by the offering holder; accepted offers
+  carry a non-empty synthesis; withdraw/release/recover carry a non-empty reason; recover is
+  forced and explicitly owner-requested.
+- New or changed records are in `roles/` and `tenures/` only; the role card has no holder, state,
+  history or generated content; the views match a fresh fold.
 
 ## Failure modes
 
-- The identity tool is absent → stop; do not create the area or claim a persona.
-- Another session holds the target identity → do not release or take it silently; report the overlap and ask for the takeover decision.
-- A release has no succession → stop; the release command must not be forced.
-- A takeover has no reason → stop; a takeover without a recorded reason is a silent theft.
-- The card is malformed → fix the card and run `python tools/tools.py identity check` before assuming.
-- The session is anonymous → do not speak as a persona or write persona-shaped claims.
+- The identity tool is absent → stop; do not create the area and do not claim a role.
+- Another session holds the target role → do not assume, accept or recover silently; report the
+  overlap and ask the owner whether to open an offer or request a recovery.
+- The role is vacant → do not offer, accept, withdraw, release or recover; use `assume` if the
+  owner wants this session to take it.
+- The role already has an open offer → do not offer, release or recover; finish with `accept` or
+  `withdraw` first.
+- This session already holds a role → do not assume, accept or recover another; one session holds
+  at most one role.
+- No open offer → `accept` and `withdraw` must refuse; do not invent an offer record.
+- The offer has no handoff or the handoff was written by another session → fix the handoff with the
+  current holder before relying on the offer; aggregate `check` must pass.
+- A required synthesis or reason is missing → stop and ask; never bypass the command or hand-write
+  a TEN record.
+- The card is malformed → fix it with `references/card.md` and run `identity check` before assuming;
+  do not weaken the check.
+- The session is anonymous → do not speak as a role, claim a holder, or write persona-shaped
+  claims. A one-off voice is not a durable role.
+- Legacy identity records appear → do not convert, import or archive them under the new area;
+  report the check problem and ask the owner. This model has no compatibility path.
 
 ## Example
 
-A new session needs the workspace steward identity. It reads the current view, finds the identity dormant, and creates no new persona. It fills the existing card if needed, assumes the lease, and confirms the current view. At the end, it creates a succession, fills it, releases the lease, and the next session accepts the same succession before assuming.
+A new session needs the workspace steward role. It runs `identity brief`, sees `state: anonymous`,
+then uses `identity read current` or `identity list` to find the vacant role. It reads the existing
+card if present (creating it only if the owner asks) and runs `identity assume`; its next brief
+prints the full charter and adoption instruction. At the end it writes and fills a handoff as
+holder, offers the role with `identity offer`, and stops claiming the role. The next session is
+anonymous, sees the listed offer and reads the handoff, accepts with a synthesis, and its brief now
+shows the full charter and the current handoff. The old holder's brief now shows anonymous.
 
 ## Resources
 

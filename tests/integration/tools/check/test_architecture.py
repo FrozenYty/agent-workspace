@@ -291,7 +291,13 @@ def test_optional_enablement_contract_pairs_config_header_and_flag(workspace):
 
 def test_optional_enablement_contract_requires_disable_flag(workspace):
     path = workspace / IDENTITY
-    text = path.read_text(encoding="utf-8").replace("  enabled = false", "  enabled = true", 1)
+    text = path.read_text(encoding="utf-8")
+    head, tail = text.split("### Disable and roll back", 1)
+    assert "[tools.identity]\nenabled = false\n" in tail
+    tail = tail.replace(
+        "[tools.identity]\nenabled = false\n", "[tools.identity]\nenabled = true\n", 1
+    )
+    text = head + "### Disable and roll back" + tail
     path.write_text(text, encoding="utf-8")
 
     result = _check(workspace)
@@ -307,8 +313,9 @@ def test_optional_enablement_contract_pairs_disable_header_and_flag(workspace):
     path = workspace / IDENTITY
     text = path.read_text(encoding="utf-8")
     head, tail = text.split("### Disable and roll back", 1)
+    assert "[tools.identity]\nenabled = false" in tail
     tail = tail.replace(
-        "  [tools.identity]\n  enabled = false", "  [tools.other]\n  enabled = false", 1
+        "[tools.identity]\nenabled = false", "[tools.other]\nenabled = false", 1
     )
     path.write_text(head + "### Disable and roll back" + tail, encoding="utf-8")
 
@@ -592,7 +599,7 @@ def test_startup_1_rejects_optional_startup_mutation(workspace):
     )
     problems = _startup_problems(workspace)
     assert any(
-        "STARTUP-1" in problem and "startup_order command read must not mutate" in problem
+        "STARTUP-1" in problem and "startup_order command brief must not mutate" in problem
         for problem in problems
     )
 

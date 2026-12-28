@@ -8,6 +8,9 @@
 > Fixture amended by [ADR 0043](0043-handbook-is-required-and-its-routes-are-read-before-work.md):
 > handbook is required baseline and the relay enables only identity and memory as optional tools.
 
+> Fixture amended by [ADR 0053](0053-roles-hold-tenure-events.md): the relay offers a role against
+> a written handoff and accepts it with a synthesis; state has no succession protocol.
+
 ## Context
 
 The reference suite has unit tests, integration tests, and optional-combination workflows, all

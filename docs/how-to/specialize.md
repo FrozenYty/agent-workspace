@@ -19,7 +19,7 @@ To take a change that is true for every instance back to the template, see
 - Know which harness will provide the session environment variable.
 - Do not install `tests/requirements.txt`: the behavior suite belongs to maintainers, not to a
   configured workspace.
-- Do not create records, personas, pages or entries to "test" the setup. Read-only verification
+- Do not create records, roles, tenure events, pages or entries to "test" the setup. Read-only verification
   is enough; an empty state and an absent or zero-page handbook are valid.
 
 ## Choose the workspace facts
@@ -82,10 +82,10 @@ is no use-case criterion, no required rationale and no assistant-side selection:
   indexes and checks, plus its `Verify` and `Disable and roll back` sections. Areas and views are
   created by those owning commands, not by editing `config.toml`.
 - Enabling does not create user records. Empty generated areas/views are allowed.
-- Disabling is not deletion. Disabling a tool removes its commands and protocol registration;
-  authored data remains unless the owner deliberately removes it. Some tools have cross-tool
-  records that make a simple disable unsafe; follow their `Disable and roll back` instructions
-  rather than assuming a clean rollback to the template.
+- Disabling is not deletion. Disabling a tool removes its commands and any protocol registration
+  it owns; authored data remains unless the owner deliberately removes it. If a future tool
+  registers protocols or records in another tool, a simple disable can be unsafe; follow its
+  `Disable and roll back` instructions rather than assuming a clean rollback to the template.
 
 Handbook is not in this optional set. It is required and always available; it has no
 `[tools.handbook]` enablement block. Its content is owner-authored: starting with no area or zero

@@ -35,7 +35,7 @@ A session is temporary; the workspace persists. This method keeps one session's 
 3. Put disposable working material under `tmp/` and give it a one-line purpose. Do not park project files at the repository root.
 4. Make the smallest durable change that answers the unit of work. Record what is true now in state; record only a proven, reusable conclusion in memory.
 5. Run the finish view `python tools/tools.py finish` after the change and carry out its steps in ascending order. Its order-10 `check` must exit 0; if a step or later write changes the tree, rerun `finish` before stopping. If check fails, fix the source or the owning generated view; never edit a generated view to silence the check.
-6. Before stopping, write a hand-off that answers four questions: what is true now, what to do first, what was tried and failed, and what will bite. A hand-off is independent of tasks: do not create or hold a task to write one. Acknowledge a current hand-off you relied on. Retire one that has no successor action or that you absorb, with a reason; when a fresh checkpoint replaces current handoffs, write it with `handoff new --title … --supersedes HND…` so the replaced records are closed by a `supersede` event. Leave a current hand-off pending only when a successor has a real next action; the handoff protocol's review clock (`handoff_review_days`) makes an unreviewed current hand-off fail `state check`.
+6. Before stopping, write a hand-off that answers four questions: what is true now, what to do first, what was tried and failed, and what will bite. A hand-off is independent of tasks: do not create or hold a task to write one. Acknowledge a current hand-off you relied on. Retire one that has no successor action or that you absorb, with a reason; when a fresh checkpoint replaces current handoffs, write it with `handoff new --title … --supersedes HND…` so the replaced records are closed by a `supersede` event. Leave a current hand-off pending only when a successor has a real next action; the handoff protocol's review clock (`handoff_review_days`) makes an unreviewed current hand-off fail `state check`. If this session holds a role that should continue, the `identity-lifecycle` skill owns the separate office transfer: a handoff alone does not change the holder.
 7. Stop only when the finish view's final check passes and the hand-off can be understood without this conversation. If either condition is false, say what remains and why.
 
 ## Done when
@@ -48,7 +48,7 @@ A session is temporary; the workspace persists. This method keeps one session's 
 ## Failure modes
 
 - The session id is missing → stop and report the missing host session; never invent one.
-- Another session holds the same task or identity → stop and settle the overlap before writing.
+- Another session holds the same task or role → stop and settle the overlap before writing.
 - `python tools/tools.py check` fails on a generated view → run the owning fold; do not edit the view.
 - The hand-off is vague → rewrite it with observable state, a first action, a failed attempt, and a risk; do not stop yet.
 - `state check` fails on `BEHAVE-4` for a stale current hand-off → retire it if it has no successor action, or replace it with a fresh hand-off via `handoff new --supersedes`; do not edit its ID or wait for an automatic close.
