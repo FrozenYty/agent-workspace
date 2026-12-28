@@ -168,8 +168,8 @@ Generated-view format tests cover the table grammar and its exceptions:
 empty sections), `identity/test_views.py`, `memory/test_index.py` and `memory/test_rank_search_recalls.py`,
 `handbook/test_handbook.py` (index/routes tables, Page path, empty marker), `tmp/test_index.py`,
 and `tests/unit/lib/test_view_table.py` for the shared cell/row helper. They assert the
-record-index table shapes while keeping narrative catalogs, checklists and command views outside
-the table grammar; see [generated view formats](../docs/reference/view-format.md).
+record-index table shapes while keeping checklists and command views outside the table grammar;
+see [generated view formats](../docs/reference/view-format.md).
 
 Handoff lifecycle tests in `tests/integration/tools/state/test_handoff.py` cover receipt,
 retirement and the explicit `supersede` replacement path: superseding pending and acknowledged

@@ -1,7 +1,7 @@
 # Tool output contract
 
 This is the normative contract for every CLI line a tool prints. It applies to stdout and
-stderr in both the workspace and the sibling knowledge template. It is an interface, not a
+stderr in the workspace template. It is an interface, not a
 style suggestion: the kernel, tools, checks, tests and owner documentation share it.
 The rationale is [ADR 0047](../decisions/0047-adopt-a-tool-output-contract.md); the phase views
 follow the [start and finish lifecycle](lifecycle.md) and
@@ -32,9 +32,9 @@ Every one-line event message (success, no-op, notice, failure, refusal) uses:
 <scope>: <event> [(<qualifier>)] [; <next step>]
 ```
 
-- **scope** is the manifest tool name (`update:`, `library:`); for a command-level verdict or
-  diagnostic it may be `<tool> <command>:` (`library verify:`, `figures build:`, `update
-  notice:`). The kernel writes the root command (`workspace:`, `knowledge:`) only once in its
+- **scope** is the manifest tool name (`update:`, `state:`); for a command-level verdict or
+  diagnostic it may be `<tool> <command>:` (`memory use:`, `handoff new:`, `update notice:`). The
+  kernel writes the root command (`workspace:`) only once in its
   own error wrapper. A tool must never include the root prefix itself.
 - **event** starts lowercase: a past-tense verb (`verified`, `downloaded`, `check failed`) or
   a state clause (`local version v0.10.0 is up to date`). Runtime IDs/values stay verbatim.
@@ -70,13 +70,12 @@ details belong to `update status` (stderr, exit 2).
   version`, `status`, `lease`, ...), no Title Case labels and no extra colon inside a value:
   `lease: active (session-...)`. `update status` is the model.
 - **Lists/tables**: one record per line; header/row layout owned by the command. Empty is a
-  normal result: either empty output or a stable `<tool>: <state>` line such as `library:
-  empty`, exit 0.
+  normal result: either empty output or a stable `<tool>: <state>` line such as `identity: no
+  identities`, exit 0.
 - **Views/documents**: `state read`, `startup`, `finish`, generated catalog/history Markdown,
-  help, `--help`, `spec` JSON and `search --json` keep their own schemas. Generated Markdown
-  views follow the [view format](view-format.md): record inventory/index views are tables,
-  narrative catalog lists and checklists stay lists, and stable ledgers keep their existing
-  headers. Their Markdown may use `—`, `·` and `→`.
+  help, `--help` and `spec` JSON keep their own schemas. Generated Markdown views follow the
+  [view format](view-format.md): record inventory/index views are tables, checklists stay lists,
+  and stable ledgers keep their existing headers. Their Markdown may use `—`, `·` and `→`.
 - **Phase views**: `python tools/tools.py startup` and `python tools/tools.py finish` are
   read-only root views, not tool commands and not event lines. Each takes no arguments, runs no
   tool command or handler, and prints its steps in ascending numeric order (`startup_order` /
@@ -140,42 +139,12 @@ details belong to `update status` (stderr, exit 2).
         owner: tools/identity/README.md#finish
   ```
 
-  The exact knowledge `startup` output is:
-
-  ```text
-  startup — run these steps in ascending order
-
-    30  python tools/tools.py check
-        Run every check.
-        owner: tools/check/README.md#start
-
-    40  python tools/tools.py spec
-        Show enabled commands for this instance.
-        owner: tools/README.md#start
-
-    50  python tools/tools.py update notice
-        Print a cached notice when a newer template release is available.
-        owner: tools/update/README.md#start
-  ```
-
-  The exact knowledge `finish` output is:
-
-  ```text
-  finish — run these steps in ascending order
-
-    10  python tools/tools.py check
-        Run every check.
-        owner: tools/check/README.md#finish
-  ```
-
   `spec` is unchanged: it remains the capability inventory and adds no `startup`/`finish` array
   and no `startup_order`/`finish_order` field. Root `--help` still lists tools only. Adding the
   views changes no event line. See the [start and finish lifecycle](lifecycle.md) for the
   complete phase tables and admission rules.
 - **Machine seams**: a command whose product is a new ID (`new`) prints only that bare ID;
   JSON output is stdout with no prose; human-readable lines remain the default.
-- **Batch raw detail**: `figures build` may print raw generator output after its per-item event
-  line on stderr; the summary stays stdout and exit is 1 on failure.
 
 ## 4. Errors
 
@@ -186,10 +155,9 @@ and should be one line without a trailing period. Runtime values quoted in error
 
 ## 5. Version display
 
-User-facing version surfaces always use the release-tag spelling with `v`: `workspace
-v0.10.0`, `knowledge v0.13.0`, `spec.version` `"v0.10.0"`/`"v0.13.0"`. `VERSION`, annotated tags
-and `update status` keep the same `v` prefix. `lib.root_version(path)` is the one reader;
-there is no bare-SemVer display variant.
+User-facing version surfaces always use the release-tag spelling with `v`: `workspace v0.10.0`,
+`spec.version` `"v0.10.0"`. `VERSION`, annotated tags and `update status` keep the same `v`
+prefix. `lib.root_version(path)` is the one reader; there is no bare-SemVer display variant.
 
 ## 6. New output checklist
 

@@ -1,6 +1,6 @@
 # Start and finish lifecycle
 
-This is the normative reference for the two lifecycle phases of both templates: **Startup** (the
+This is the normative reference for the two lifecycle phases of the workspace template: **Startup** (the
 generated `startup` view) and **Finish** (the generated `finish` view). It owns the phase semantics,
 admission tests and the human map of current orders. The generated views are authoritative; owner
 READMEs own each step's procedure and failure response, and the checks own the machine-checkable
@@ -55,10 +55,10 @@ leave a command out of both phases.
 
 Explicitly excluded:
 
-- **Task actions and mutations** - claiming work, verifying an entry, building figures, searching
-  memory, using a citation, assuming or releasing a lease, creating records, indexing, folding or
-  downloading. These depend on the task and often write; they remain task-triggered or
-  administrative commands, never phase steps.
+- **Task actions and mutations** - claiming work, verifying an entry, searching memory, using a
+  citation, assuming or releasing a lease, creating records, indexing, folding or downloading.
+  These depend on the task and often write; they remain task-triggered or administrative commands,
+  never phase steps.
 - **Administration, setup and repair** - enabling tools, creating areas/views, rebuilding indexes,
   migrating, downloading or taking over. They are conditional or mutating.
 - **Diagnostics** - live environment or network queries such as `host check` and `update status`.
@@ -101,7 +101,7 @@ Explicitly excluded:
 
 The tables are the human map. Orders come from the manifests and `KERNEL_STARTUP_STEPS`; the
 generated views are authoritative and exact-output tests lock them. `check` is the only dual-phase
-command in either template.
+command in this template.
 
 ### Workspace template
 
@@ -132,25 +132,6 @@ command in either template.
   30, 40, 50 (adding `identity read` and `memory list`) and finish is 10, 20, 30 (adding
   `memory check` then `identity check`). Enabling only one adds only that tool's rows. Disabling
   removes them from both views.
-
-### Knowledge template
-
-**Startup**
-
-| Order | Command | Availability | Owner |
-|---:|---|---|---|
-| 30 | `check` | required, always | `tools/check/README.md#start` |
-| 40 | `spec` | kernel-owned, always | `tools/README.md#start` |
-| 50 | `update notice` | required, always | `tools/update/README.md#start` |
-
-**Finish**
-
-| Order | Command | Availability | Owner |
-|---:|---|---|---|
-| 10 | `check` | required, always | `tools/check/README.md#finish` |
-
-The knowledge template has no optional tools, no state or handbook tool, and no kernel finish
-step. Its startup is 30 `check`, 40 `spec`, 50 `update notice`; its finish is 10 `check`.
 
 ## Tool scan and exclusion rationale
 
@@ -186,26 +167,6 @@ same reasons. The aggregate `check` at Finish 10 runs the owners' area checks, i
 handbook, memory and identity checks; that is why the optional tools need no separate area-check
 phase beyond their own finish closure check.
 
-### Knowledge template
-
-| Command or group | Phase | Why |
-|---|---|---|
-| `check` | Startup 30 and Finish 10 | Dual-phase gate: baseline before work and final closure before reporting. Runs `library check` and `figures check` read-only. |
-| `update notice` | Startup 50 | Required, advisory; the only required-tool startup command allowed to mutate, writing only `tmp/cache/update/notice.toml`. |
-| `update status`, `download` | None | Live diagnostic and mutating admin. |
-| `host check` | None | Diagnostic/setup verification with an ephemeral probe; not a phase obligation. |
-| `library list` | None | Read convenience; it is not a phase step. |
-| `library search` | None | Read-only but task-triggered: a method for answering questions, not an unconditional session phase step. |
-| `library new`, `touch`, `verify`, `revise`, `retire`, `restore`, `index` | None | Mutating task actions or admin; the protocol commands cannot carry phase orders. |
-| `library check` | None directly | Already run by aggregate `check` at both phases; an area check is not a second phase step. |
-| `figures new`, `build`, `list`, `check` | None | `new`/`build` mutate and are task actions; `list` is a read convenience; `figures check` runs inside aggregate `check`. |
-| `tmp list`, `index`, `scratch`, `cache` | None | Read convenience and disposable/task mutations. |
-| `spec` | Startup 40 (kernel) | Kernel-owned enabled-surface inventory every session reads. |
-
-The knowledge template has no optional tools or state/handbook tool to add optional steps; its
-library, figures, tmp and host commands have no phase command. There are no kernel-owned finish
-steps, and the fixed knowledge-entry protocol is unchanged.
-
 ## Optional participation and closure on the final tree
 
 Optional tools participate only through their own read-only phase rows and only while enabled.
@@ -231,8 +192,8 @@ explicit. A red finish step is fixed and the finish view rerun, never silently s
 The phases are a trigger and obligation contract, not persistent record state. There is no
 phase protocol, phase state machine, transition matrix, event log or phase execution record. The
 existing record STMs remain the record contracts (`handbook-page`, state
-`task`/`handoff`/`succession`, identity `lease`, `memory-entry`, and the knowledge
-`knowledge-entry` protocol); the handoff STM's own supersede event and review check are
+`task`/`handoff`/`succession`, identity `lease` and `memory-entry`); the handoff STM's own
+supersede event and review check are
 [ADR 0052](../decisions/0052-handoffs-are-superseded-explicitly-and-reviewed-on-a-clock.md), not
 phase state. Adding or changing a phase step adds no STM and no state/record field.
 

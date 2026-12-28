@@ -170,8 +170,7 @@ finish_order = 10       # optional positive integer; independent finish namespac
   adds read-only startup 15 `identity read` and finish 30 `identity check`; enabling memory adds
   read-only startup 25 `memory list` and finish 20 `memory check`. With both enabled, startup is
   10/15/20/25/30/40/50 and finish is 10/20/30. Disabled optional tools contribute no rows. The
-  sibling knowledge template has startup 30 `check`, 40 `spec`, 50 `update notice` and finish 10
-  `check`; `library`, `figures`, `host` and `tmp` have no phase command. The
+  `host` and `tmp` tools have no phase command. The
   [lifecycle reference](../docs/reference/lifecycle.md) is the full map.
 - Every tool declaring a startup command must have a `## Start` section in its owner README, and
   every kernel-owned startup step's owner document must have one (`tools/README.md#start` for
@@ -322,10 +321,10 @@ Every CLI line a tool or check prints follows the [tool output contract](../docs
   check summaries end the report, label blocks use lowercase aligned keys, lists and views keep
   their own layout, JSON stays pure on stdout and a `new` command prints only its bare ID.
 - Generated Markdown views follow the [view format](../docs/reference/view-format.md): record
-  inventory/index views are tables, narrative catalog lists and checklists stay lists, stable
-  ledgers keep their exact existing headers, and command output keeps its own layout. Cell
-  escaping is shared through `lib.table_cell` (plain text), `lib.table_markup` (preformatted
-  link/bold cells) and `lib.table_row`.
+  inventory/index views are tables, checklists stay lists, stable ledgers keep their exact
+  existing headers, and command output keeps its own layout. Cell escaping is shared through
+  `lib.table_cell` (plain text), `lib.table_markup` (preformatted inline Markdown cells) and
+  `lib.table_row`.
 - Version surfaces use the release tag with its `v` prefix (`workspace v0.10.0`,
   `spec.version` `"v0.10.0"`).
 
@@ -338,8 +337,7 @@ missing-`git`, missing annotated release tag and clone-validation errors are not
 report immediately on the first invocation
 ([ADR 0048](../docs/decisions/0048-bound-update-retries-with-an-invocation-deadline.md)). New
 output follows the checklist in the contract and updates its exact-output test and owner
-README/example in the same change. The contract applies to both this template and the sibling
-knowledge template.
+README/example in the same change.
 
 ## Outputs and caches
 

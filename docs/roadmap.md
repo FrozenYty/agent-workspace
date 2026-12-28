@@ -49,18 +49,17 @@ view shape, phase step or record/config schema:
 - the [apply-update guide](how-to/apply-template-update.md) has a v0.9→v0.10 procedure: merge the
   template-owned changes, add the optional setting by hand, triage any current handoffs that now
   fail the review clock, fold views and check. Existing records need no rewrite; old handoffs
-  without a `supersede` event remain valid history. The baseline family links are aligned in the
-  workspace and knowledge READMEs, and `agent-baseline` now names its layer and carries the
-  refreshed baseline; the `v0.9.0` and earlier tags are immutable. `update plan`, multi-channel
-  fallback and auto-apply remain deferred.
+  without a `supersede` event remain valid history. The workspace README adds its family entry;
+  the `v0.9.0` and earlier tags are immutable. `update plan`, multi-channel fallback and
+  auto-apply remain deferred.
 
 ## Previous release — v0.9.0
 
 This is the historical v0.9.0 record. v0.10.0 adds handoff replacement and the review clock (see
 Current); the generated-view tables, handbook routes `Page` column and view format described here
 remain. v0.9.0 was the generated-view format release. It makes record inventory and index views
-consistent Markdown tables, names the exceptions and a shared cell grammar, and adds a `Page`
-column to the generated handbook routes. It changes no state record, identity or memory entry,
+consistent Markdown tables and adds a `Page` column to the generated handbook routes. It changes
+no state record, identity or memory entry,
 handbook page, session registry row, config value or schema:
 
 - [reference/view-format.md](reference/view-format.md) is the normative presentation contract,
@@ -68,9 +67,8 @@ handbook page, session registry row, config value or schema:
   presentation of [ADR 0039](decisions/0039-state-views-are-compact-attention-ordered-indexes.md)
   and [ADR 0038](decisions/0038-task-and-handoff-are-independent-protocols.md), and the memory
   view presentation of [ADR 0029](decisions/0029-memory-ranks-by-use-and-records-session-recalls.md).
-  It names six families: A record inventory/index tables, B narrative catalog lists (knowledge
-  `contents.md` and `topics/<topic>.md` only), C stable append-only ledgers, D working
-  checklists, E instruction/command views and F machine views;
+  It names the families used here: A record inventory/index tables, C stable append-only ledgers,
+  D working checklists, E instruction/command views and F machine views;
 - workspace: `state/current.md` and `state/history.md` render one `| Status | ID | Title | Time |`
   or `| Status | ID | Title | Resolved |` table per nonempty protocol section; `identity/current.md`
   renders `| Identity | Persona | Session | Since |` and `identity/history.md`
@@ -83,23 +81,18 @@ handbook page, session registry row, config value or schema:
   writes `- none yet` in handbook/tmp; header-only inventory tables are gone, while the stable
   ledger `memory uses.md` may keep its header without rows. `handbook routes` command output and
   `handbook list` are unchanged;
-- knowledge: `vault/library/catalog/index.md` renders `| ID | Title | Verified |`,
-  `| ID | Title | Updated |` and `| Topic | Verified entries |`; `terms.md` renders
-  `| Alias | Verified entries |`; sections without rows keep `- none yet`. `contents.md` and
-  `topics/<topic>.md` stay narrative lists (linked title, summary, date) as an explicit
-  exception; `tmp/index.md` gains code IDs, shared escaping and `- none yet`;
-- shared table helpers in both templates — `lib.table_cell` for plain text (whitespace collapsed,
+- shared table helpers in the workspace — `lib.table_cell` for plain text (whitespace collapsed,
   raw backslashes then pipes escaped, so a raw `\|` stays one GFM cell, no truncation),
-  `lib.table_markup` for preformatted link/bold cells, and `lib.table_row` for rows — are used
-  by every touched table renderer. IDs, keys, entry names, lease IDs and session IDs are in
-  backticks; human titles stay plain or linked; timestamps stay full RFC 3339; counts remain
-  bullets; memory views gain no State, verified or citation-count column. Existing ledgers
-  (`memory uses`, `.agents/sessions.md`, `journal/events.tsv`), recall checklists,
-  search/list/help command output and `spec` JSON keep their existing schemas and layouts. State
-  view item fields, attention ordering, section order and Counts semantics are unchanged;
-- the change is render-only: no record field, journal event, config key or schema changes, and no
-  data migration is required. The owner commands regenerate the views (`state fold`,
-  `identity fold`, `memory index`, `handbook index`, `tmp index`; knowledge `library index`).
+  `lib.table_markup` for preformatted inline Markdown cells, and `lib.table_row` for rows — are
+  used by every touched table renderer. IDs, keys, entry names, lease IDs and session IDs are in
+  backticks; human titles stay plain; timestamps stay full RFC 3339; counts remain bullets;
+  memory views gain no State, verified or citation-count column. Existing ledgers (`memory uses`,
+  `.agents/sessions.md`), recall checklists, search/list/help command output and `spec` JSON keep
+  their existing schemas and layouts. State view item fields, attention ordering, section order
+  and Counts semantics are unchanged;
+- the change is render-only: no record field, config key or schema changes, and no data migration
+  is required. The owner commands regenerate the views (`state fold`, `identity fold`,
+  `memory index`, `handbook index`, `tmp index`).
   The reference suite, owner READMEs, protocol references, state/memory protocol docs, the
   apply-update guide and the views named above are updated; the `v0.8.0` tag is immutable.
   `update plan`, multi-channel fallback and auto-apply remain deferred.
@@ -129,8 +122,7 @@ sections; it changed no state record, handbook page, config value, cache or sche
   unchanged at 10 `state read`, 20 `handbook routes`, 30 `check`, 40 `spec`, 50 `update notice`;
   default finish is 10 `check`. Enabling identity adds read-only startup 15 `identity read` and
   finish 30 `identity check`; enabling memory adds read-only startup 25 `memory list` and finish
-  20 `memory check`. Knowledge startup remains 30/40/50 and its finish is 10 `check`. No kernel
-  finish step exists;
+  20 `memory check`. No kernel finish step exists;
 - `AGENTS.md` Start keeps its fixed three steps and startup role. Finish now begins with the
   generated finish view (`python tools/tools.py finish`), reads each step's owner README
   `## Finish`, carries out steps in ascending order and reports failed finish steps; the old
@@ -187,10 +179,9 @@ record for their detail.
   and no fallback channel or backoff is added without evidence.
 - Keep generated view presentation under the [view format](reference/view-format.md): new record
   inventory/index views are Family A tables built with the shared
-  `lib.table_cell`/`lib.table_markup`/`lib.table_row` helpers, while narrative catalog lists,
-  recall checklists, stable ledgers and command output keep their own layouts and exact headers.
-  A view change updates both renderers, docs, examples and exact-output tests together and needs
-  no data migration.
+  `lib.table_cell`/`lib.table_markup`/`lib.table_row` helpers, while recall checklists, stable
+  ledgers and command output keep their own layouts and exact headers. A view change updates the
+  affected renderer, docs, examples and exact-output tests together and needs no data migration.
 - Keep `python tools/tools.py` as the only documented entry; generated views keep
   `workspace` as the internal identifier (ADR 0024).
 - Keep handoff currentness honest: current heads stay within `handoff_review_days`, no-follow-up
@@ -204,9 +195,9 @@ record for their detail.
   sessions; decide whether the explicit 10-gap order values need tuning, whether an optional
   phase row is admitted too broadly or too narrowly, or whether a real dependency between steps
   warrants a narrow declared edge.
-- Exercise the generated tables and the knowledge narrative-list exception in real sessions;
-  decide whether any inventory view needs a new column or whether the `view-format.md` revisit
-  conditions (a short summary list, a ledger change, an interactive view) are met.
+- Exercise the generated tables in real sessions; decide whether any inventory view needs a new
+  column or whether the `view-format.md` revisit conditions (a ledger change, an interactive
+  view) are met.
 - Exercise the handoff review clock and `--supersedes` in real sessions; decide whether 7 days is
   the right default, whether different continuations need per-handoff deadlines, and whether a
   scheduled review prompt is justified (ADR 0052 revisit conditions).
@@ -220,8 +211,8 @@ record for their detail.
 
 ## Later
 
-- Decide whether the sibling systems named in ADR 0012 (agent-knowledge and
-  agent-papers) reuse this template or keep their own checkouts.
+- Decide whether the sibling systems named in ADR 0012 reuse this template or keep their own
+  checkouts.
 
 ## Not planned
 

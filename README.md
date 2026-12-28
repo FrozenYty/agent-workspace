@@ -31,8 +31,8 @@ commands, and enablement steps. Every CLI line follows the [tool output
 contract](docs/reference/output-contract.md): stdout is the result, stderr is the reason there
 is no result, and exit codes 0/1/2/3 distinguish a result, a negative verdict, inability to run
 and a refusal. Generated Markdown views follow the [view format](docs/reference/view-format.md):
-record inventory and index views are Markdown tables, narrative catalog lists and session
-checklists keep their list form, and stable ledgers keep their existing headers.
+record inventory and index views are Markdown tables, memory recall checklists keep their list
+form, and stable ledgers keep their existing headers.
 
 ## Choose your path
 
@@ -184,7 +184,7 @@ appropriate; follow `docs/how-to/apply-template-update.md`."
 - [Tool output contract](docs/reference/output-contract.md) — streams, exit codes, event grammar,
   structured formats and version display.
 - [Generated view formats](docs/reference/view-format.md) — which generated views are tables,
-  their exact columns, cell and empty rules, and the narrative, ledger and checklist exceptions;
+  their exact columns, cell and empty rules, and the ledger and checklist exceptions;
   rationale in [ADR 0051](docs/decisions/0051-generated-record-views-are-tables.md).
 - [Tools, areas and roles](docs/reference/roles.md) — the ownership map and boundaries.
 - [Optional-tool policy](docs/reference/optional-tools.md) — owner choice, offer rules, and the

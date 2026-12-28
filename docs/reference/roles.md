@@ -63,8 +63,7 @@ Template-default workspace order: startup 10 `state read`, 20 `handbook routes`,
 `spec`, 50 `update notice`; finish 10 `check`. Enabling identity adds read-only startup 15
 `identity read` and finish 30 `identity check`; enabling memory adds read-only startup 25
 `memory list` and finish 20 `memory check`. With both enabled: startup 10/15/20/25/30/40/50 and
-finish 10/20/30. The sibling knowledge template prints startup 30 `check`, 40 `spec`, 50
-`update notice` and finish 10 `check`. See [architecture](architecture.md#start-and-finish-lifecycle-and-root-views),
+finish 10/20/30. See [architecture](architecture.md#start-and-finish-lifecycle-and-root-views),
 [lifecycle](lifecycle.md), [ADR 0049](../decisions/0049-explicit-startup-order.md) and
 [ADR 0050](../decisions/0050-two-phase-lifecycle.md).
 

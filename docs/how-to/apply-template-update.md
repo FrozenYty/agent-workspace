@@ -256,8 +256,8 @@ configuration, not workspace records:
 1. **Merge the template-owned changes.** Take the `to/` versions of the template-owned `tools/`,
    `tests/`, `docs/`, `.agents/skills/`, `.github/`, `README.md` and `AGENTS.md` changes,
    including the retry/deadline code, [ADR 0048](../decisions/0048-bound-update-retries-with-an-invocation-deadline.md),
-   this guide and the updated shared docs. No record, state view, figure package, notice cache
-   or snapshot layout changes.
+   this guide and the updated docs. No record, state view, notice cache or snapshot layout
+   changes.
 2. **Add the two new `[tools.update]` fields in order.** After `git_timeout_seconds` in
    `[tools.update]`, add:
 
@@ -291,7 +291,7 @@ Merge the template-owned files; merge `config.toml` by hand and remove the retir
 `notice_retry_minutes` from `[tools.update]` (an old config with it still works; the field is
 ignored). Keep `notice`, `notice_ttl_hours`, `notice_timeout_seconds` and
 `git_timeout_seconds`. An old schema-1 notice cache is disposable: it is ignored and refreshed on
-the next successful check. No record, state view or figure package needs migration; `VERSION`
+the next successful check. No record or state view needs migration; `VERSION`
 changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-contract.md) and the
 [tool output contract](../reference/output-contract.md).
 

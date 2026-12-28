@@ -30,7 +30,7 @@ description of it, including this page, and **done means a check that can fail**
   version surfaces with the `v`-prefixed release tag (`workspace v0.10.0`). When you change CLI
   output, update its exact-output test and owner README/example in the same change. Generated
   views follow the [view format](docs/reference/view-format.md): record inventories are tables;
-  narrative catalogs, checklists, stable ledgers and command output keep their own layouts.
+  checklists, stable ledgers and command output keep their own layouts.
 - Before using an area, read its owning tool's README, any `## Start` section, any `## Finish`
   section that closes work in it, and the views it generates; `docs/reference/roles.md` and the
   table below map owners to areas. Optional tools may be disabled; do not assume one is present,
@@ -96,6 +96,10 @@ Do not leave a stray file at the repository root. The root is authored-only (plu
 
 ## Boundaries
 
+- Each repository owns its own documentation and release record. This workspace's docs, roadmap
+  and release notes describe this workspace only; a sibling repository owns its own versions,
+  releases and contracts. Family links in the README are pointers, not places to copy a sibling's
+  details.
 - No Python package, console script or `pyproject.toml`; specialization edits the checkout, not a
   distribution.
 - No hand-maintained corpus index; generated views are allowed. The directory, its owner page and
