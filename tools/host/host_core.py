@@ -58,7 +58,15 @@ class FileSystem:
         temporary = target.with_name(f".{target.name}.{os.getpid()}.tmp")
         try:
             temporary.write_text(text, encoding="utf-8", newline="\n")
-            os.replace(temporary, target)
+            deadline = time.monotonic() + 2.0
+            while True:
+                try:
+                    os.replace(temporary, target)
+                    break
+                except PermissionError:
+                    if time.monotonic() >= deadline:
+                        raise
+                    time.sleep(0.01)
         finally:
             if temporary.exists():
                 temporary.unlink()

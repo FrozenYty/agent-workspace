@@ -14,6 +14,9 @@ the kernel, `state`, `memory`, `tmp`, or any future workspace tool.
 - `session` — the session binding from `[host].session_env`.
 - `lock` — an advisory cross-process lock extension.
 
+`fs.write_text_atomic` writes a sibling temporary file and replaces the target; a transient
+Windows permission/sharing violation during the replace is retried for up to two seconds.
+
 The host never knows an identity, a state kind, a memory entry, or a tmp kind.
 
 ## Check
