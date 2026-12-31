@@ -4,7 +4,27 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Current — v0.12.0
+## Current — v0.12.1
+
+v0.12.1 is a patch release after the v0.12.0 CI run. It fixes the Windows session-registry read
+race exposed by the concurrent `identity assume` journey on Python 3.12 and restores one list
+continuation indent in `AGENTS.md`; it changes no identity record, command, schema, view, config
+or migration contract:
+
+- `tools/host/host_core.py`: `FileSystem.read_text` and `read_text_strict` retry a transient
+  Windows `PermissionError` sharing violation on a regular file for up to two seconds; a directory
+  read still fails immediately. A concurrent reader can therefore finish while another process
+  atomically replaces `.agents/sessions.md`, instead of returning an internal error. The atomic
+  write path keeps its existing two-second replace retry.
+- `tests/unit/host/test_host_fs.py` adds the corresponding transient-read regression. The
+  identity concurrency test is unchanged and continues to require one winner and one normal
+  exit-3 refusal.
+- v0.12.0 is the previous release and its tag remains immutable. A v0.12.0 checkout merges the
+  template-owned host/test/docs changes, runs `check` and the suite, and copies `VERSION`
+  (`v0.12.1`) last; the v0.12.0 one-tenure-log model and the v0.11.1→v0.12.0 migration remain
+  current. The template still ships identity disabled.
+
+## Previous release — v0.12.0
 
 v0.12.0 is the one-tenure-log release. It is a breaking identity redesign with no compatibility
 reader, converter or legacy directory:

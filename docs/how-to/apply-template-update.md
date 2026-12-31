@@ -90,6 +90,26 @@ keep the existing area, pages and files, and treat its generated views as genera
 instance-owned. Do not copy an empty area from `to/` over authored pages. The required tool's
 check now always runs; an existing empty or absent area stays valid.
 
+## Migrate v0.12.0 to v0.12.1
+
+v0.12.1 is a host reliability patch. It retries transient Windows sharing violations when reading
+a regular text file, fixing a concurrent session-registry read race in the identity concurrency
+journey, and restores the list continuation indent of the version-surface line in `AGENTS.md`. It
+changes no identity record, command, schema, view, config, cache or migration contract:
+
+1. **Merge the template-owned changes.** Take the `to/` versions of `tools/host/host_core.py`,
+   `tools/host/README.md`, `tests/unit/host/test_host_fs.py`, `AGENTS.md`, the updated docs,
+   roadmap and this guide. Keep local `config.toml`, all state/handbook/memory/identity records,
+   generated views, sessions and caches.
+2. **Change no data or configuration.** The v0.12.0 tenure records, events and views remain valid
+   exactly as written. There is no converter, rebuild or fold required for the patch.
+3. **Verify the patch.** Run `python tools/tools.py check` and the full parallel suite
+   (`python -B -m pytest -q -n 8`) because host code changed; the workspace `finish` view remains
+   the closure gate.
+4. **Update the version last.** Copy `to/VERSION` (`v0.12.1`) only after the merge and gates
+   pass; `--version` and `spec.version` then report `workspace v0.12.1`. Existing tags, including
+   `v0.12.0` and earlier, stay immutable.
+
 ## Migrate v0.11.1 to v0.12.0
 
 v0.12.0 is the one-tenure-log identity release. It is a **breaking record-model change with no
@@ -502,7 +522,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 1. Read `update.toml` and compare `from/` with `to/` to see what the template changed:
 
    ```text
-   git diff --no-index tmp/cache/update/v0.12.0/from tmp/cache/update/v0.12.0/to
+   git diff --no-index tmp/cache/update/v0.12.1/from tmp/cache/update/v0.12.1/to
    ```
 
 2. Compare the local files with `from/` to see what this instance changed. Files unchanged
@@ -538,7 +558,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 7. Only after the whole merge and the gates pass, copy the target release marker:
 
    ```text
-   cp tmp/cache/update/v0.12.0/to/VERSION VERSION
+   cp tmp/cache/update/v0.12.1/to/VERSION VERSION
    ```
 
    Use the actual target directory. The marker keeps its `v` prefix; after copying,
@@ -548,7 +568,7 @@ changes last as usual. See [ADR 0047](../decisions/0047-adopt-a-tool-output-cont
 8. Commit the merged result with the template version in the message:
 
    ```text
-   sync: agent-workspace@v0.12.0 — <change>
+   sync: agent-workspace@v0.12.1 — <change>
    ```
 
    Do not add a remote or merge git histories. The template commit SHA is in `update.toml` if

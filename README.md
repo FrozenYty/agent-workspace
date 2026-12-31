@@ -128,7 +128,7 @@ use the [start and finish lifecycle](docs/reference/lifecycle.md) as the phase m
 the tools and commands enabled in this instance; it remains the capability inventory and carries
 no `startup`/`finish` array or order fields. `check` is the structural gate and is included in
 both views. `python tools/tools.py --version` prints the release tag, for example
-`workspace v0.12.0`, and `spec.version` uses the same `v`-prefixed spelling. For the manual setup
+`workspace v0.12.1`, and `spec.version` uses the same `v`-prefixed spelling. For the manual setup
 steps (host facts, optional tools, verification), follow
 [specialize.md](docs/how-to/specialize.md). The examples use `python tools/tools.py`;
 `workspace` is an internal identifier generated views print, not a command to run. Python

@@ -43,6 +43,18 @@ class CheckResult:
     detail: str = ""
 
 
+def _read_text(target: Path, *, errors: str) -> str:
+    """Read UTF-8 text, retrying transient Windows sharing violations."""
+    deadline = time.monotonic() + 2.0
+    while True:
+        try:
+            return target.read_text(encoding="utf-8", errors=errors)
+        except PermissionError:
+            if target.is_dir() or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.01)
+
+
 class FileSystem:
     """The workspace's only text-file port."""
 
@@ -50,10 +62,10 @@ class FileSystem:
         self.root = Path(root)
 
     def read_text(self, path: Path) -> str:
-        return Path(path).read_text(encoding="utf-8", errors="replace")
+        return _read_text(Path(path), errors="replace")
 
     def read_text_strict(self, path: Path) -> str:
-        return Path(path).read_text(encoding="utf-8")
+        return _read_text(Path(path), errors="strict")
 
     def write_text_atomic(self, path: Path, text: str) -> None:
         target = Path(path)

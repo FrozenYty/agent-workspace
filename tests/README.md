@@ -32,8 +32,8 @@ The full parallel run takes tens of seconds on the implementation host; the base
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
 results and is useful when debugging one failure. On the implementation host the current run
-(381 passed, 1 skipped) took 26.89 s in a warm run; the coverage run took 35.38 s at
-87.54% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
+(382 passed, 1 skipped) took 32.24 s in a warm run; the coverage run took 33.12 s at
+87.56% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
 larger fixture rebuilds; a cold first run can be longer. On a 32-thread host `-n auto`
 oversubscribed and was slower; `-n 8` is the local recommendation. CI uses `-n auto` for its
 smaller runners.
