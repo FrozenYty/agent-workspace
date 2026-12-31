@@ -52,6 +52,9 @@ class FileSystem:
     def read_text(self, path: Path) -> str:
         return Path(path).read_text(encoding="utf-8", errors="replace")
 
+    def read_text_strict(self, path: Path) -> str:
+        return Path(path).read_text(encoding="utf-8")
+
     def write_text_atomic(self, path: Path, text: str) -> None:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -220,6 +223,7 @@ class Host:
             temporary = Path(tempfile.mkdtemp(prefix="probe-", dir=cache))
             seed = temporary / "seed.txt"
             probe("fs.read_text", "base", lambda: self.fs.write_text_atomic(seed, "one") or self.fs.read_text(seed) == "one")
+            probe("fs.read_text_strict", "base", lambda: self.fs.read_text_strict(seed) == "one")
             probe("fs.write_text_atomic", "base", lambda: self.fs.write_text_atomic(seed, "two") or self.fs.read_text(seed) == "two")
             probe("fs.exists", "base", lambda: self.fs.exists(seed))
             probe("fs.list_dir", "base", lambda: seed.name in [path.name for path in self.fs.list_dir(temporary)])

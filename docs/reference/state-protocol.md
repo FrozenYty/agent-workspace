@@ -186,7 +186,8 @@ forward for history**:
 Within the same attention class, the protocol's natural key orders records: state
 records use ID ascending; an identity-scoped protocol uses its identity address
 first, then ID. `history` is the audit timeline: terminal time ascending, then ID
-ascending.
+ascending. (Identity's tenure views are outside the state protocol: its history projection sorts
+by event `at`, then TEN ID, then event line order; the identity README owns that order.)
 
 Each protocol owns its derivation: its README maps every current status to one of
 these attention classes, names its natural key and states the time source of

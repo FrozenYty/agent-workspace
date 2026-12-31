@@ -7,8 +7,8 @@ the kernel, `state`, `memory`, `tmp`, or any future workspace tool.
 
 ## Ports
 
-- `fs` — the only text-file port: read, atomic write, existence, listing,
-  stat, mkdir, remove.
+- `fs` — the only text-file port: lenient text read, strict UTF-8 read, atomic write,
+  existence, listing, stat, mkdir, remove.
 - `clock` — local ISO time (seconds or microseconds), UTC datetime, local date.
 - `env` — generic environment lookup.
 - `session` — the session binding from `[host].session_env`.

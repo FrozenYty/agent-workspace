@@ -19,8 +19,8 @@ To take a change that is true for every instance back to the template, see
 - Know which harness will provide the session environment variable.
 - Do not install `tests/requirements.txt`: the behavior suite belongs to maintainers, not to a
   configured workspace.
-- Do not create records, roles, tenure events, pages or entries to "test" the setup. Read-only verification
-  is enough; an empty state and an absent or zero-page handbook are valid.
+- Do not create records, roles, tenure records, pages or entries to "test" the setup. Read-only
+  verification is enough; an empty state and an absent or zero-page handbook are valid.
 
 ## Choose the workspace facts
 

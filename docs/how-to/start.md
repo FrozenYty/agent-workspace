@@ -102,8 +102,8 @@ Otherwise run one optional pass in canonical order, one offer at a time:
 
 Some optional tools have a lifecycle or skill. Enabling one does not create its records. If its
 `## Enablement` names such a method, follow that method only when the owner asks to use it; no
-role charter, tenure event, or other record is required or created by enabling. A session may remain
-anonymous.
+role charter, tenure record, tenure event, or other record is required or created by enabling. A
+session may remain anonymous.
 
 ## Apply the choices
 

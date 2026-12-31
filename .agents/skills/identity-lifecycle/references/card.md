@@ -43,8 +43,8 @@ How this role tends to overstep, and the correction.
 Rules:
 
 - no frontmatter beyond `kind: persona`;
-- no holder, state, tenure history, links or generated blocks; those belong to tenure events and
-  read-side routing;
+- no holder, state, tenure history, links or generated blocks; those belong to the role's tenure
+  record and read-side routing;
 - `Role`, `Voice` and `Overreach` are paragraphs;
 - `Owns`, `Leaves` and `Anchors` are bullets;
 - `Leaves` items use `<decision> — <recipient>`;

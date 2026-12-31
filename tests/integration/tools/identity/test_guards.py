@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from tests.support import create_identity, fill_handoff, run_ws
@@ -33,7 +34,31 @@ def _fields(path: Path) -> dict[str, str]:
 
 def _events(workspace: Path) -> list[dict[str, str]]:
     tenures = workspace / ".agents" / "identity" / "tenures"
-    return [_fields(path) for path in sorted(tenures.glob("*.md"))]
+    pattern = re.compile(r"^- (?P<at>\S+) \[(?P<session>[^\]]+)\] (?P<event>[a-z]+)(?:: (?P<text>.*))?$")
+    rows: list[dict[str, str | None]] = []
+    for path in sorted(tenures.glob("*.md")):
+        fields = _fields(path)
+        in_events = False
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("## "):
+                in_events = line.strip() == "## Events"
+                continue
+            if not in_events:
+                continue
+            match = pattern.match(line.strip())
+            if match:
+                rows.append({"tenure": fields["id"], **match.groupdict()})
+    return rows
+
+
+def _tenure_path(workspace: Path, role: str) -> Path:
+    matches = [
+        path
+        for path in (workspace / ".agents" / "identity" / "tenures").glob("*.md")
+        if _fields(path).get("role") == role
+    ]
+    assert len(matches) == 1, matches
+    return matches[0]
 
 
 def test_vacant_role_refuses_every_transition_except_assume(workspace):
@@ -54,9 +79,13 @@ def test_vacant_role_refuses_every_transition_except_assume(workspace):
 
     assumed = run_ws(workspace, "identity", "assume", role, session="session-a")
     assert assumed.ok, assumed.stderr
-    tenure_path = Path(workspace / ".agents" / "identity" / "tenures" / f"{assumed.stdout.strip()}.md")
-    assert _fields(tenure_path)["generation"] == "1"
-    assert _fields(tenure_path)["event"] == "assume"
+    tenure_path = _tenure_path(workspace, role)
+    assert _fields(tenure_path)["id"] == assumed.stdout.strip()
+    assert "# Tenure" in tenure_path.read_text(encoding="utf-8").splitlines()
+    events = _events(workspace)
+    assert len(events) == 1
+    assert events[0]["event"] == "assume"
+    assert events[0]["session"] == "session-a"
     assert run_ws(workspace, "identity", "check", session=None).ok
 
 
@@ -114,6 +143,7 @@ def test_active_and_offered_matrix_guards(workspace):
     assert accepted.ok, accepted.stderr
     history = run_ws(workspace, "identity", "history", role, session=None).stdout
     assert "forced=true" not in history
+    assert "session-a -> session-a" in history
 
     old_holder_refusals = [
         ("offer", role, "--handoff", handoff, "session-a"),
@@ -177,7 +207,7 @@ def test_one_role_per_session_and_bound_successor_guards(workspace):
     assert run_ws(workspace, "identity", "check", session=None).ok
 
 
-def test_generation_is_contiguous_for_effective_events_and_offers_reuse_it(workspace):
+def test_event_log_keeps_offer_reuse_and_release_in_line_order(workspace):
     role = create_identity(workspace)
     assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
     handoff = _handoff(workspace)
@@ -206,25 +236,20 @@ def test_generation_is_contiguous_for_effective_events_and_offers_reuse_it(works
         "release",
         "assume",
     ]
-    assert [event["generation"] for event in events] == ["1", "2", "2", "2", "2", "3", "4"]
-    assert [event["from"] for event in events] == [
-        "null",
+    assert [event["session"] for event in events] == [
         "session-a",
         "session-a",
         "session-a",
         "session-a",
         "session-b",
-        "null",
-    ]
-    assert [event["to"] for event in events] == [
-        "session-a",
-        "null",
-        "null",
-        "null",
         "session-b",
-        "null",
         "session-a",
     ]
+    history = run_ws(workspace, "identity", "read", "history", "--all", session=None).stdout
+    assert "`session-a` → `session-b`" in history
+    assert "`session-b` → vacant" in history
+    assert "vacant → `session-a`" in history
+    assert "`session-a` → `session-a`" in history
     assert run_ws(workspace, "identity", "check", session=None).ok
 
 

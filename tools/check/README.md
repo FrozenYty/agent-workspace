@@ -90,9 +90,10 @@ tools/check/
 - `.agents/skills/`: directory, frontmatter, body sections, resources and
   self-containment rules;
 - authored relative Markdown links: target exists and stays inside the repository.
-- identity-to-state links: every identity tenure `offer` names an existing state handoff with
-  protocol `handoff`, and that handoff's `written_by` equals the offer's writer. Identity itself
-  validates only the HND format; this cross-area rule belongs to aggregate `check`.
+- identity-to-state links: every `offer` event line in a tenure record's `Events` log names an
+  existing state handoff with protocol `handoff`, and that handoff's `written_by` equals the offer
+  event's actor session. Identity itself validates only the HND format; this cross-area rule
+  belongs to aggregate `check`.
 - the tool order contract: `ARCH-1` checks the `## Tools` tables in architecture, README and
   roles (membership, canonical order, required/optional claims); `ARCH-2` checks every tool has
   an owner `README.md`; `ARCH-3` checks `[tools.<name>]` and `[ids.prefixes]` in `config.toml`

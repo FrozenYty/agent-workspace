@@ -1,14 +1,14 @@
 schema = 1
 name = "identity"
-summary = "Persistent roles, tenure events and the holder's role brief."
-description = "Owns role charters, tenure events and their generated views."
+summary = "Persistent roles, one append-only tenure log per role and the holder's role brief."
+description = "Owns role charters, their tenure records and Events logs, and generated views."
 entry = "identity.py"
 optional = true
 protocol = "protocol.toml"
 
 [[commands]]
 path = ["new"]
-summary = "Create a vacant role card and print its ID."
+summary = "Create a vacant role card and its empty tenure record, and print the role ID."
 mutates = true
 requires_session = false
 [[commands.params]]
@@ -51,7 +51,7 @@ required = true
 
 [[commands]]
 path = ["fold"]
-summary = "Regenerate current.md and history.md from role cards and tenure events."
+summary = "Regenerate current.md and history.md from role cards and tenure logs."
 mutates = true
 requires_session = false
 
@@ -76,6 +76,6 @@ required = false
 
 [[commands]]
 path = ["check"]
-summary = "Validate role cards, tenure events and generated views."
+summary = "Validate role cards, tenure logs and generated views."
 mutates = false
 requires_session = false

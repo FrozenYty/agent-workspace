@@ -26,8 +26,8 @@ criterion, ranking, or assistant-side judgment that turns a tool on.
   enabled the tool; a skill may check `spec`, but never enables a tool, and task context never
   authorizes enablement.
 - Enabling a tool may run commands that create empty generated areas or views. Those are not
-  authored records: setup creates no task, handoff, role charter, tenure event, page, memory
-  entry, use, recall, or other user record.
+  authored records: setup creates no task, handoff, role charter, tenure record, tenure event,
+  page, memory entry, use, recall, or other user record.
 
 ## Lifecycle phases
 
@@ -47,8 +47,8 @@ the read-only rules. For optional tools:
   offers, accepts, withdraws, releases or recovers. `memory search`, `use`, `verify`, `revise`,
   `retire`, `revive`, `index` and `identity new`, `assume`, `offer`, `accept`, `withdraw`,
   `release`, `recover`, `fold` are task or administrative actions and never phase steps; writing
-  a memory or changing a role card or tenure is conditional task work, not phase work. Finish is
-  strictly read-only; optional startup must not mutate.
+  a memory or changing a role card or recording a tenure event is conditional task work, not phase
+  work. Finish is strictly read-only; optional startup must not mutate.
 - There is no footer, no config phase toggle, no `spec` phase array and no phase STM. Optional
   phase rows follow ordinary enablement/discovery; a disabled optional tool contributes none.
 

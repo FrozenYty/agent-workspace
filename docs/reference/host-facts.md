@@ -26,7 +26,7 @@ checking the session variable against the harness that will run there.
 
 | Port | Fact a caller may rely on |
 |---|---|
-| `fs` | Text reads, atomic writes, existence, listing, stat, mkdir and remove. An atomic write uses a sibling temporary file and replaces the target. |
+| `fs` | Lenient text reads, strict UTF-8 reads, atomic writes, existence, listing, stat, mkdir and remove. An atomic write uses a sibling temporary file and replaces the target. |
 | `clock` | Local ISO time with seconds by default and microseconds when requested; UTC datetime is timezone-aware; local date is the local calendar day. |
 | `env` | A generic environment lookup. It is not a second session binding. |
 | `session` | The session id from `[host].session_env`; absent when the variable is unset. |

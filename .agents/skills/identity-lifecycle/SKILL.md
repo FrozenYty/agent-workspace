@@ -5,10 +5,10 @@ description: "Optional capability. Adopt, hold, offer, accept, withdraw, release
 
 # Identity lifecycle
 
-An identity is a durable role charter plus append-only tenure events. The current holder is
-derived from those events, not stored in the card. This method creates and transfers a role
-without inventing a persona, silently taking a role from another session, or letting a role card
-grow into a history log.
+An identity is a durable role charter plus one tenure record whose `Events` log is append-only.
+The current holder is derived by replaying that log, not stored in the card. This method creates
+and transfers a role without inventing a persona, silently taking a role from another session, or
+letting a role card grow into a history log.
 
 ## When to use
 
@@ -24,7 +24,7 @@ grow into a history log.
 - A one-off role-play request needs no durable role.
 - The work is a task, a handoff, a memory claim or a handbook page; identity owns none of those.
 - No role exists and the owner has not asked to create one; an anonymous session is valid.
-- The owner has not asked to change a role charter or a tenure record. Do not infer consent from
+- The owner has not asked to change a role charter or a tenure event. Do not infer consent from
   a task, a skill match or a previous session.
 
 ## Before you start
@@ -52,22 +52,25 @@ grow into a history log.
    from vacant, `offer`/`release`/`recover` from active without an open offer, and
    `accept`/`withdraw` from offered. Never force a role into an impossible transition.
 3. Create a role only from an explicit owner request. `python tools/tools.py identity new
-   --display "…"` writes a vacant PER skeleton; fill its six sections using
-   `references/card.md`, then run `python tools/tools.py identity check`. Creating a role creates
-   no tenure event and makes no session its holder.
+   --display "…"` writes a vacant PER skeleton and its empty TEN record, then prints the PER ID;
+   fill the six sections using `references/card.md`, then run
+   `python tools/tools.py identity check`. Creating a role creates no tenure event and makes no
+   session its holder.
 4. Edit a role card only when the owner asks. The owner defines the charter; edits take effect on
    the next `identity brief`, with git as the content history. Do not add a holder, state,
-   tenure log, link or generated block to the card.
+   tenure history, link or generated block to the card.
 5. Assume a vacant role with `python tools/tools.py identity assume <PER>`. Then run
    `identity brief` and confirm this session is the holder. Adopt the charter it prints: let
    Voice, Owns, Leaves, Overreach and Anchors shape how you act and decide. A role is not tool
-   permission.
+   permission. The command appends `assume` to the role's TEN record and prints that TEN ID; later
+   events for the same role print the same TEN ID.
 6. Hold at most one role per session. Do not assume, accept or recover a second role. Re-run
    `identity brief` after context compaction or a long gap; do not carry a remembered charter
    when the file can be read again.
 7. To transfer, act as the current holder. Write or refresh the handoff, fill it, then run
    `python tools/tools.py identity offer <PER> --handoff <HND>`. This opens one offer and does not
-   change the holder. Tell the successor to read the handoff and the offer.
+   change the holder. Tell the successor to read the handoff and the offer. Offer and accept share
+   the role's one TEN record; there is no separate offer or event ID.
 8. The successor must be an unbound session other than the holder. It reads the handoff and then
    accepts with `python tools/tools.py identity accept <PER> --synthesis "…"`, restating the
    charter and the handoff in its own words. The offer closes and the successor becomes the sole
@@ -80,7 +83,8 @@ grow into a history log.
 10. Use `python tools/tools.py identity recover <PER> --reason "…"` only when the owner explicitly
     asks, the role has a holder, there is no open offer, and this session is an unbound non-holder.
     It replaces the holder in one forced event with a recorded reason. Never call it a normal
-    transfer, never omit the reason, and never use it while an offer is open.
+    transfer, never omit the reason, and never use it while an offer is open. `forced` is derived
+    from `recover`; it is not a stored field.
 11. Regenerate and verify with `python tools/tools.py identity fold`,
     `python tools/tools.py identity check`, `python tools/tools.py identity read current` and
     `python tools/tools.py identity brief`. If a state handoff was involved, also run
@@ -96,12 +100,16 @@ grow into a history log.
   stewardship, not permission.
 - `python tools/tools.py identity check` exits 0, and aggregate `python tools/tools.py check` exits
   0 on the final tree.
-- The office invariants hold: one holder per role, one role per session, at most one open offer;
-  every offer references an existing handoff written by the offering holder; accepted offers
-  carry a non-empty synthesis; withdraw/release/recover carry a non-empty reason; recover is
-  forced and explicitly owner-requested.
+- The office invariants hold: each role has exactly one TEN record, one holder per active role,
+  one role per session, and at most one open offer; every offer references an existing handoff
+  written by the offering holder; accepted offers carry a non-empty synthesis;
+  withdraw/release/recover carry a non-empty reason; recover is forced and explicitly
+  owner-requested.
 - New or changed records are in `roles/` and `tenures/` only; the role card has no holder, state,
-  history or generated content; the views match a fresh fold.
+  history or generated content; the TEN body is `# Tenure` with one `## Events` marker and
+  append-only lines in non-decreasing `at` order; the views match a fresh fold.
+- Every tenure-mutating command printed the role's TEN ID; the same role keeps the same TEN ID
+  across events.
 
 ## Failure modes
 
@@ -118,23 +126,25 @@ grow into a history log.
 - The offer has no handoff or the handoff was written by another session → fix the handoff with the
   current holder before relying on the offer; aggregate `check` must pass.
 - A required synthesis or reason is missing → stop and ask; never bypass the command or hand-write
-  a TEN record.
+  a TEN event line.
 - The card is malformed → fix it with `references/card.md` and run `identity check` before assuming;
   do not weaken the check.
 - The session is anonymous → do not speak as a role, claim a holder, or write persona-shaped
   claims. A one-off voice is not a durable role.
-- Legacy identity records appear → do not convert, import or archive them under the new area;
-  report the check problem and ask the owner. This model has no compatibility path.
+- Legacy event-per-file TEN records appear → do not convert, merge, import or archive them under
+  the current area; report the check problem and ask the owner. This model has no compatibility
+  path: a role has one append-only TEN `Events` log.
 
 ## Example
 
 A new session needs the workspace steward role. It runs `identity brief`, sees `state: anonymous`,
 then uses `identity read current` or `identity list` to find the vacant role. It reads the existing
-card if present (creating it only if the owner asks) and runs `identity assume`; its next brief
-prints the full charter and adoption instruction. At the end it writes and fills a handoff as
-holder, offers the role with `identity offer`, and stops claiming the role. The next session is
-anonymous, sees the listed offer and reads the handoff, accepts with a synthesis, and its brief now
-shows the full charter and the current handoff. The old holder's brief now shows anonymous.
+card and its TEN record if present (creating them only if the owner asks) and runs `identity
+assume`, which prints the TEN ID; its next brief prints the full charter and adoption instruction.
+At the end it writes and fills a handoff as holder, offers the role with `identity offer`, and
+stops claiming the role. The next session is anonymous, sees the listed offer and reads the
+handoff, accepts with a synthesis, and its brief now shows the full charter and the current
+handoff. The old holder's brief now shows anonymous.
 
 ## Resources
 

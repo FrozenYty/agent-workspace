@@ -1,5 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Thread
+import time
 
 from tests.support import create_identity, fill_handoff, run_ws
 
@@ -47,7 +49,7 @@ def test_custom_session_ids_are_accepted_from_the_registry(workspace):
     assert run_ws(workspace, "identity", "brief", session=first).stdout.count("# V.E.S.T.A.") == 0
 
 
-def test_free_text_values_round_trip_through_frontmatter(workspace):
+def test_free_text_values_round_trip_through_events(workspace):
     role = create_identity(workspace)
     assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
     handoff = _handoff(workspace, session="session-a")
@@ -125,3 +127,29 @@ def test_concurrent_assume_serializes_and_records_one_tenure(workspace):
     current = run_ws(workspace, "identity", "read", "current", session=None).stdout
     assert f"`{role}`" in current
     assert "- Active: 1" in current
+
+
+def test_readers_briefly_retry_while_a_new_role_pair_is_published(workspace):
+    role = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    tenure_path = next(
+        path
+        for path in (workspace / ".agents" / "identity" / "tenures").glob("*.md")
+        if f"role: {role}" in path.read_text(encoding="utf-8")
+    )
+    original = tenure_path.read_text(encoding="utf-8")
+    tenure_path.unlink()
+
+    def restore():
+        time.sleep(0.06)
+        tenure_path.write_text(original, encoding="utf-8", newline="\n")
+
+    restorer = Thread(target=restore)
+    restorer.start()
+    try:
+        brief = run_ws(workspace, "identity", "brief", session="session-a")
+    finally:
+        restorer.join()
+    assert brief.ok, brief.stdout + brief.stderr
+    assert "holder: session-a" in brief.stdout
+    assert run_ws(workspace, "identity", "check", session=None).ok

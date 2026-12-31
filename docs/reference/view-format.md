@@ -90,18 +90,21 @@ Cell conventions inside the tables:
   value is the terminal time at full RFC 3339.
 - **`.agents/identity/current.md`** — `## Active roles` appears when at least one role has a
   holder (active or offered) and carries `| Role | Persona | Holder | Tenure | Since |`. Rows:
-  role code, persona plain, holder session code, effective tenure code, full timestamp; rows are
-  role ID ascending. `## Open offers` appears when at least one offer is open and carries
+  role code, persona plain, holder session code, the role's TEN record code and the current
+  effective event's full timestamp for `Since`; rows are role ID ascending. `## Open offers`
+  appears when at least one offer is open and carries
   `| Role | Persona | From | Handoff | Offered |`. Rows: role code, persona plain, current holder
   session code, handoff code, full timestamp; rows are role ID ascending. An empty section is
   omitted and no header-only table exists. `## Counts` keeps `Roles`, `Active`, `Open offers` and
   `Vacant` bullets.
 - **`.agents/identity/history.md`** — `## Tenures` appears when at least one event is inside the
   window and carries `| Event | Tenure | Role | Persona | From → To | At |`. Rows: event plain,
-  tenure ID code, role code, persona plain, transition, full timestamp; all stored events in the
-  window, including open offers, sorted by TEN ID ascending. A transition joins the two endpoints
-  with ` → `: each session endpoint is in backticks, while `vacant` and `—` stay plain. With no
-  visible events the section is omitted and no table exists. The header, window line and
+  the role's TEN record ID in code, role code, persona plain, transition, full timestamp; all
+  stored events in the window, including open offers, sorted by `at` ascending, then TEN ID
+  ascending, then event line order. A transition joins the two endpoints with ` → `: each session
+  endpoint is in backticks, while `vacant` stays plain. `offer` and `withdraw` keep the holder, so
+  both endpoints name the same session; `release` ends at `vacant`. With no visible events the
+  section is omitted and no table exists. The header, window line and
   `## Counts` (`Assumes`, `Offers`, `Accepts`, `Withdrawals`, `Releases`, `Recoveries`) are
   unchanged.
 - **`.agents/memory/index.md`** — generated header and kind legend unchanged. When active

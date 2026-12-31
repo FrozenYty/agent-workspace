@@ -9,6 +9,11 @@
 > [ADR 0014](0014-state-is-a-protocol-surface.md). Role cards, tenure events and read-side routing
 > replace the LSE lease ledger, the SUC state protocol and the takeover command. State keeps task
 > and handoff only.
+>
+> Amended by [ADR 0054](0054-tenure-is-one-role-log.md): the tenure storage unit is now one
+> append-only TEN `Events` log per role. The event-level fields, generation, event IDs and
+> TEN-ID global order described below are replaced; the pure role card, office STM, guards,
+> handoff link, routing and startup delivery remain.
 
 ## Context
 

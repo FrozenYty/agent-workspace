@@ -16,7 +16,7 @@ instant for a parser.
 |---|---|
 | record fields and event lines | the same RFC 3339 timestamp |
 | session registry `first_seen` | the same |
-| identity tenure `at` | the same; display, audit and history-window data only, never an event-order key (TEN ID order is authoritative) |
+| identity tenure `at` | the same; display, audit, history-window and global-history sort data, never a cross-record state-transition order; within one TEN record, line order is authoritative |
 | generated state/identity views | the same, rendered by `view_stamp` |
 | `tmp/index.md` `Created` | the same, rendered from the ID's UTC stamp |
 | memory dates, ADR dates, directory names | `YYYY-MM-DD` only |
@@ -27,7 +27,10 @@ instant for a parser.
 The parsers accept `Z`, any `±HH:MM` offset, and legacy fractional seconds. Writers emit whole
 seconds; views truncate legacy fractions. They reject a space separator, minute precision, a date
 without a time, and a timestamp without an offset. Ordering within a second belongs to the ID, not to
-the timestamp; [ids.md](ids.md) owns that rule.
+the timestamp; [ids.md](ids.md) owns that rule. Identity's global history projection also uses
+`at` as its primary key because role events have no event IDs: events sort by `at`, then TEN ID,
+then event line order. A TEN record's own line order remains authoritative and its `at` values
+cannot decrease.
 
 The session registry is appended in `first_seen` order; equal seconds keep append order. Because rows
 are never reordered, a new `first_seen` may not precede the last row. Registration fails rather

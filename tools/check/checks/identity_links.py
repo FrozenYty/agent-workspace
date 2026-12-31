@@ -1,11 +1,16 @@
-"""Cross-area contract from role offers to their state handoff records."""
+"""Cross-area contract from offers in tenure logs to state handoff records."""
 
 from __future__ import annotations
 
 import sys
 sys.dont_write_bytecode = True
+import re
 
 import lib
+
+EVENT_RE = re.compile(
+    r"^- (?P<at>\S+) \[(?P<session>[^\]]+)\] (?P<verb>[a-z]+)(?:: (?P<text>.*))?$"
+)
 
 
 def problems(ctx) -> list[str]:
@@ -18,28 +23,33 @@ def problems(ctx) -> list[str]:
     found: list[str] = []
     for path in sorted(tenures.glob("*.md")):
         try:
-            fields, _body = lib.parse_markdown(path.read_text(encoding="utf-8"))
-        except (OSError, lib.WorkspaceError):
+            fields, body = lib.parse_markdown(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, lib.WorkspaceError):
             continue
-        if fields.get("event") != "offer":
+        if fields.get("role") is None:
             continue
-        handoff = fields.get("handoff")
-        if not isinstance(handoff, str) or not handoff:
-            continue
-        target = entries / f"{handoff}.md"
-        if not target.is_file():
-            found.append(f"{path.name}: REF-2 offer handoff {handoff} does not exist")
-            continue
-        try:
-            hand_fields, _hand_body = lib.parse_markdown(target.read_text(encoding="utf-8"))
-        except (OSError, lib.WorkspaceError):
-            found.append(f"{path.name}: REF-2 offer handoff {handoff} is unreadable")
-            continue
-        if hand_fields.get("protocol") != "handoff":
-            found.append(f"{path.name}: REF-2 offer handoff {handoff} is not a handoff record")
-        elif hand_fields.get("written_by") != fields.get("written_by"):
-            found.append(
-                f"{path.name}: REF-2 offer handoff {handoff} was not written by "
-                f"{fields.get('written_by')}"
-            )
+        events = lib.sections(body).get("Events", "")
+        for raw in events.splitlines():
+            match = EVENT_RE.match(raw.strip())
+            if not match or match.group("verb") != "offer":
+                continue
+            handoff = match.group("text")
+            if not handoff:
+                continue
+            actor = match.group("session")
+            target = entries / f"{handoff}.md"
+            if not target.is_file():
+                found.append(f"{path.name}: REF-2 offer handoff {handoff} does not exist")
+                continue
+            try:
+                hand_fields, _hand_body = lib.parse_markdown(target.read_text(encoding="utf-8"))
+            except (OSError, UnicodeError, lib.WorkspaceError):
+                found.append(f"{path.name}: REF-2 offer handoff {handoff} is unreadable")
+                continue
+            if hand_fields.get("protocol") != "handoff":
+                found.append(f"{path.name}: REF-2 offer handoff {handoff} is not a handoff record")
+            elif hand_fields.get("written_by") != actor:
+                found.append(
+                    f"{path.name}: REF-2 offer handoff {handoff} was not written by {actor}"
+                )
     return found

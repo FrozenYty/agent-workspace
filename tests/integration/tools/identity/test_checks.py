@@ -1,7 +1,12 @@
-from datetime import datetime, timezone
+import re
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from tests.support import create_identity, enable, fill_handoff, identity_id, run_ws
+
+EVENT_LINE_RE = re.compile(
+    r"^- (?P<at>\S+) \[(?P<session>[^\]]+)\] (?P<verb>[a-z]+)(?:: (?P<text>.*))?$"
+)
 
 
 def _card_path(workspace: Path, role: str) -> Path:
@@ -23,67 +28,127 @@ def _fields(path: Path) -> dict[str, str]:
     return values
 
 
+def _tenure_for_role(workspace: Path, role: str) -> Path:
+    matches = [path for path in _tenure_paths(workspace) if _fields(path).get("role") == role]
+    assert len(matches) == 1, matches
+    return matches[0]
+
+
+def _event_lines(path: Path) -> list[str]:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    rows: list[str] = []
+    in_events = False
+    for line in lines:
+        if line.startswith("## "):
+            in_events = line.strip() == "## Events"
+            continue
+        if not in_events or not line.strip() or line.strip().startswith("<!--"):
+            continue
+        rows.append(line.strip())
+    return rows
+
+
+def _events(path: Path) -> list[dict[str, str | None]]:
+    rows: list[dict[str, str | None]] = []
+    for line in _event_lines(path):
+        match = EVENT_LINE_RE.match(line)
+        assert match, line
+        rows.append(match.groupdict())
+    return rows
+
+
+def _event_at(path: Path, ordinal: int, value: str) -> None:
+    lines = path.read_text(encoding="utf-8").splitlines()
+    in_events = False
+    seen = 0
+    for index, line in enumerate(lines):
+        if line.startswith("## "):
+            in_events = line.strip() == "## Events"
+            continue
+        if not in_events or not line.startswith("- "):
+            continue
+        seen += 1
+        if seen == ordinal:
+            head, _, rest = line.partition("] ")
+            session = head.split("[", 1)[1]
+            lines[index] = f"- {value} [{session}] {rest}"
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+            return
+    raise AssertionError(f"no event ordinal {ordinal} in {path}")
+
+
+def _now_local() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def _append_raw_event(
+    path: Path, *, at: str, session: str, verb: str, text: str | None = None
+) -> None:
+    line = f"- {at} [{session}] {verb}"
+    if text is not None:
+        line += f": {text}"
+    path.write_text(
+        path.read_text(encoding="utf-8").rstrip("\n") + "\n" + line + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
 def _replace(path: Path, old: str, new: str) -> None:
     text = path.read_text(encoding="utf-8")
     assert old in text, (path, old)
     path.write_text(text.replace(old, new, 1), encoding="utf-8", newline="\n")
 
 
-FIELD_ORDER = (
-    "id",
-    "role",
-    "event",
-    "generation",
-    "from",
-    "to",
-    "offer",
-    "handoff",
-    "written_by",
-    "synthesis",
-    "reason",
-    "forced",
-    "at",
-)
-
-
-def _write_event(path: Path, fields: dict[str, str]) -> None:
-    lines = ["---", *(f"{key}: {fields[key]}" for key in FIELD_ORDER), "---", ""]
-    lines.append(f"# Tenure — {fields['event']} — {fields['role']}")
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+def _restore(path: Path, original: str) -> None:
+    path.write_text(original, encoding="utf-8", newline="\n")
 
 
 def _next_ten_id(workspace: Path) -> str:
-    paths = _tenure_paths(workspace)
+    existing = {path.stem for path in _tenure_paths(workspace)}
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    stamps = sorted(path.stem[3:19] for path in paths)
-    if stamps and stamp < stamps[-1]:
-        stamp = stamps[-1]
-    value = f"TEN{stamp}ZZZZ"
-    assert value not in {path.stem for path in paths}
-    return value
+    for suffix in ("ZZZZ", "ZZZY", "ZZZX"):
+        value = f"TEN{stamp}{suffix}"
+        if value not in existing:
+            return value
+    raise AssertionError("could not find a fresh TEN ID")
 
 
 def _handoff(workspace: Path, session: str = "session-a", title: str = "Checks relay") -> str:
-    created = run_ws(
-        workspace, "state", "handoff", "new", "--title", title, session=session
-    )
+    created = run_ws(workspace, "state", "handoff", "new", "--title", title, session=session)
     assert created.ok, created.stderr
     handoff = created.stdout.strip().splitlines()[-1]
     fill_handoff(workspace, handoff)
     return handoff
 
 
-def test_placeholder_card_refuses_assume_and_fails_check(workspace):
+def _register_session(workspace: Path, session: str) -> None:
+    created = run_ws(
+        workspace, "state", "handoff", "new", "--title", "Register session", session=session
+    )
+    assert created.ok, created.stderr
+
+
+def test_placeholder_card_creates_empty_tenure_and_fails_check(workspace):
     enable(workspace, "identity")
     assert run_ws(workspace, "state", "fold", session=None).ok
     created = run_ws(workspace, "identity", "new", "--display", "Draft role", session=None)
     assert created.ok, created.stderr
     role = identity_id(created)
     assert role.startswith("PER")
+    paths = _tenure_paths(workspace)
+    assert len(paths) == 1
+    fields = _fields(paths[0])
+    assert fields["role"] == role
+    assert paths[0].stem == fields["id"]
+    assert _event_lines(paths[0]) == []
+    assert "# Tenure\n\n## Events\n<!-- generated by tools/identity; do not edit -->" in paths[0].read_text(
+        encoding="utf-8"
+    )
     assumed = run_ws(workspace, "identity", "assume", role, session="session-a")
     assert assumed.returncode == 3
     assert "role card" in assumed.stderr
-    assert _tenure_paths(workspace) == []
+    assert _event_lines(paths[0]) == []
 
     checked = run_ws(workspace, "identity", "check", session=None)
     assert checked.returncode == 1
@@ -91,6 +156,19 @@ def test_placeholder_card_refuses_assume_and_fails_check(workspace):
     assert "fill placeholder" in checked.stdout
     assert "identity check:" in checked.stdout
     assert checked.stderr == ""
+    baseline = checked.stdout
+    before_roles = len(list((workspace / ".agents" / "identity" / "roles").glob("*.md")))
+    before_tenures = len(_tenure_paths(workspace))
+    for display in ("Bad [link](x)", "Bad <https://example.invalid>", 'Bad <a href="x">y</a>'):
+        refused = run_ws(workspace, "identity", "new", "--display", display, session=None)
+        assert refused.returncode == 2
+        assert refused.stdout == ""
+        assert "identity new:" in refused.stderr
+    assert len(list((workspace / ".agents" / "identity" / "roles").glob("*.md"))) == before_roles
+    assert len(_tenure_paths(workspace)) == before_tenures
+    checked = run_ws(workspace, "identity", "check", session=None)
+    assert checked.returncode == 1
+    assert checked.stdout == baseline
     brief = run_ws(workspace, "identity", "brief", session="session-a")
     assert brief.ok
     assert "state: anonymous" in brief.stdout
@@ -106,19 +184,19 @@ def test_card_shape_and_legacy_entries_are_check_problems(workspace):
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
     assert "Leaves" in bad.stdout and "recipient" in bad.stdout
-    card.write_text(original, encoding="utf-8", newline="\n")
+    _restore(card, original)
 
     _replace(card, "kind: persona\n", "kind: persona\nholder: session-a\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
     assert "SHAPE-1" in bad.stdout and "frontmatter" in bad.stdout
-    card.write_text(original, encoding="utf-8", newline="\n")
+    _restore(card, original)
 
     _replace(card, "# V.E.S.T.A.\n", "preface\n\n# V.E.S.T.A.\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
     assert "first content" in bad.stdout
-    card.write_text(original, encoding="utf-8", newline="\n")
+    _restore(card, original)
     assert run_ws(workspace, "identity", "check", session=None).ok
 
     identity = workspace / ".agents" / "identity"
@@ -172,13 +250,56 @@ def test_card_purity_rejects_bold_gloss_tables_links_and_generated_lines(workspa
             "The workspace steward.\n\n### Extra heading\nTODO\n",
             "headings below H2",
         ),
+        (
+            "The workspace steward.\n",
+            "The workspace steward.\n\n  ## Extra heading\n",
+            "headings below H2",
+        ),
+        (
+            "The workspace steward.\n",
+            "The workspace steward.\n\n  # Extra heading\n",
+            "headings below H2",
+        ),
+        (
+            "The workspace steward.\n",
+            "The workspace steward.\n\nSetext heading\n---\n",
+            "Setext headings or horizontal rules",
+        ),
+        (
+            "The workspace steward.\n",
+            "The workspace steward. See [1].\n\n[1]: https://example.invalid\n",
+            "Markdown links",
+        ),
+        (
+            "The workspace steward.\n",
+            "The workspace steward. See <https://example.invalid>.\n",
+            "Markdown links",
+        ),
+        (
+            "The workspace steward.\n",
+            'The workspace steward. See <a href="https://example.invalid">x</a>.\n',
+            "raw HTML links",
+        ),
     ]
     for old, new, expected in cases:
         _replace(card, old, new)
         bad = run_ws(workspace, "identity", "check", session=None)
         assert bad.returncode == 1, expected
         assert expected in bad.stdout
-        card.write_text(original, encoding="utf-8", newline="\n")
+        _restore(card, original)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+    roles = workspace / ".agents" / "identity" / "roles"
+    for bad_id, expected in (
+        ("PER29991231T235959ZAAAA", "ID-1 ID time is in the future"),
+        ("PER20261231T235959ZIIII", "ID-1 ID suffix is not Crockford base32"),
+    ):
+        copy = roles / f"{bad_id}.md"
+        _restore(copy, original)
+        bad = run_ws(workspace, "identity", "check", session=None)
+        assert bad.returncode == 1
+        assert expected in bad.stdout
+        copy.unlink()
     assert run_ws(workspace, "identity", "check", session=None).ok
 
 
@@ -190,91 +311,400 @@ def test_duplicate_frontmatter_keys_are_rejected(workspace):
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
     assert "PARSE-1" in bad.stdout and "duplicate frontmatter field" in bad.stdout
-    card.write_text(card_original, encoding="utf-8", newline="\n")
+    _restore(card, card_original)
 
     assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
-    assume_path = _tenure_paths(workspace)[0]
-    original = assume_path.read_text(encoding="utf-8")
-    _replace(assume_path, f"role: {role}\n", f"role: {role}\nrole: {role}\n")
+    tenure_path = _tenure_for_role(workspace, role)
+    original = tenure_path.read_text(encoding="utf-8")
+    _replace(tenure_path, f"role: {role}\n", f"role: {role}\nrole: {role}\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
     assert "PARSE-1" in bad.stdout and "duplicate frontmatter field" in bad.stdout
-    assume_path.write_text(original, encoding="utf-8", newline="\n")
+    _restore(tenure_path, original)
     assert run_ws(workspace, "identity", "check", session=None).ok
 
 
-def test_tenure_shape_order_generation_and_view_problems(workspace):
+def test_tenure_structure_log_rules_and_one_per_role(workspace):
     role = create_identity(workspace)
     assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
     handoff = _handoff(workspace)
     assert run_ws(workspace, "identity", "offer", role, "--handoff", handoff, session="session-a").ok
-    assume_path = _tenure_paths(workspace)[0]
-    offer_path = _tenure_paths(workspace)[1]
-    assume_original = assume_path.read_text(encoding="utf-8")
-    offer_original = offer_path.read_text(encoding="utf-8")
+    tenure_path = _tenure_for_role(workspace, role)
+    original = tenure_path.read_text(encoding="utf-8")
+    tenure_id = _fields(tenure_path)["id"]
+    assert _fields(tenure_path) == {"id": tenure_id, "role": role}
+    assert tenure_path.read_text(encoding="utf-8").startswith(
+        f"---\nid: {tenure_id}\nrole: {role}\n---\n\n# Tenure\n\n## Events\n"
+    )
+    assert [event["verb"] for event in _events(tenure_path)] == ["assume", "offer"]
 
-    _replace(assume_path, "generation: 1\n", "generation: 2\n")
+    _replace(tenure_path, "# Tenure\n", f"# Tenure — {role}\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "generation" in bad.stdout
-    assume_path.write_text(assume_original, encoding="utf-8", newline="\n")
+    assert "first content line must be '# Tenure'" in bad.stdout
+    _restore(tenure_path, original)
 
-    assume_id = _fields(assume_path)["id"]
+    _replace(tenure_path, f"id: {tenure_id}\nrole: {role}\n", f"role: {role}\nid: {tenure_id}\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "tenure fields must use the canonical order" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, f"role: {role}\n", f"role: {role}\nevent: assume\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "tenure fields are not exact" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, f"id: {tenure_id}\n", "id: TEN29991231T235959ZAAAA\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "ID-1 id must be a TEN ID equal to the filename" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, f"role: {role}\n", "role: PERbad\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "role is not a PER ID" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, f"role: {role}\n", "role: PER29991231T235959ZAAAA\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "REF-1 role PER29991231T235959ZAAAA does not exist" in bad.stdout
+    _restore(tenure_path, original)
+
     _replace(
-        assume_path,
-        f"id: {assume_id}\nrole: {role}\n",
-        f"role: {role}\nid: {assume_id}\n",
+        tenure_path,
+        "<!-- generated by tools/identity; do not edit -->",
+        "<!-- manually written -->",
     )
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "canonical order" in bad.stdout
-    assume_path.write_text(assume_original, encoding="utf-8", newline="\n")
+    assert "GEN-1 the Events block must contain exactly one generated marker" in bad.stdout
+    _restore(tenure_path, original)
 
-    _replace(assume_path, "forced: false\n", "forced: maybe\n")
+    tenure_path.write_text(original.rstrip("\n") + "\n<!-- generated by tools/identity; do not edit -->\n", encoding="utf-8", newline="\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "forced must be a boolean" in bad.stdout
-    assume_path.write_text(assume_original, encoding="utf-8", newline="\n")
+    assert "GEN-1 the Events block must contain exactly one generated marker" in bad.stdout
+    _restore(tenure_path, original)
 
-    at_value = _fields(assume_path)["at"]
-    _replace(assume_path, f"at: {at_value}\n", "at: 2999-01-01T00:00:00+08:00\n")
+    moved_marker = original.replace(
+        "<!-- generated by tools/identity; do not edit -->\n", ""
+    ).rstrip("\n") + "\n<!-- generated by tools/identity; do not edit -->\n"
+    _restore(tenure_path, moved_marker)
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "at is in the future" in bad.stdout
-    assume_path.write_text(assume_original, encoding="utf-8", newline="\n")
+    assert "SHAPE-2 the generated marker must precede the event lines" in bad.stdout
+    _restore(tenure_path, original)
 
-    _replace(offer_path, "handoff: " + handoff, "handoff: null")
+    _replace(tenure_path, "# Tenure\n\n## Events", "# Tenure\n\nstray preface\n\n## Events")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "offer needs a handoff" in bad.stdout
-    offer_path.write_text(offer_original, encoding="utf-8", newline="\n")
+    assert "content before the Events section" in bad.stdout
+    _restore(tenure_path, original)
 
-    _replace(offer_path, "written_by: session-a", "written_by: session-b")
+    tenure_path.write_text(original.rstrip("\n") + "\n\n## Notes\nmanual\n", encoding="utf-8", newline="\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "written_by must equal from" in bad.stdout
-    offer_path.write_text(offer_original, encoding="utf-8", newline="\n")
+    assert "body must contain only '# Tenure' and '## Events'" in bad.stdout
+    _restore(tenure_path, original)
 
-    offer_path.write_text(
-        offer_original.rstrip("\n") + "\nextra body line\n",
-        encoding="utf-8",
-        newline="\n",
-    )
+    tenure_path.write_text(original.rstrip("\n") + "\nnot an event line\n", encoding="utf-8", newline="\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "body must be the H1 only" in bad.stdout
-    offer_path.write_text(offer_original, encoding="utf-8", newline="\n")
+    assert "malformed event line" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, " assume\n", " assume: extra\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "assume takes no text" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, f"offer: {handoff}", "offer: not-a-handoff")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "offer text must be a handoff HND ID" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, f"offer: {handoff}", "promote: " + handoff)
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "unknown verb 'promote'" in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, " offer: ", " offer:  ")
+    # Leading spaces after the colon are ordinary text; the HND rule still rejects it.
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "offer text must be a handoff HND ID" in bad.stdout
+    _restore(tenure_path, original)
+
+    _event_at(tenure_path, 1, "2999-01-01T00:00:00+08:00")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "event 1 at is in the future" in bad.stdout
+    _restore(tenure_path, original)
+
+    now = datetime.now().astimezone()
+    _event_at(tenure_path, 1, (now - timedelta(seconds=30)).isoformat(timespec="seconds"))
+    _event_at(tenure_path, 2, (now - timedelta(hours=2)).isoformat(timespec="seconds"))
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "BEHAVE-2 event 2 time goes backwards" in bad.stdout
+    assert "in the future" not in bad.stdout
+    _restore(tenure_path, original)
+
+    _replace(tenure_path, "[session-a] assume", "[session-z] assume")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "REF-1 event 1 session session-z is not in the workspace session registry" in bad.stdout
+    _restore(tenure_path, original)
+
+    _event_at(tenure_path, 2, "not-a-stamp")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "event 2 at is not a valid local RFC 3339 timestamp" in bad.stdout
+    _restore(tenure_path, original)
 
     assert run_ws(workspace, "identity", "check", session=None).ok
-    assert run_ws(workspace, "identity", "fold", session=None).ok
+
     current_path = workspace / ".agents" / "identity" / "current.md"
     current_original = current_path.read_text(encoding="utf-8")
     current_path.write_text(current_original + "\nmanual line\n", encoding="utf-8", newline="\n")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "GEN-1" in bad.stdout
-    assert "does not match a fresh run" in bad.stdout
-    current_path.write_text(current_original, encoding="utf-8", newline="\n")
+    assert "GEN-1" in bad.stdout and "does not match a fresh run" in bad.stdout
+    _restore(current_path, current_original)
+
+    history_path = workspace / ".agents" / "identity" / "history.md"
+    history_original = history_path.read_text(encoding="utf-8")
+    history_path.unlink()
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "history.md: GEN-1 the view is missing" in bad.stdout
+    _restore(history_path, history_original)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+    current_lines = current_original.splitlines()
+    assert current_lines[1].startswith("Generated by `")
+    current_lines[1] = re.sub(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}",
+        "2000-01-01T00:00:00+08:00",
+        current_lines[1],
+        count=1,
+    )
+    current_path.write_text("\n".join(current_lines) + "\n", encoding="utf-8", newline="\n")
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+    del current_lines[1]
+    current_path.write_text("\n".join(current_lines) + "\n", encoding="utf-8", newline="\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "current.md: GEN-1 the view does not match a fresh run" in bad.stdout
+
+    current_path.write_text(
+        current_original.rstrip("\n")
+        + "\nGenerated by `workspace identity fold` at 2000-01-01T00:00:00+08:00; do not edit.\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "current.md: GEN-1 the view does not match a fresh run" in bad.stdout
+    _restore(current_path, current_original)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+    parent = tenure_path.parent
+    for bad_id, expected in (
+        ("TEN20261399T999999ZAAAA", "ID-1 tenure record ID 'TEN20261399T999999ZAAAA' is not a valid TEN ID"),
+        ("TEN29991231T235959ZAAAA", "ID-1 tenure record ID 'TEN29991231T235959ZAAAA' has a future timestamp"),
+        ("TEN20261231T235959ZIIII", "ID-1 tenure record ID 'TEN20261231T235959ZIIII' is not a valid TEN ID"),
+    ):
+        bad_path = parent / f"{bad_id}.md"
+        _restore(bad_path, original.replace(f"id: {tenure_id}", f"id: {bad_id}"))
+        tenure_path.unlink()
+        bad = run_ws(workspace, "identity", "check", session=None)
+        assert bad.returncode == 1
+        assert expected in bad.stdout
+        bad_path.unlink()
+        _restore(tenure_path, original)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+    duplicate_id = _next_ten_id(workspace)
+    duplicate_path = tenure_path.parent / f"{duplicate_id}.md"
+    _restore(duplicate_path, original.replace(f"id: {tenure_id}", f"id: {duplicate_id}"))
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert f"REF-1 role has 2 tenure records; expected exactly one" in bad.stdout
+    assert "BEHAVE-1 duplicate tenure record" in bad.stdout
+    duplicate_path.unlink()
+
+    orphan_id = _next_ten_id(workspace)
+    orphan_path = tenure_path.parent / f"{orphan_id}.md"
+    _restore(
+        orphan_path,
+        original.replace(f"id: {tenure_id}", f"id: {orphan_id}").replace(
+            f"role: {role}", "role: PER29991231T235959ZAAAA"
+        ),
+    )
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "REF-1 role PER29991231T235959ZAAAA does not exist" in bad.stdout
+    listed = run_ws(workspace, "identity", "list", session=None)
+    assert listed.returncode == 3
+    orphan_path.unlink()
+
+    invalid_name = tenure_path.parent / "notes.md"
+    _restore(invalid_name, original)
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "PLACE-1 tenure records must use a TEN ID as the filename" in bad.stdout
+    invalid_name.unlink()
+
+    missing_path = tenure_path.with_suffix(".bak")
+    tenure_path.rename(missing_path)
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert f"REF-1 role has no tenure record" in bad.stdout
+    missing_path.rename(tenure_path)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+
+def test_legacy_event_per_file_tenure_layout_is_invalid(workspace):
+    role = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    tenure_path = _tenure_for_role(workspace, role)
+    original = tenure_path.read_text(encoding="utf-8")
+    tenure_id = _fields(tenure_path)["id"]
+    legacy = "\n".join(
+        [
+            "---",
+            f"id: {tenure_id}",
+            f"role: {role}",
+            "event: assume",
+            "generation: 1",
+            "from: null",
+            "to: session-a",
+            "offer: null",
+            "handoff: null",
+            "written_by: session-a",
+            "synthesis: null",
+            "reason: null",
+            "forced: false",
+            "at: 2026-12-29T02:03:55+08:00",
+            "---",
+            "",
+            f"# Tenure — assume — {role}",
+            "",
+        ]
+    )
+    _restore(tenure_path, legacy)
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "tenure fields are not exact" in bad.stdout
+    assert "first content line must be '# Tenure'" in bad.stdout
+    assert "Events section is missing" in bad.stdout
+    _restore(tenure_path, original)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+
+def test_unreadable_role_and_tenure_entries_are_check_problems(workspace):
+    role = create_identity(workspace)
+    tenures = workspace / ".agents" / "identity" / "tenures"
+    bogus_tenure = tenures / "TEN29991231T235959ZAAAA.md"
+    bogus_tenure.mkdir()
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "TEN29991231T235959ZAAAA.md: PARSE-1" in bad.stdout
+    bogus_tenure.rmdir()
+
+    roles = workspace / ".agents" / "identity" / "roles"
+    bogus_card = roles / "PER29991231T235959ZAAAA.md"
+    bogus_card.mkdir()
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "PER29991231T235959ZAAAA.md: PARSE-1" in bad.stdout
+    bogus_card.rmdir()
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+
+def test_invalid_utf8_records_fail_check_without_an_internal_error(workspace):
+    role = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    tenure_path = _tenure_for_role(workspace, role)
+    original = tenure_path.read_bytes()
+    tenure_path.write_bytes(original + b"\xff\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "PARSE-1 the record is not valid UTF-8" in bad.stdout
+    checked = run_ws(workspace, "check", session=None)
+    assert checked.returncode == 1
+    assert checked.stderr == ""
+    assert "internal error" not in checked.stdout + checked.stderr
+    tenure_path.write_bytes(original)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+    card_path = workspace / ".agents" / "identity" / "roles" / f"{role}.md"
+    card_original = card_path.read_bytes()
+    card_path.write_bytes(card_original + b"\xff\n")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert f"{card_path.name}: PARSE-1 the card is not valid UTF-8" in bad.stdout
+    checked = run_ws(workspace, "check", session=None)
+    assert checked.returncode == 1
+    assert "internal error" not in checked.stdout + checked.stderr
+    card_path.write_bytes(card_original)
+    assert run_ws(workspace, "identity", "check", session=None).ok
+
+
+def test_literal_replacement_character_in_a_reason_remains_valid_utf8(workspace):
+    role = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    reason = "operator note: \ufffd observed in exported text"
+    released = run_ws(
+        workspace, "identity", "release", role, "--reason", reason, session="session-a"
+    )
+    assert released.ok, released.stderr
+    assert run_ws(workspace, "identity", "check", session=None).ok
+    history = run_ws(workspace, "identity", "history", role, session=None).stdout
+    assert f"reason={reason}" in history
+
+
+def test_identity_container_paths_must_be_directories(workspace):
+    enable(workspace, "identity")
+    identity = workspace / ".agents" / "identity"
+    identity.write_text("not a directory\n", encoding="utf-8")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "PLACE-1 .agents/identity must be a directory" in bad.stdout
+    checked = run_ws(workspace, "check", session=None)
+    assert checked.returncode == 1
+    assert checked.stderr == ""
+    for args in (("identity", "list"), ("identity", "fold"), ("identity", "new", "--display", "Next")):
+        refused = run_ws(workspace, *args, session=None)
+        assert refused.returncode in (2, 3), (args, refused.returncode, refused.stdout, refused.stderr)
+        assert "internal error" not in refused.stderr
+        assert "identity check" in refused.stderr
+    identity.unlink()
+
+    assert run_ws(workspace, "identity", "fold", session=None).ok
+    for name in ("roles", "tenures"):
+        container = identity / name
+        container.write_text("not a directory\n", encoding="utf-8")
+        bad = run_ws(workspace, "identity", "check", session=None)
+        assert bad.returncode == 1
+        assert f"PLACE-1 {name} must be a directory" in bad.stdout
+        checked = run_ws(workspace, "check", session=None)
+        assert checked.returncode == 1
+        assert checked.stderr == ""
+        refused = run_ws(workspace, "identity", "list", session=None)
+        assert refused.returncode in (2, 3)
+        assert "internal error" not in refused.stderr
+        assert "identity check" in refused.stderr
+        container.unlink()
     assert run_ws(workspace, "identity", "check", session=None).ok
 
 
@@ -283,39 +713,26 @@ def test_forged_double_offer_and_closed_offer_accept_fail_replay(workspace):
     assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
     handoff = _handoff(workspace)
     assert run_ws(workspace, "identity", "offer", role, "--handoff", handoff, session="session-a").ok
-    offer_path = next(path for path in _tenure_paths(workspace) if _fields(path)["event"] == "offer")
-    offer_fields = _fields(offer_path)
+    tenure_path = _tenure_for_role(workspace, role)
+    original = tenure_path.read_text(encoding="utf-8")
 
-    double_id = _next_ten_id(workspace)
-    double_path = offer_path.parent / f"{double_id}.md"
-    _write_event(double_path, {**offer_fields, "id": double_id})
+    _append_raw_event(tenure_path, at=_now_local(), session="session-a", verb="offer", text=handoff)
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
     assert "BEHAVE-1" in bad.stdout
     assert "offer requires an active role with no open offer" in bad.stdout
-    double_path.unlink()
+    _restore(tenure_path, original)
 
     assert run_ws(
         workspace, "identity", "withdraw", role, "--reason", "rethink", session="session-a"
     ).ok
-    created = run_ws(
-        workspace, "state", "handoff", "new", "--title", "Register B", session="session-b"
-    )
-    assert created.ok, created.stderr
-    accept_id = _next_ten_id(workspace)
-    accept_path = offer_path.parent / f"{accept_id}.md"
-    _write_event(
-        accept_path,
-        {
-            **offer_fields,
-            "id": accept_id,
-            "event": "accept",
-            "to": "session-b",
-            "offer": offer_fields["id"],
-            "handoff": "null",
-            "written_by": "session-b",
-            "synthesis": "I accept the closed offer.",
-        },
+    _register_session(workspace, "session-b")
+    _append_raw_event(
+        tenure_path,
+        at=_now_local(),
+        session="session-b",
+        verb="accept",
+        text="I accept the closed offer.",
     )
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
@@ -323,57 +740,55 @@ def test_forged_double_offer_and_closed_offer_accept_fail_replay(workspace):
     assert "accept requires an open offer" in bad.stdout
 
 
-def test_forged_session_binding_and_recover_shape_fail_check(workspace):
+def test_forged_session_binding_and_recover_guards_fail_check(workspace):
     first = create_identity(workspace, "First role")
     second = create_identity(workspace, "Second role")
     assert run_ws(workspace, "identity", "assume", first, session="session-a").ok
     assert run_ws(workspace, "identity", "assume", second, session="session-b").ok
-    second_path = next(
-        path for path in _tenure_paths(workspace) if _fields(path)["role"] == second
-    )
-    original = second_path.read_text(encoding="utf-8")
-    _write_event(
-        second_path,
-        {**_fields(second_path), "to": "session-a", "written_by": "session-a"},
-    )
+    second_path = _tenure_for_role(workspace, second)
+    second_original = second_path.read_text(encoding="utf-8")
+    _replace(second_path, "[session-b] assume", "[session-a] assume")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
     assert "BEHAVE-1" in bad.stdout
-    assert "session session-a already holds a role" in bad.stdout
-    second_path.write_text(original, encoding="utf-8", newline="\n")
+    assert "session session-a holds multiple roles" in bad.stdout
+    _restore(second_path, second_original)
 
-    first_path = next(
-        path for path in _tenure_paths(workspace) if _fields(path)["role"] == first
-    )
-    recover_id = _next_ten_id(workspace)
-    recover_path = first_path.parent / f"{recover_id}.md"
-    _write_event(
-        recover_path,
-        {
-            "id": recover_id,
-            "role": first,
-            "event": "recover",
-            "generation": "2",
-            "from": "session-a",
-            "to": "session-b",
-            "offer": "null",
-            "handoff": "null",
-            "written_by": "session-b",
-            "synthesis": "null",
-            "reason": "owner asked",
-            "forced": "false",
-            "at": _fields(first_path)["at"],
-        },
-    )
+    first_path = _tenure_for_role(workspace, first)
+    first_original = first_path.read_text(encoding="utf-8")
+    _append_raw_event(first_path, at=_now_local(), session="session-a", verb="recover", text="owner asked")
     bad = run_ws(workspace, "identity", "check", session=None)
     assert bad.returncode == 1
-    assert "SHAPE-2" in bad.stdout
-    assert "recover forced must be true" in bad.stdout
+    assert "recover actor session-a is not an unbound non-holder" in bad.stdout
+    _restore(first_path, first_original)
+
+    _register_session(workspace, "session-c")
+    _append_raw_event(first_path, at=_now_local(), session="session-c", verb="recover")
+    bad = run_ws(workspace, "identity", "check", session=None)
+    assert bad.returncode == 1
+    assert "recover needs non-empty text" in bad.stdout
+    _restore(first_path, first_original)
+
+    _append_raw_event(
+        first_path, at=_now_local(), session="session-c", verb="recover", text="owner asked"
+    )
+    assert run_ws(workspace, "identity", "fold", session=None).ok
+    assert run_ws(workspace, "identity", "check", session=None).ok
+    history = run_ws(workspace, "identity", "history", first, session=None).stdout
+    assert "recover" in history and "forced=true" in history and "reason=owner asked" in history
+    _restore(first_path, first_original)
+    assert run_ws(workspace, "identity", "fold", session=None).ok
 
 
 def test_offer_handoff_cross_checks_are_aggregate_only(workspace):
     role = create_identity(workspace)
     assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    for bad_handoff in ("HND20261399T999999ZAAAA", "HND20261229T000000ZIIII"):
+        refused = run_ws(
+            workspace, "identity", "offer", role, "--handoff", bad_handoff, session="session-a"
+        )
+        assert refused.returncode == 2
+        assert refused.stdout == ""
     missing = "HND20261229T000000ZAAAA"
     offered = run_ws(
         workspace, "identity", "offer", role, "--handoff", missing, session="session-a"
@@ -433,3 +848,40 @@ def test_disabled_identity_area_is_ignored_by_aggregate_check(workspace):
     )
     assert run_ws(workspace, "check", session=None).ok
     assert run_ws(workspace, "identity", "check", session=None).returncode == 2
+
+
+def test_invalid_utf8_handoff_fails_cross_check_without_internal_error(workspace):
+    role = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    handoff = _handoff(workspace)
+    assert run_ws(
+        workspace, "identity", "offer", role, "--handoff", handoff, session="session-a"
+    ).ok
+    handoff_path = workspace / ".agents" / "state" / "entries" / f"{handoff}.md"
+    original = handoff_path.read_bytes()
+    handoff_path.write_bytes(original + b"\xff\n")
+    checked = run_ws(workspace, "check", session=None)
+    assert checked.returncode == 1
+    assert checked.stderr == ""
+    assert "REF-2 offer handoff" in checked.stdout
+    assert "unreadable" in checked.stdout
+    assert "internal error" not in checked.stdout + checked.stderr
+    handoff_path.write_bytes(original)
+    assert run_ws(workspace, "check", session=None).ok
+
+
+def test_offer_handoff_target_must_be_a_handoff_protocol_record(workspace):
+    role = create_identity(workspace)
+    assert run_ws(workspace, "identity", "assume", role, session="session-a").ok
+    handoff = _handoff(workspace)
+    handoff_path = workspace / ".agents" / "state" / "entries" / f"{handoff}.md"
+    original = handoff_path.read_text(encoding="utf-8")
+    _replace(handoff_path, "protocol: handoff\n", "protocol: task\n")
+    assert run_ws(
+        workspace, "identity", "offer", role, "--handoff", handoff, session="session-a"
+    ).ok
+    assert run_ws(workspace, "identity", "check", session=None).ok
+    checked = run_ws(workspace, "check", session=None)
+    assert checked.returncode == 1
+    assert f"offer handoff {handoff} is not a handoff record" in checked.stdout
+    _restore(handoff_path, original)

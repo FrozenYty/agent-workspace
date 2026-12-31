@@ -14,6 +14,10 @@
 > Amended by [ADR 0053](0053-roles-hold-tenure-events.md): state protocols are task and handoff
 > only; identity's tenure order is TEN ID ascending and its views are role/offer and tenure
 > tables. The attention-order rule for state views remains.
+>
+> Ordering amended by [ADR 0054](0054-tenure-is-one-role-log.md): identity's active roles and
+> open offers sort by PER ID, and its global history projection sorts by event `at`, then TEN ID,
+> then event line order. Within a TEN record, line order is authoritative.
 
 ## Context
 

@@ -4,7 +4,46 @@ What is not done yet, in the order it matters. This is intent, not a task list:
 live work is in the state area (`python tools/tools.py state read`), and completed reasoning
 is in `decisions/`.
 
-## Current — v0.11.1
+## Current — v0.12.0
+
+v0.12.0 is the one-tenure-log release. It is a breaking identity redesign with no compatibility
+reader, converter or legacy directory:
+
+- **One TEN per role.** Each PER card has exactly one tenure record under
+  `.agents/identity/tenures/`. `identity new --display "…"` creates the role card and its empty
+  TEN record together and prints the PER ID. A missing, duplicate or orphan TEN is a check problem;
+  the old event-per-file layout is no longer valid. The record has only `id` and `role`
+  frontmatter, the H1 `# Tenure`, one `## Events` section and its generated marker. The display
+  name stays on the mutable role card; the H1 is a stable type label rather than a copy of IDs.
+- **Events are an append-only role log.** Lines use `- <at> [<session>] <verb>[: <text>]` for
+  `assume`, `offer`, `accept`, `withdraw`, `release` and `recover`. The stored event is only the
+  fact: actor, verb, required text and time. Holder transitions, offer closure, handoff resolution,
+  writer, synthesis, reason and `forced` are derived by replay; `recover` implies `forced`.
+  `generation`, event-level IDs and the old 11 event fields are gone: only `id` and `role` remain
+  in frontmatter, and verb, actor, text and time live on the line. Line order is authoritative
+  within a record, `at` must be non-decreasing and not in the future, and the office matrix,
+  derived-office one-role-per-session rule and single-open-offer guard remain.
+- **Commands print the role's TEN ID.** `assume`, `offer`, `accept`, `withdraw`, `release` and
+  `recover` append to the role's one record and print that same TEN ID on every subsequent event;
+  `identity new` still prints the PER ID. There is no new event ID. `identity show` and `identity
+  brief` read open offers as `from <session>, handoff <HND>` or `none`; the anonymous brief lists
+  the PER ID, persona and offering session.
+- **Views are projections.** Active roles and open offers remain PER-ID ordered; `Tenure` is the
+  role's TEN ID and `Since` is the current effective event's `at`. Global `history.md` sorts by
+  event `at` ascending, then TEN ID ascending, then event line order, and windows by `at`'s local
+  date. `identity history <PER>` follows record line order. [ADR 0054](decisions/0054-tenure-is-one-role-log.md)
+  records the design and research basis, amends ADR 0053's storage/generation/order clauses, and
+  adds the ordering amendment to ADR 0039.
+- **Checks and docs move together.** `identity check` enforces pairing, fixed record shape,
+  grammar, timestamps, replay and views; aggregate `identity_links` reads `offer` lines inside the
+  log and verifies HND existence, protocol and writer. The identity README, persona guidance,
+  identity-lifecycle skill, view/output contracts, reference pages, check README and tests are
+  updated. The [apply-update guide](how-to/apply-template-update.md) adds the breaking
+  v0.11.1→v0.12.0 cutover: keep PER cards, preserve old TEN files only in git history, rebuild one
+  `Events` log per role with new TEN IDs, regenerate views and copy `VERSION` last. The template
+  still ships identity disabled; the `v0.11.1` and earlier tags are immutable.
+
+## Previous release — v0.11.1
 
 v0.11.1 is the role-card writing-standard patch. It changes documentation and the
 identity-lifecycle card reference only; it changes no tool code, schema, command, view, config or
@@ -27,8 +66,8 @@ record:
 
 ## Previous release — v0.11.0
 
-v0.11.0 was the identity roles-and-tenure release (the card-writing standard is in v0.11.1; see
-Current). It replaced the PER card plus LSE lease ledger,
+v0.11.0 was the identity roles-and-tenure release (the card-writing standard is in v0.11.1; the
+storage model was superseded by the v0.12.0 one-log design above). It replaced the PER card plus LSE lease ledger,
 the state-owned SUC succession protocol and takeover with pure role charters, append-only tenure
 events, derived office state and read-side routing. It is a breaking identity/state change with no
 compatibility layer, converter, legacy archive or automatic record migration; old records remain
@@ -143,7 +182,7 @@ view shape, phase step or record/config schema:
 
 This is the historical v0.9.0 record. v0.10.0 added handoff replacement and the review clock;
 v0.10.1 made the documentation self-contained; v0.11.0 replaced the identity lease tables with
-role/offer and tenure tables (see Current). The generated-view tables, handbook routes `Page`
+role/offer and tenure tables (see the v0.11.0 entry above). The generated-view tables, handbook routes `Page`
 column and view format described here remain. v0.9.0 was the generated-view format release. It
 makes record inventory and index views
 consistent Markdown tables and adds a `Page` column to the generated handbook routes. It changes
@@ -190,7 +229,7 @@ handbook page, session registry row, config value or schema:
 This is the historical v0.8.0 record. v0.9.0 made record inventory views tables and added the
 handbook routes `Page` column; v0.10.0 added handoff replacement and review; v0.10.1 made the
 documentation self-contained; v0.11.0 changed identity's startup row to `identity brief` and
-removed its finish row (see Current). The two-phase lifecycle, startup view and finish view
+removed its finish row (see the v0.11.0 entry above). The two-phase lifecycle, startup view and finish view
 described here remain. v0.8.0 was the two-phase lifecycle release. It added the symmetric
 Start/Finish boot contract, explicit
 `finish_order` metadata, the generated read-only `finish` view and owner README `## Finish`
@@ -239,7 +278,7 @@ sections; it changed no state record, handbook page, config value, cache or sche
 This is the historical v0.7.0 record. v0.8.0 added the symmetric finish view, finish metadata,
 optional read-only phase steps and the AGENTS Finish step; v0.9.0 added the generated-view
 tables; v0.10.0 added handoff replacement and review; v0.10.1 made the documentation
-self-contained; v0.11.0 changed identity's phase rows (see Current). The startup view and
+self-contained; v0.11.0 changed identity's phase rows (see the v0.11.0 entry above). The startup view and
 handbook route read described here remain.
 v0.7.0 was the explicit startup-order release:
 

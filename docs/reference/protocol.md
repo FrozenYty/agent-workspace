@@ -102,7 +102,9 @@ Rules the checker enforces:
   field, non-terminal records do not.
 - `event_log`, when declared, names a generated append-only section. A state protocol with an
   `event_log` module declares its event verbs and a `replay()` function; the shared state
-  event-log contract owns the envelope while the protocol owns the meaning and guards.
+  event-log contract owns the envelope while the protocol owns the meaning and guards. Identity's
+  tenure protocol also declares `event_log = "Events"`, but owns its role-level record envelope,
+  event grammar and replay directly.
 - `commands` are unique with a summary and valid parameter declarations; single-protocol protocol
   commands do not collide with engine commands.
 - a command may declare `emits` as a list of unique non-empty event names; those names are events
@@ -131,7 +133,8 @@ review clock or other invariant is a rule, not an automatic transition. Every ev
 
 A protocol may have no terminal state (identity's tenure, handbook's page, memory's entry); its
 matrix then has no `(terminal)` labels. A single-component protocol with no transitions at all is
-not a protocol: use `protocol = "none"`.
+not a protocol: use `protocol = "none"`. Identity's tenure record follows the append-only
+`Events`-log family but binds exactly one TEN record to each role; it is not a record per event.
 
 ## Views, ledgers and history
 

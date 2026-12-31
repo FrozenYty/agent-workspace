@@ -16,9 +16,7 @@ def _display(cards: list[dict]) -> dict[str, str]:
     return {card["name"]: card["h1"] or card["name"] for card in cards}
 
 
-def render_current(ctx, cards: list[dict], events: list[dict], state: dict[str, dict] | None = None) -> str:
-    if state is None:
-        state, _ = tenure.replay(events, cards)
+def render_current(ctx, cards: list[dict], state: dict[str, dict]) -> str:
     display = _display(cards)
     active_roles = [role for role in sorted(state) if state[role]["holder"] is not None]
     offers = [role for role in sorted(state) if state[role]["open_offer"] is not None]
@@ -35,13 +33,14 @@ def render_current(ctx, cards: list[dict], events: list[dict], state: dict[str, 
         for role in active_roles:
             info = state[role]
             effective = info["effective"]
+            record = info["tenure"]
             lines.append(
                 lib.table_row(
                     f"`{role}`",
                     display.get(role, role),
                     f"`{info['holder']}`",
-                    f"`{effective['name']}`" if effective else "—",
-                    lib.view_stamp(effective["fm"].get("at")) if effective else "—",
+                    f"`{record['name']}`" if record else "—",
+                    lib.view_stamp(effective["at"]) if effective else "—",
                 )
             )
         lines.append("")
@@ -55,9 +54,9 @@ def render_current(ctx, cards: list[dict], events: list[dict], state: dict[str, 
                 lib.table_row(
                     f"`{role}`",
                     display.get(role, role),
-                    f"`{offer['fm'].get('from')}`",
-                    f"`{offer['fm'].get('handoff')}`",
-                    lib.view_stamp(offer["fm"].get("at")),
+                    f"`{offer['from']}`",
+                    f"`{offer['handoff']}`",
+                    lib.view_stamp(offer["at"]),
                 )
             )
         lines.append("")
@@ -76,41 +75,35 @@ def render_current(ctx, cards: list[dict], events: list[dict], state: dict[str, 
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _transition(fm: dict) -> str:
-    event = fm.get("event")
-    source = fm.get("from")
-    target = fm.get("to")
-    if event == "assume":
-        return f"vacant → `{target}`"
-    if event == "offer":
-        return f"`{source}` → —"
-    if event == "accept":
-        return f"`{source}` → `{target}`"
-    if event == "withdraw":
-        return f"`{source}` → —"
-    if event == "release":
-        return f"`{source}` → vacant"
-    if event == "recover":
-        return f"`{source}` → `{target}`"
-    return f"`{source}` → `{target}`"
+def _transition(event: dict) -> str:
+    source = event.get("from")
+    target = event.get("to")
+    source_text = "vacant" if source is None else f"`{source}`"
+    target_text = "vacant" if target is None else f"`{target}`"
+    return f"{source_text} → {target_text}"
 
 
-def render_history(ctx, cards: list[dict], events: list[dict], days: int, show_all: bool = False) -> str:
+def render_history(
+    ctx,
+    cards: list[dict],
+    events: list[dict],
+    days: int,
+    show_all: bool = False,
+) -> str:
     display = _display(cards)
-    ordered = sorted(events, key=lambda item: item["name"])
     visible: list[dict] = []
-    for record in ordered:
-        at_value = record["fm"].get("at")
-        date = lib.date_of(at_value)
+    for event in events:
+        date = lib.date_of(event.get("at"))
         if date is None:
             continue
         age = (ctx.host.clock.today() - datetime.strptime(date, "%Y-%m-%d").date()).days
         if show_all or 0 <= age < days:
-            visible.append(record)
+            visible.append(event)
+    visible.sort(key=tenure.history_sort_key)
     count_keys = ("assume", "offer", "accept", "withdraw", "release", "recover")
     counts = {key: 0 for key in count_keys}
     for record in events:
-        event = record["fm"].get("event")
+        event = record.get("event")
         if event in counts:
             counts[event] += 1
     lines = [
@@ -127,17 +120,16 @@ def render_history(ctx, cards: list[dict], events: list[dict], days: int, show_a
         lines.append("## Tenures")
         lines.append("| Event | Tenure | Role | Persona | From → To | At |")
         lines.append("|---|---|---|---|---|---|")
-        for record in visible:
-            fm = record["fm"]
-            role = fm.get("role")
+        for event in visible:
+            role = event.get("role")
             lines.append(
                 lib.table_row(
-                    fm.get("event", "?"),
-                    f"`{record['name']}`",
+                    event.get("event", "?"),
+                    f"`{event.get('tenure', '?')}`",
                     f"`{role}`",
                     display.get(role, role),
-                    _transition(fm),
-                    lib.view_stamp(fm.get("at")),
+                    _transition(event),
+                    lib.view_stamp(event.get("at")),
                 )
             )
         lines.append("")
@@ -157,12 +149,10 @@ def render_history(ctx, cards: list[dict], events: list[dict], days: int, show_a
     return "\n".join(lines).rstrip() + "\n"
 
 
-def fold(ctx, cards: list[dict], events: list[dict], state: dict[str, dict] | None = None) -> None:
+def fold(ctx, cards: list[dict], state: dict[str, dict], events: list[dict]) -> None:
     fs = ctx.host.fs
     fs.mkdir(identity_dir(ctx))
-    if state is None:
-        state, _ = tenure.replay(events, cards)
-    fs.write_text_atomic(current_view(ctx), render_current(ctx, cards, events, state))
+    fs.write_text_atomic(current_view(ctx), render_current(ctx, cards, state))
     fs.write_text_atomic(
         history_view(ctx),
         render_history(ctx, cards, events, history_days(ctx.config)),

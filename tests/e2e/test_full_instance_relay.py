@@ -216,7 +216,11 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
     identity = identity_id(created)
     fill_card(workspace, identity)
     _ok(_run(workspace, "identity", "check"), "identity check after card")
-    _ok(_run(workspace, "identity", "assume", identity, session=SESSION_A), "identity assume A")
+    assumed = _ok(
+        _run(workspace, "identity", "assume", identity, session=SESSION_A), "identity assume A"
+    )
+    tenure = assumed.stdout.strip()
+    assert tenure.startswith("TEN")
     brief_a = _ok(_run(workspace, "identity", "brief", session=SESSION_A), "identity brief A")
     assert "# E2E Steward" in brief_a.stdout
     assert "You are the current holder of this role." in brief_a.stdout
@@ -258,7 +262,7 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
             ),
         },
     )
-    _ok(
+    offered = _ok(
         _run(
             workspace,
             "identity",
@@ -270,11 +274,14 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
         ),
         "identity offer A",
     )
+    assert offered.stdout.strip() == tenure
     offered_brief = _ok(
         _run(workspace, "identity", "brief", session=SESSION_A), "identity brief A offered"
     )
     assert "state: offered" in offered_brief.stdout
     assert handoff in offered_brief.stdout
+    assert f"tenure: {tenure}" in offered_brief.stdout
+    assert f"open offer: from {SESSION_A}, handoff {handoff}" in offered_brief.stdout
 
     _ok(_run(workspace, "state", "fold"), "state fold A")
     _ok(_run(workspace, "identity", "fold"), "identity fold A")
@@ -292,10 +299,11 @@ def _session_a(workspace: Path) -> tuple[str, str, str, str]:
     identity_current = _ok(_run(workspace, "identity", "read", "current"), "identity current A")
     assert "Active: 1" in identity_current.stdout
     assert "Open offers: 1" in identity_current.stdout
-    return task, handoff, identity
+    assert f"`{tenure}`" in identity_current.stdout
+    return task, handoff, identity, tenure
 
 
-def _session_b(workspace: Path, task: str, handoff: str, identity: str) -> None:
+def _session_b(workspace: Path, task: str, handoff: str, identity: str, tenure: str) -> None:
     """Session B acknowledges the handoff, takes over persona and task, and finishes."""
     entries = workspace / ".agents" / "state" / "entries"
     current = _ok(_run(workspace, "state", "read", "current"), "state current B")
@@ -315,7 +323,7 @@ def _session_b(workspace: Path, task: str, handoff: str, identity: str) -> None:
     assert _frontmatter(entries / f"{task}.md")["claimed_by"] == SESSION_A
     current = _ok(_run(workspace, "state", "read", "current"), "state current after ack")
     assert task in current.stdout and handoff in current.stdout
-    _ok(
+    accepted = _ok(
         _run(
             workspace,
             "identity",
@@ -327,9 +335,11 @@ def _session_b(workspace: Path, task: str, handoff: str, identity: str) -> None:
         ),
         "identity accept B",
     )
+    assert accepted.stdout.strip() == tenure
     brief_b = _ok(_run(workspace, "identity", "brief", session=SESSION_B), "identity brief B")
     assert "# E2E Steward" in brief_b.stdout
     assert f"handoff: {handoff}" in brief_b.stdout
+    assert f"tenure: {tenure}" in brief_b.stdout
     brief_a = _ok(_run(workspace, "identity", "brief", session=SESSION_A), "identity brief A after accept")
     assert "state: anonymous" in brief_a.stdout
     assert "# E2E Steward" not in brief_a.stdout
@@ -402,8 +412,8 @@ def _session_b(workspace: Path, task: str, handoff: str, identity: str) -> None:
 @pytest.mark.slow
 def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
     _specialize(workspace)
-    task, handoff, identity = _session_a(workspace)
-    _session_b(workspace, task, handoff, identity)
+    task, handoff, identity, tenure = _session_a(workspace)
+    _session_b(workspace, task, handoff, identity, tenure)
 
     entries = workspace / ".agents" / "state" / "entries"
     task_fields = _frontmatter(entries / f"{task}.md")
@@ -446,6 +456,9 @@ def test_fully_enabled_instance_relays_one_task_across_sessions(workspace):
         _run(workspace, "identity", "history", identity), "final identity history"
     )
     assert SESSION_A in identity_history.stdout and SESSION_B in identity_history.stdout
+    assert identity_history.stdout.count(tenure) == 3
+    tenure_files = list((workspace / ".agents" / "identity" / "tenures").glob("*.md"))
+    assert [path.stem for path in tenure_files] == [tenure]
 
     memory_list = _ok(_run(workspace, "memory", "list"), "final memory list")
     assert MEMORY_ENTRY in memory_list.stdout

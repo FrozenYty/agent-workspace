@@ -3,9 +3,10 @@ surface = "identity"
 surface_api = 1
 protocol = "tenure"
 prefix = "TEN"
-summary = "One event in a role's tenure history."
-description = "Tenure events are append-only; the role state and current holder are derived from them."
+summary = "One role's append-only tenure record."
+description = "A role has one TEN record; its append-only Events log records handoffs and lifecycle changes, and the office state is derived by replay."
 stm = "stm.md"
+event_log = "Events"
 
 initial = "vacant"
 terminal = []
@@ -26,79 +27,13 @@ summary = "Exactly one session holds the role and one successor offer is open."
 name = "id"
 type = "tenure-id"
 required = true
-summary = "The TEN event ID; it equals the file name."
+summary = "The TEN record ID; it equals the file name."
 
 [[fields]]
 name = "role"
 type = "role-id"
 required = true
-summary = "The PER role card this event belongs to."
-
-[[fields]]
-name = "event"
-type = "event"
-required = true
-summary = "assume, offer, accept, withdraw, release or recover."
-
-[[fields]]
-name = "generation"
-type = "integer"
-required = true
-summary = "The role tenure number; offers use the next generation."
-
-[[fields]]
-name = "from"
-type = "session"
-required = true
-summary = "The previous holder, or null for assume."
-
-[[fields]]
-name = "to"
-type = "session"
-required = true
-summary = "The new holder, or null for offer, withdraw and release."
-
-[[fields]]
-name = "offer"
-type = "tenure-id"
-required = true
-summary = "The open offer closed by accept or withdraw; null otherwise."
-
-[[fields]]
-name = "handoff"
-type = "handoff-id"
-required = true
-summary = "The HND handoff referenced by offer; null otherwise."
-
-[[fields]]
-name = "written_by"
-type = "session"
-required = true
-summary = "The session that performed the event."
-
-[[fields]]
-name = "synthesis"
-type = "text"
-required = true
-summary = "The accepting session's restatement; required for accept."
-
-[[fields]]
-name = "reason"
-type = "text"
-required = true
-summary = "The reason; required for withdraw, release and recover."
-
-[[fields]]
-name = "forced"
-type = "boolean"
-required = true
-summary = "True only for recover; false otherwise."
-
-[[fields]]
-name = "at"
-type = "timestamp"
-required = true
-summary = "Local RFC 3339 event time with an offset; display, audit and history-window data only."
+summary = "The PER role card this tenure record belongs to."
 
 [[sections]]
 view = "current"

@@ -32,8 +32,8 @@ The full parallel run takes tens of seconds on the implementation host; the base
 [ADR 0045](../docs/decisions/0045-inject-the-workspace-root-and-run-tests-in-process.md) took
 about six minutes for the smaller suite. `-n` is optional: a serial `pytest` run gives the same
 results and is useful when debugging one failure. On the implementation host the current run
-(371 passed, 1 skipped) took 40.25 s in a warm run; the coverage run took 56.13 s at
-86.23% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
+(381 passed, 1 skipped) took 26.89 s in a warm run; the coverage run took 35.38 s at
+87.54% total coverage. Earlier in-process release runs were 37.88–42.09 s warm after
 larger fixture rebuilds; a cold first run can be longer. On a 32-thread host `-n auto`
 oversubscribed and was slower; `-n 8` is the local recommendation. CI uses `-n auto` for its
 smaller runners.
@@ -173,16 +173,19 @@ record-index table shapes while keeping checklists and command views outside the
 see [generated view formats](../docs/reference/view-format.md).
 
 Identity lifecycle tests in `tests/integration/tools/identity/` cover the pure charter and
-tenure-event model: `test_lifecycle.py` covers assume/offer/accept, brief routing and view
-updates; `test_recover.py` covers explicit forced recovery and offer withdrawal;
-`test_guards.py` covers the full office matrix, binding rules and generation reuse;
-`test_history.py` covers TEN-ID ordering, the local-date window, read flags and role/offer
-ordering; `test_checks.py` covers card purity, field/order/body/generation failures, duplicate
-frontmatter keys, legacy-area placement, stale views and the offer-to-handoff cross-check;
-`test_robustness.py` covers custom host session IDs, free-text frontmatter round-trips and
-concurrent `assume` serialization under the identity write lock; `test_views.py` and
-`test_errors.py` cover route/view output and malformed cards. `tests/unit/lib/test_markdown.py`
-locks duplicate-field rejection in the shared parser.
+one-append-only-TEN-log model: `test_lifecycle.py` covers assume/offer/accept, the stable TEN ID
+returned by every event command, release and re-assume, brief routing, cross-record role moves
+and view updates; `test_recover.py` covers explicit forced recovery and offer withdrawal;
+`test_guards.py` covers the full office matrix, binding rules, line-order authority and offer
+reuse; `test_history.py` covers `at` → TEN ID → line order (including ties deliberately reversed
+from creation order), the local-date window, read flags and PER-ID ordering for roles and offers;
+`test_checks.py` covers card purity (links, autolinks, raw HTML, indented/Setext headings),
+strict ID/UTF-8 validation, TEN shape/event rules, pairing, legacy layout rejection, container
+types, stale views, forged replay and the offer-to-handoff cross-checks; `test_robustness.py`
+covers custom host session IDs, free-text event round-trips, concurrent `assume` serialization
+and read-side retry during pair publication; `test_views.py` and `test_errors.py` cover route/view
+output and malformed cards. `tests/unit/lib/test_markdown.py` locks duplicate-field rejection in
+the shared parser.
 
 Handoff lifecycle tests in `tests/integration/tools/state/test_handoff.py` cover receipt,
 retirement and the explicit `supersede` replacement path: superseding pending and acknowledged

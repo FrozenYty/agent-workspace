@@ -152,13 +152,13 @@ def test_brief_routes_before_fold_and_while_offered(workspace):
         workspace, "identity", "offer", role, "--handoff", handoff, session="session-a"
     )
     assert offered.ok, offered.stderr
-    offer_id = offered.stdout.strip()
+    tenure_id = offered.stdout.strip()
 
     holder = run_ws(workspace, "identity", "brief", session="session-a")
     assert holder.ok, holder.stderr
     assert "state: offered" in holder.stdout
-    assert f"open offer: {offer_id}" in holder.stdout
-    assert f"handoff {handoff}" in holder.stdout
+    assert f"tenure: {tenure_id}" in holder.stdout
+    assert f"open offer: from session-a, handoff {handoff}" in holder.stdout
     assert "# V.E.S.T.A." in holder.stdout
     assert "You are the current holder of this role." in holder.stdout
     assert f"Routes: identity show {role} · identity history {role}" in holder.stdout
@@ -167,7 +167,7 @@ def test_brief_routes_before_fold_and_while_offered(workspace):
     assert other.ok, other.stderr
     assert "state: anonymous" in other.stdout
     assert f"active: {role}  V.E.S.T.A." in other.stdout
-    assert f"open offer: {role}  {offer_id}  — session-a → pending" in other.stdout
+    assert f"open offer: {role}  V.E.S.T.A.  — session-a → pending" in other.stdout
     assert "# V.E.S.T.A." not in other.stdout
 
     unbound = run_ws(workspace, "identity", "brief", session=None)

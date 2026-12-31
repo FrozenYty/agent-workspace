@@ -95,7 +95,7 @@ def test_offer_withdraw_and_guards(workspace):
     assert "holder: session-a" in shown
     assert "open offer: none" in shown
     history = run_ws(workspace, "identity", "history", role, session=None).stdout
-    assert "withdraw" in history and "offer=" in history
+    assert "withdraw" in history and "reason=stay in this session" in history
     refused = run_ws(
         workspace,
         "identity",
